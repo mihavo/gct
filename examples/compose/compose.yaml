@@ -20,6 +20,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      issuer:
+        condition: service_healthy
       users:
         condition: service_started
       orders:
@@ -72,7 +74,6 @@ services:
       args:
         CMD: issuer
     command: ["serve"]
-    profiles: ["issuer"]
     environment:
       ISSUER_CONFIG_PATH: /etc/gct/issuer.yml
       ISSUER_KEYS_DIR: /var/lib/gct/keys
@@ -87,6 +88,12 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     stop_grace_period: 10s
 
   logs-init:
