@@ -3,6 +3,7 @@ package config
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestGateConfigFilesCarryTheJWKSRefreshInterval(t *testing.T) {
@@ -40,7 +41,7 @@ func TestIssuerConfigFilesCarryTheTokenExpirationDelay(t *testing.T) {
 		want int
 	}{
 		{filepath.Join("..", "..", "configs", "issuer.yml"), 60},
-		{filepath.Join("..", "..", "examples", "compose", "issuer.yml"), 1},
+		{filepath.Join("..", "..", "examples", "compose", "issuer.yml"), 2},
 	}
 
 	for _, tt := range tests {
@@ -51,6 +52,9 @@ func TestIssuerConfigFilesCarryTheTokenExpirationDelay(t *testing.T) {
 			}
 			if got.TokenExpirationDelayMinutes != tt.want {
 				t.Fatalf("TokenExpirationDelayMinutes = %d, want %d", got.TokenExpirationDelayMinutes, tt.want)
+			}
+			if got.Server.HealthProbeTimeout != 2*time.Second {
+				t.Fatalf("HealthProbeTimeout = %v, want 2s", got.Server.HealthProbeTimeout)
 			}
 			if got.Server.Port != 9090 {
 				t.Fatalf("rest of the file did not load: port %d", got.Server.Port)

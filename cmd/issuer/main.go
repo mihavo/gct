@@ -4,10 +4,15 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -33,13 +38,15 @@ func main() {
 		runServe()
 	case "keygen":
 		runKeygen(os.Args[2:])
+	case "healthcheck":
+		runHealthCheck()
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: issuer <serve|keygen> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: issuer <serve|keygen|healthcheck> [flags]")
 	os.Exit(2)
 }
 
@@ -108,4 +115,47 @@ func runServe() {
 		log.Fatalf("issuer server: %v", err)
 	}
 	slog.Info("issuer server is down")
+}
+
+func runHealthCheck() {
+	configPath, ok := os.LookupEnv("ISSUER_CONFIG_PATH")
+	if !ok {
+		configPath = "./configs/issuer.yml"
+	}
+	cfg, err := config.LoadYAML[config.IssuerConfig](configPath)
+	if err != nil {
+		log.Fatalf("loading issuer config: %v", err)
+	}
+	slog.Debug("issuer config loaded", "config", cfg)
+	reqCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.HealthProbeTimeout)
+	defer cancel()
+
+	base := &url.URL{
+		Scheme: "http",
+		Host:   net.JoinHostPort(cfg.Server.ListenAddress, strconv.Itoa(cfg.Server.Port)),
+	}
+	jwksURL := base.JoinPath(gate.JWKSPath).String()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, jwksURL, nil)
+	if err != nil {
+		slog.Error("Could not create request for health probe", "error", err)
+		os.Exit(255)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		slog.Error("Could not healthcheck", "error", err)
+		os.Exit(255)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		slog.Error("Could not read health probe response", "error", err)
+		os.Exit(255)
+	}
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("Issuer is unhealthy", "status", resp.StatusCode, "body", string(body))
+		os.Exit(255)
+	}
+	os.Exit(0)
 }

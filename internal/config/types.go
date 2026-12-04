@@ -16,9 +16,10 @@ type IssuerConfig struct {
 }
 
 type ServerConfig struct {
-	ListenAddress string `yaml:"listen_address"`
-	Port          int    `yaml:"port"`
-	EnableSsl     bool   `yaml:"enable_ssl"`
+	ListenAddress      string        `yaml:"listen_address"`
+	Port               int           `yaml:"port"`
+	EnableSsl          bool          `yaml:"enable_ssl"`
+	HealthProbeTimeout time.Duration `yaml:"health_probe_timeout"`
 }
 
 type RoutesConfig struct {

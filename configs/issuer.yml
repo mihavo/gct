@@ -2,4 +2,5 @@ server:
   listen_address: 'localhost'
   port: 9090
   enable_ssl: true
+  health_probe_timeout: 2s
 token_expiration_delay_minutes: 60
