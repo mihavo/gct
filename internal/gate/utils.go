@@ -2,6 +2,7 @@ package gate
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -43,6 +44,14 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 			return RoutingTable{}, fmt.Errorf("route %q: proxy_upstream_timeout %s must not be negative", rc.Name, rc.ProxyUpstreamTimeout)
 		}
 
+		if rc.ProxyRetryAttempts < 0 {
+			return RoutingTable{}, fmt.Errorf("route %q: proxy_retry_attempts %d must not be negative", rc.Name, rc.ProxyRetryAttempts)
+		}
+
+		if rc.ProxyRetryBaseDelay < 0 {
+			return RoutingTable{}, fmt.Errorf("route %q: proxy_retry_base_delay %s must not be negative", rc.Name, rc.ProxyRetryBaseDelay)
+		}
+
 		proxy, err := buildProxy(rc, upstream)
 		if err != nil {
 			return RoutingTable{}, fmt.Errorf("route %q: building proxy: %w", rc.Name, err)
@@ -66,6 +75,14 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 	responseHeaderTimeout := time.Second * 10
 	if config.ProxyUpstreamTimeout != 0 {
 		responseHeaderTimeout = config.ProxyUpstreamTimeout
+	}
+	retryAttempts := 2
+	if config.ProxyRetryAttempts != 0 {
+		retryAttempts = config.ProxyRetryAttempts
+	}
+	retryBaseDelay := 100 * time.Millisecond
+	if config.ProxyRetryBaseDelay != 0 {
+		retryBaseDelay = config.ProxyRetryBaseDelay
 	}
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
@@ -98,8 +115,8 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			if requestID, ok := r.Context().Value(RequestID{}).(uuid.UUID); ok {
 				log = log.With("RequestID", requestID)
 			}
-			netError, ok := err.(net.Error)
-			if !ok {
+			var netError net.Error
+			if !errors.As(err, &netError) {
 				log.Error("upstream request failed", "route", config.Name, "upstream", upstream.String(), "err", err)
 				appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 				return
@@ -112,7 +129,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			log.Error("upstream unreachable", "upstream", upstream.String(), "err", err)
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
-		Transport: transport}, nil
+		Transport: &retryTransport{transport: transport, attempts: retryAttempts, baseDelay: retryBaseDelay}}, nil
 }
 
 func RequireEnv(keys ...string) (map[string]string, error) {

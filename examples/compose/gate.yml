@@ -17,28 +17,40 @@ routes:
     prefix: "/users"
     location: "http://users:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms
 
   - name: "orders"
     prefix: "/orders"
     location: "http://orders:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms
 
   - name: "payments"
     prefix: "/payments"
     location: "http://payments:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms
 
   - name: "search"
     prefix: "/search"
     location: "http://search:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms
 
   - name: "inventory"
     prefix: "/inventory"
     location: "http://inventory:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms
 
   - name: "billing"
     prefix: "/billing"
     location: "http://billing:80"
     proxy_upstream_timeout: 3s
+    proxy_retry_attempts: 2
+    proxy_retry_base_delay: 50ms

@@ -27,6 +27,8 @@ type RoutesConfig struct {
 	Prefix               string        `yaml:"prefix"`
 	Location             string        `yaml:"location"`
 	ProxyUpstreamTimeout time.Duration `yaml:"proxy_upstream_timeout"`
+	ProxyRetryAttempts   int           `yaml:"proxy_retry_attempts"`
+	ProxyRetryBaseDelay  time.Duration `yaml:"proxy_retry_base_delay"`
 }
 
 type LimiterConfig struct {

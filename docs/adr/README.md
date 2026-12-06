@@ -28,6 +28,8 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0084 | [Each route has its own transport with a response header timeout](0084-each-route-has-its-own-transport-with-a-header-timeout.md) | Accepted | 2026-12-06 |
 | 0085 | [A route without a timeout gets 10 s](0085-a-route-without-a-timeout-gets-10-s.md) | Accepted | 2026-12-06 |
 | 0086 | [An upstream timeout answers 504](0086-an-upstream-timeout-answers-504.md) | Accepted | 2026-12-06 |
+| 0087 | [Retry GET and HEAD on refused connections only](0087-retry-get-and-head-on-refused-connections-only.md) | Accepted | 2026-12-06 |
+| 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted | 2026-12-06 |
 
 ## limiter
 

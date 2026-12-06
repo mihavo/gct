@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
@@ -47,6 +49,12 @@ type Route struct {
 	Prefix   string
 	Upstream *url.URL
 	Proxy    *httputil.ReverseProxy
+}
+
+type retryTransport struct {
+	transport http.RoundTripper
+	attempts  int
+	baseDelay time.Duration
 }
 
 func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.GateConfig) (*Gate, error) {
@@ -133,4 +141,40 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (rw *ResponseWriterWithCode) WriteHeader(statusCode int) {
 	rw.code = statusCode
 	rw.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (rt *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	attempts := 0
+	delay := rt.baseDelay
+	for {
+		attempts++
+		res, err := rt.transport.RoundTrip(r)
+		if err == nil {
+			return res, nil
+		}
+		if !isRequestRetriable(r, err) {
+			return res, err
+		}
+		if attempts > rt.attempts {
+			return res, fmt.Errorf("max attempts (%v) exceeded: %w", rt.attempts, err)
+		}
+		timer := time.NewTimer(rand.N(delay))
+		select {
+		case <-timer.C:
+		case <-r.Context().Done():
+			timer.Stop()
+			return nil, r.Context().Err()
+		}
+		delay *= 2
+	}
+}
+
+func isRequestRetriable(r *http.Request, errReceived error) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	if !errors.Is(errReceived, syscall.ECONNREFUSED) {
+		return false
+	}
+	return r.Body == nil || r.Body == http.NoBody
 }
