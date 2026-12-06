@@ -16,23 +16,29 @@ routes:
   - name: "users"
     prefix: "/users"
     location: "http://localhost:8081"
+    proxy_upstream_timeout: 10s
 
   - name: "orders"
     prefix: "/orders"
     location: "http://localhost:8082"
+    proxy_upstream_timeout: 10s
 
   - name: "payments"
     prefix: "/payments"
     location: "http://localhost:8083"
+    proxy_upstream_timeout: 10s
 
   - name: "search"
     prefix: "/search"
     location: "http://localhost:8084"
+    proxy_upstream_timeout: 10s
 
   - name: "inventory"
     prefix: "/inventory"
     location: "http://localhost:8085"
+    proxy_upstream_timeout: 10s
 
   - name: "billing"
     prefix: "/billing"
     location: "http://localhost:8086"
+    proxy_upstream_timeout: 10s

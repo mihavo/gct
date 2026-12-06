@@ -23,9 +23,10 @@ type ServerConfig struct {
 }
 
 type RoutesConfig struct {
-	Name     string `yaml:"name"`
-	Prefix   string `yaml:"prefix"`
-	Location string `yaml:"location"`
+	Name                 string        `yaml:"name"`
+	Prefix               string        `yaml:"prefix"`
+	Location             string        `yaml:"location"`
+	ProxyUpstreamTimeout time.Duration `yaml:"proxy_upstream_timeout"`
 }
 
 type LimiterConfig struct {

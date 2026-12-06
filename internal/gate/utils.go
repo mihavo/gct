@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/mihavo/gct/internal/config"
@@ -37,11 +39,19 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 			return RoutingTable{}, fmt.Errorf("route %q: location %q must be an absolute URL such as http://host:port/path", rc.Name, rc.Location)
 		}
 
+		if rc.ProxyUpstreamTimeout < 0 {
+			return RoutingTable{}, fmt.Errorf("route %q: proxy_upstream_timeout %s must not be negative", rc.Name, rc.ProxyUpstreamTimeout)
+		}
+
+		proxy, err := buildProxy(rc, upstream)
+		if err != nil {
+			return RoutingTable{}, fmt.Errorf("route %q: building proxy: %w", rc.Name, err)
+		}
 		table.routes = append(table.routes, Route{
 			Name:     rc.Name,
 			Prefix:   rc.Prefix,
 			Upstream: upstream,
-			Proxy:    buildProxy(rc, upstream),
+			Proxy:    proxy,
 		})
 	}
 
@@ -52,7 +62,17 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 	return table, nil
 }
 
-func buildProxy(config config.RoutesConfig, upstream *url.URL) *httputil.ReverseProxy {
+func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.ReverseProxy, error) {
+	responseHeaderTimeout := time.Second * 10
+	if config.ProxyUpstreamTimeout != 0 {
+		responseHeaderTimeout = config.ProxyUpstreamTimeout
+	}
+	transport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("http.DefaultTransport is %T, want *http.Transport", http.DefaultTransport)
+	}
+	transport = transport.Clone()
+	transport.ResponseHeaderTimeout = responseHeaderTimeout
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, config.Prefix)
@@ -78,9 +98,21 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) *httputil.Reverse
 			if requestID, ok := r.Context().Value(RequestID{}).(uuid.UUID); ok {
 				log = log.With("RequestID", requestID)
 			}
+			netError, ok := err.(net.Error)
+			if !ok {
+				log.Error("upstream request failed", "route", config.Name, "upstream", upstream.String(), "err", err)
+				appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
+				return
+			}
+			if netError.Timeout() {
+				log.Warn("upstream timed out", "route", config.Name, "upstream", upstream.String(), "timeout", responseHeaderTimeout, "err", err)
+				appjson.WriteError(w, "upstream timed out", http.StatusGatewayTimeout)
+				return
+			}
 			log.Error("upstream unreachable", "upstream", upstream.String(), "err", err)
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
-		}}
+		},
+		Transport: transport}, nil
 }
 
 func RequireEnv(keys ...string) (map[string]string, error) {

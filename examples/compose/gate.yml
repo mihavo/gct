@@ -16,23 +16,29 @@ routes:
   - name: "users"
     prefix: "/users"
     location: "http://users:80"
+    proxy_upstream_timeout: 3s
 
   - name: "orders"
     prefix: "/orders"
     location: "http://orders:80"
+    proxy_upstream_timeout: 3s
 
   - name: "payments"
     prefix: "/payments"
     location: "http://payments:80"
+    proxy_upstream_timeout: 3s
 
   - name: "search"
     prefix: "/search"
     location: "http://search:80"
+    proxy_upstream_timeout: 3s
 
   - name: "inventory"
     prefix: "/inventory"
     location: "http://inventory:80"
+    proxy_upstream_timeout: 3s
 
   - name: "billing"
     prefix: "/billing"
     location: "http://billing:80"
+    proxy_upstream_timeout: 3s

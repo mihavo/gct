@@ -25,6 +25,9 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0016 | [Graceful shutdown in `main` with an 8 s limit](0016-graceful-shutdown-in-main-with-an-8-s-limit.md) | Accepted | 2026-10-18 |
 | 0017 | [Middleware as an exported interface with `Process`, applied by `Chain`](0017-middleware-as-an-exported-interface-with-process-applied-by.md) | Accepted | 2026-10-18 |
 | 0078 | [The limiter runs innermost in the chain](0078-the-limiter-runs-innermost-in-the-chain.md) | Accepted | 2026-10-31 |
+| 0084 | [Each route has its own transport with a response header timeout](0084-each-route-has-its-own-transport-with-a-header-timeout.md) | Accepted | 2026-12-06 |
+| 0085 | [A route without a timeout gets 10 s](0085-a-route-without-a-timeout-gets-10-s.md) | Accepted | 2026-12-06 |
+| 0086 | [An upstream timeout answers 504](0086-an-upstream-timeout-answers-504.md) | Accepted | 2026-12-06 |
 
 ## limiter
 
