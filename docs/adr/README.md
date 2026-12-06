@@ -1,0 +1,153 @@
+# Architecture decision records
+
+Each file records one design decision of gct: what was chosen, why, and what was rejected.
+
+A record is not rewritten after it is accepted. When a later decision changes it, the new record says so and the old record's status line links to it. A number identifies a record for good and is never reused. A record that is split later keeps its number for the first part and the other parts take new numbers, so number order and date order can differ. The tables below are sorted by date.
+
+Every record has a Component line. A record that touches two components appears under both. New records start from [template.md](template.md) and take the next free number.
+
+## gateway
+
+Routing, proxying, middleware and request handling in the gateway.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0005 | [Routing table is a slice sorted longest-prefix-first](0005-routing-table-is-a-slice-sorted-longest-prefix-first.md) | Accepted | 2026-10-05 |
+| 0006 | [Prefix matching respects segment boundaries](0006-prefix-matching-respects-segment-boundaries.md) | Accepted | 2026-10-05 |
+| 0008 | [Config path from `GATE_CONFIG_PATH`, falling back to `./configs/gate.yml`](0008-config-path-from-gate-config-path-falling-back-to-configs.md) | Accepted | 2026-10-05 |
+| 0009 | [Gate owns lifecycle, Handler owns requests](0009-gate-owns-lifecycle-handler-owns-requests.md) | Accepted | 2026-10-14 |
+| 0010 | [Gate fields exported](0010-gate-fields-exported.md) | Accepted | 2026-10-14 |
+| 0011 | [JSON error responses via `internal/core/json`](0011-json-error-responses-via-internal-core-json.md) | Accepted | 2026-10-14 |
+| 0012 | [Strip the route prefix, and send it in `X-Forwarded-Prefix`](0012-strip-the-route-prefix-and-send-it-in-x-forwarded-prefix.md) | Accepted | 2026-10-16 |
+| 0013 | [One `httputil.ReverseProxy` per route, built at startup, using `Rewrite`](0013-one-httputil-reverseproxy-per-route-built-at-startup-using.md) | Accepted | 2026-10-16 |
+| 0014 | [Request ID is a stdlib `uuid.New()` (v7), carried in the request context](0014-request-id-is-a-stdlib-uuid-new-v7-carried-in-the-request.md) | Accepted | 2026-10-17 |
+| 0015 | [Logging outermost, recovery directly inside it](0015-logging-outermost-recovery-directly-inside-it.md) | Accepted | 2026-10-18 |
+| 0016 | [Graceful shutdown in `main` with an 8 s limit](0016-graceful-shutdown-in-main-with-an-8-s-limit.md) | Accepted | 2026-10-18 |
+| 0017 | [Middleware as an exported interface with `Process`, applied by `Chain`](0017-middleware-as-an-exported-interface-with-process-applied-by.md) | Accepted | 2026-10-18 |
+| 0078 | [The limiter runs innermost in the chain](0078-the-limiter-runs-innermost-in-the-chain.md) | Accepted | 2026-10-31 |
+
+## limiter
+
+The Redis token-bucket rate limiter.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0039 | [Token bucket with whole-interval refill](0039-token-bucket-with-whole-interval-refill.md) | Accepted | 2026-10-27 |
+| 0040 | [Limiter state lives only in Redis](0040-limiter-state-lives-only-in-redis.md) | Accepted | 2026-10-30 |
+| 0041 | [`WATCH`/`MULTI`/`EXEC` from Go instead of a Lua script](0041-watch-multi-exec-from-go-instead-of-a-lua-script.md) | Accepted | 2026-10-30 |
+| 0042 | [One hash per caller, no expiry for now](0042-one-hash-per-caller-no-expiry-for-now.md) | Superseded | 2026-10-31 |
+| 0043 | [`limit` takes a `ctx`, and `Limiter` is exported](0043-limit-takes-a-ctx-and-limiter-is-exported.md) | Accepted | 2026-10-31 |
+| 0044 | [Limiter tests run against miniredis with the caller's `now`](0044-limiter-tests-run-against-miniredis-with-the-caller-s-now.md) | Accepted | 2026-10-31 |
+| 0045 | [`main` owns the Redis client](0045-main-owns-the-redis-client.md) | Accepted | 2026-10-31 |
+| 0046 | [The caller key is the IP without the port](0046-the-caller-key-is-the-ip-without-the-port-and-the-limiter.md) | Accepted (amended) | 2026-10-31 |
+| 0047 | [The retry loop gives up only on a transaction conflict](0047-the-retry-loop-gives-up-only-on-a-transaction-conflict.md) | Accepted | 2026-10-31 |
+| 0078 | [The limiter runs innermost in the chain](0078-the-limiter-runs-innermost-in-the-chain.md) | Accepted | 2026-10-31 |
+| 0048 | [The limiter reads the clock from Redis](0048-the-limiter-reads-the-clock-from-redis.md) | Accepted | 2026-11-01 |
+| 0049 | [Idle callers expire after a full refill](0049-idle-callers-expire-after-a-full-refill.md) | Accepted | 2026-11-01 |
+| 0050 | [No `Retry-After` header on 429](0050-no-retry-after-header-on-429.md) | Accepted | 2026-11-01 |
+| 0051 | [The caller key is the canonical, unmapped IP](0051-the-caller-key-is-the-canonical-unmapped-ip.md) | Accepted | 2026-11-02 |
+| 0052 | [The limiter fails open, bounded by 100 ms](0052-the-limiter-fails-open-bounded-by-100-ms.md) | Accepted | 2026-11-02 |
+
+## auth
+
+API keys, tokens and how the gateway verifies callers.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0059 | [API keys, stored as a hashed Redis string per key](0059-api-keys-stored-as-a-hashed-redis-string-per-key.md) | Accepted (amended) | 2026-11-22 |
+| 0060 | [The auth lookup fails closed and is bounded by client timeouts](0060-the-auth-lookup-fails-closed-and-is-bounded-by-client.md) | Accepted | 2026-11-22 |
+| 0061 | [The identity goes upstream as `X-Client-Id` and the key never does](0061-the-identity-goes-upstream-as-x-client-id-and-the-key-never.md) | Accepted | 2026-11-22 |
+| 0062 | [Clients exchange their API key for a short-lived signed token at a separate issuer program](0062-clients-exchange-their-api-key-for-a-short-lived-signed.md) | Accepted | 2026-11-23 |
+| 0079 | [The API key command is renamed `apikey`](0079-the-api-key-command-is-renamed-apikey.md) | Accepted | 2026-11-23 |
+| 0070 | [Delay 60 minutes, gate refresh 5 minutes, both in minutes and configurable](0070-delay-60-minutes-gate-refresh-5-minutes-both-in-minutes-and.md) | Accepted | 2026-11-25 |
+| 0073 | [The gate uses `keyfunc` for the key set](0073-the-gate-uses-keyfunc-for-the-key-set.md) | Accepted | 2026-11-25 |
+| 0074 | [The gate refuses to start when the first key set fetch fails](0074-the-gate-refuses-to-start-when-the-first-key-set-fetch-fails.md) | Accepted | 2026-11-25 |
+| 0075 | [The gate accepts tokens only, with no Redis lookup](0075-the-gate-accepts-tokens-only-with-no-redis-lookup.md) | Accepted | 2026-11-25 |
+| 0076 | [The proxy strips `Authorization`](0076-the-proxy-strips-authorization-and-the-issuer-url-is-a-base.md) | Accepted | 2026-11-25 |
+| 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
+| 0083 | [`issuer_url` is a base URL](0083-issuer-url-is-a-base-url.md) | Accepted | 2026-11-25 |
+
+## issuer
+
+The token issuer: signing keys, rotation and endpoints.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0063 | [One `issuer` binary with `serve` and `keygen`](0063-one-issuer-binary-with-serve-and-keygen-and-the-old-key.md) | Accepted | 2026-11-23 |
+| 0065 | [Signing keys are one ES256 PKCS#8 PEM file per key, named by their kid](0065-signing-keys-are-one-es256-pkcs-8-pem-file-per-key-named-by.md) | Accepted | 2026-11-24 |
+| 0066 | [`serve` creates the keys directory and the first key when none exists](0066-serve-creates-the-keys-directory-and-the-first-key-when.md) | Accepted | 2026-11-24 |
+| 0067 | [Keys are loaded in `runServe` and passed in](0067-keys-are-loaded-in-runserve-and-passed-in-and-a-library.md) | Accepted | 2026-11-24 |
+| 0068 | [A 10 minute token](0068-a-10-minute-token-a-missing-api-key-is-401-and-the-signing.md) | Accepted | 2026-11-24 |
+| 0080 | [A library signs the tokens](0080-a-library-signs-the-tokens.md) | Accepted | 2026-11-24 |
+| 0081 | [A missing API key gets 401](0081-a-missing-api-key-gets-401.md) | Accepted | 2026-11-24 |
+| 0082 | [The signing key is a placeholder until ENG-80](0082-the-signing-key-is-a-placeholder-until-eng-80.md) | Superseded | 2026-11-24 |
+| 0069 | [A new key is published first and signs later, and the issuer decides on its own](0069-a-new-key-is-published-first-and-signs-later-and-the-issuer.md) | Accepted | 2026-11-25 |
+| 0070 | [Delay 60 minutes, gate refresh 5 minutes, both in minutes and configurable](0070-delay-60-minutes-gate-refresh-5-minutes-both-in-minutes-and.md) | Accepted | 2026-11-25 |
+| 0071 | [A superseded key is removed after the signer's takeover plus the token lifetime plus a margin](0071-a-superseded-key-is-removed-after-the-signer-s-takeover.md) | Accepted | 2026-11-25 |
+| 0072 | [The JWK type is the issuer's own, and the handler owns its keys](0072-the-jwk-type-is-the-issuer-s-own-and-the-handler-owns-its.md) | Accepted | 2026-11-25 |
+
+## checker
+
+The health checker: workers, scheduling, results and output.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0018 | [`Target` is a type alias for `config.TargetConfig`](0018-target-is-a-type-alias-for-config-targetconfig.md) | Accepted | 2026-10-20 |
+| 0019 | [One `Checker` with `Workers` goroutines on one shared target channel](0019-one-checker-with-workers-goroutines-on-one-shared-target.md) | Accepted | 2026-10-21 |
+| 0020 | [An `Outcome` enum on `Result`, decided inside the worker](0020-an-outcome-enum-on-result-decided-inside-the-worker.md) | Accepted | 2026-10-22 |
+| 0021 | [Classify network errors with `net`, not `syscall`](0021-classify-network-errors-with-net-not-syscall.md) | Accepted | 2026-10-22 |
+| 0022 | [A worker's send on `results` is a `select` case](0022-a-worker-s-send-on-results-is-a-select-case.md) | Accepted | 2026-10-22 |
+| 0024 | [The round table prints to stdout, not through slog](0024-the-round-table-prints-to-stdout-not-through-slog.md) | Accepted | 2026-10-22 |
+| 0025 | [The round table redraws in place on a terminal only](0025-the-round-table-redraws-in-place-on-a-terminal-only.md) | Accepted | 2026-10-22 |
+| 0026 | [Local time in the container via embedded tzdata](0026-local-time-in-the-container-via-embedded-tzdata.md) | Accepted | 2026-10-22 |
+| 0027 | [Colour is applied to whole lines after the tabwriter flush](0027-colour-is-applied-to-whole-lines-after-the-tabwriter-flush.md) | Accepted | 2026-10-22 |
+| 0028 | [The compose demo is a small stress test](0028-the-compose-demo-is-a-small-stress-test.md) | Accepted (amended) | 2026-10-22 |
+| 0029 | [The compose checker targets the services directly](0029-the-compose-checker-targets-the-services-directly.md) | Accepted | 2026-10-22 |
+| 0030 | [The scheduler tracks which targets are in flight, not whether a round is running](0030-the-scheduler-tracks-which-targets-are-in-flight-not.md) | Accepted | 2026-10-23 |
+| 0031 | [The scheduler is the only owner of `busy`; the gatherer reports finished names on `c.busy`](0031-the-scheduler-is-the-only-owner-of-busy-the-gatherer.md) | Accepted | 2026-10-23 |
+| 0032 | [Every channel send in the checker sits in a `select` with `ctx.Done()`](0032-every-channel-send-in-the-checker-sits-in-a-select-with-ctx.md) | Accepted | 2026-10-23 |
+| 0033 | [The gatherer prints on a ticker and shows the latest result per target](0033-the-gatherer-prints-on-a-ticker-and-shows-the-latest-result.md) | Accepted | 2026-10-24 |
+| 0034 | [The compose demo timeout is 10 s](0034-the-compose-demo-timeout-is-10-s.md) | Accepted | 2026-10-24 |
+| 0035 | [`OutcomeUnknownError` is the zero value of `Outcome`](0035-outcomeunknownerror-is-the-zero-value-of-outcome.md) | Accepted | 2026-10-26 |
+| 0036 | [`NewChecker` returns errors for bad config, with no defaults](0036-newchecker-returns-errors-for-bad-config-with-no-defaults.md) | Accepted | 2026-10-26 |
+| 0037 | [Channels are closed in `Schedule`, in a fixed order](0037-channels-are-closed-in-schedule-in-a-fixed-order.md) | Accepted | 2026-10-26 |
+| 0038 | [Checker tests use `httptest` and count server hits](0038-checker-tests-use-httptest-and-count-server-hits.md) | Accepted | 2026-10-26 |
+
+## tailer
+
+The log tailer.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0056 | [The tailer detects a rotation at EOF by comparing the handle with the path](0056-the-tailer-detects-a-rotation-at-eof-by-comparing-the.md) | Accepted | 2026-11-19 |
+| 0057 | [One line channel and one printer, with `StreamAll` owning the shutdown order](0057-one-line-channel-and-one-printer-with-streamall-owning-the.md) | Accepted | 2026-11-19 |
+| 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
+
+## infra
+
+Config loading, Docker, the compose demo and code shared by the programs.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0001 | [One typed config struct per component](0001-one-typed-config-struct-per-component.md) | Accepted | 2026-09-20 |
+| 0002 | [Generic loader `LoadYAML[T any](path) (*T, error)`](0002-generic-loader-loadyaml-t-any-path-t-error.md) | Accepted | 2026-09-20 |
+| 0003 | [YAML via `github.com/goccy/go-yaml`](0003-yaml-via-github-com-goccy-go-yaml.md) | Accepted | 2026-09-20 |
+| 0004 | [One `cmd/<name>/main.go` per program](0004-one-cmd-name-main-go-per-program.md) | Accepted | 2026-09-20 |
+| 0007 | [No dummy backends in Go code](0007-no-dummy-backends-in-go-code.md) | Accepted | 2026-10-05 |
+| 0023 | [One Dockerfile for all three programs](0023-one-dockerfile-for-all-three-programs.md) | Accepted | 2026-10-22 |
+| 0026 | [Local time in the container via embedded tzdata](0026-local-time-in-the-container-via-embedded-tzdata.md) | Accepted | 2026-10-22 |
+| 0028 | [The compose demo is a small stress test](0028-the-compose-demo-is-a-small-stress-test.md) | Accepted (amended) | 2026-10-22 |
+| 0029 | [The compose checker targets the services directly](0029-the-compose-checker-targets-the-services-directly.md) | Accepted | 2026-10-22 |
+| 0034 | [The compose demo timeout is 10 s](0034-the-compose-demo-timeout-is-10-s.md) | Accepted | 2026-10-24 |
+| 0064 | [One shared `serve.Run` for both servers](0064-one-shared-serve-run-for-both-servers.md) | Accepted | 2026-11-23 |
+| 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
+
+## process
+
+How the project is tracked and the code conventions.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0053 | [Constant names follow Go style](0053-constant-names-follow-go-style.md) | Accepted | 2026-11-02 |
+| 0054 | [Linear tracks the issues, with milestones per guide phase and labels per component](0054-linear-tracks-the-issues-with-milestones-per-guide-phase.md) | Accepted | 2026-11-14 |
+| 0055 | [The Jira board is a one-off copy](0055-the-jira-board-is-a-one-off-copy.md) | Accepted | 2026-11-14 |
