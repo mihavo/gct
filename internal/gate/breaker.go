@@ -26,7 +26,7 @@ type Ticket struct {
 	generation uint64
 }
 
-type Breaker struct {
+type breaker struct {
 	mu           sync.Mutex
 	state        breakerState
 	failures     int
@@ -38,14 +38,14 @@ type Breaker struct {
 	probing      bool
 }
 
-func NewBreaker(threshold int, openDuration time.Duration) (*Breaker, error) {
+func newBreaker(threshold int, openDuration time.Duration) (*breaker, error) {
 	if threshold <= 0 {
 		return nil, errors.New("breaker threshold should be greater than zero")
 	}
 	if openDuration <= 0 {
 		return nil, errors.New("breaker open duration should be greater than zero")
 	}
-	return &Breaker{
+	return &breaker{
 		state:        stateClosed,
 		threshold:    threshold,
 		openDuration: openDuration,
@@ -54,7 +54,7 @@ func NewBreaker(threshold int, openDuration time.Duration) (*Breaker, error) {
 	}, nil
 }
 
-func (b *Breaker) Allow() (Ticket, bool) {
+func (b *breaker) Allow() (Ticket, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -78,7 +78,7 @@ func (b *Breaker) Allow() (Ticket, bool) {
 	return Ticket{}, false
 }
 
-func (b *Breaker) Report(t Ticket, r Result) {
+func (b *breaker) Report(t Ticket, r Result) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -112,12 +112,12 @@ func (b *Breaker) Report(t Ticket, r Result) {
 	}
 }
 
-func (b *Breaker) open() {
+func (b *breaker) open() {
 	b.transition(stateOpen)
 	b.openedAt = b.now()
 }
 
-func (b *Breaker) transition(s breakerState) {
+func (b *breaker) transition(s breakerState) {
 	b.state = s
 	b.failures = 0
 	b.probing = false
