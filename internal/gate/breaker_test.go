@@ -1248,7 +1248,7 @@ var breakerUnknownResults = []struct {
 	name   string
 	result Result
 }{
-	{"3", Result(3)},
+	{"0", Result(0)},
 	{"4", Result(4)},
 	{"99", Result(99)},
 	{"-1", Result(-1)},
@@ -1696,7 +1696,7 @@ func TestBreakerConcurrentClosedUnknownReports(t *testing.T) {
 		wantState      breakerState
 		generationStep uint64
 	}{
-		{"only unknown never trips", []Result{Result(3), Result(-1), Result(math.MaxInt), Result(math.MinInt)}, stateClosed, 0},
+		{"only unknown never trips", []Result{Result(0), Result(-1), Result(math.MaxInt), Result(math.MinInt)}, stateClosed, 0},
 		{"successes and unknown never trip", []Result{ResultSuccess, Result(99), Result(-1)}, stateClosed, 0},
 		{"failures and unknown trip once", []Result{ResultFailure, Result(99), Result(-2)}, stateOpen, 1},
 	}

@@ -17,7 +17,7 @@ const (
 type Result int
 
 const (
-	ResultSuccess Result = iota
+	ResultSuccess Result = iota + 1
 	ResultFailure
 	ResultIgnored
 )
