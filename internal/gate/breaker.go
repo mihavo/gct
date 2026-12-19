@@ -106,7 +106,7 @@ func (b *Breaker) Report(t Ticket, r Result) {
 			b.transition(stateClosed)
 		case ResultFailure:
 			b.open()
-		case ResultIgnored:
+		default:
 			b.transition(stateHalfOpen)
 		}
 	}
