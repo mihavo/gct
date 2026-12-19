@@ -38,6 +38,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0098 | [The breaker defaults to 5 failures and 30 s open](0098-the-breaker-defaults-to-5-failures-and-30-s-open.md) | Accepted | 2026-12-19 |
 | 0100 | [An ignored probe retires its ticket when it frees the slot](0100-an-ignored-probe-retires-its-ticket-when-it-frees-the-slot.md) | Accepted | 2026-12-19 |
 | 0101 | [The breaker treats an unknown result as ignored](0101-the-breaker-treats-an-unknown-result-as-ignored.md) | Accepted | 2026-12-19 |
+| 0102 | [A breaker result's zero value means not set](0102-a-breaker-result-s-zero-value-means-not-set.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
