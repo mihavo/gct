@@ -11,7 +11,7 @@ Project GCT in team Engineering, one milestone per guide phase, one Done issue p
 
 ## Rationale
 
-Michael replaced the Nextfin team with Engineering for one-person learning management, and Claude recommended Linear for solo use. His own reason for Linear over Jira was not stated.
+The Nextfin team was replaced with Engineering for one-person learning management, and Linear suits solo use.
 
 ## Alternatives rejected
 

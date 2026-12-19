@@ -12,7 +12,7 @@
 
 ## Rationale
 
-Michael wants the checker to only probe and the tailer to only read logs, so key handling needs its own program. A CLI cannot change a running server's memory, so signing keys live in a directory both read.
+The checker should only probe and the tailer should only read logs, so key handling needs its own program. A CLI cannot change a running server's memory, so signing keys live in a directory both read.
 
 ## Alternatives rejected
 

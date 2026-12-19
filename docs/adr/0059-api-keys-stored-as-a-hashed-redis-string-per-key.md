@@ -11,7 +11,7 @@ The client sends `X-API-Key`. The gate hashes it with SHA-256 (hex) and does `GE
 
 ## Rationale
 
-Static keys are enough for the first step of phase 4, and a hash in Redis means a stolen Redis dump does not hold usable keys. A key-creating endpoint on the gate would let any caller mint a key, which defeats the check. Michael chose the Redis store himself and the command under `cmd/`.
+Static keys are enough for the first step of phase 4, and a hash in Redis means a stolen Redis dump does not hold usable keys. A key-creating endpoint on the gate would let any caller mint a key, which defeats the check.
 
 ## Alternatives rejected
 

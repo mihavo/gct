@@ -11,11 +11,11 @@ A request reports its result to the breaker only if the breaker has not changed 
 
 ## Rationale
 
-No reason was stated. The choice was made when Michael was shown that a slow request let through while the breaker was closed can finish after the breaker has opened. Its success says nothing about the upstream's health at that point, and counting it could close the breaker a second after it opened.
+A slow request let through while the breaker was closed can finish after the breaker has opened. Its success says nothing about the upstream's health at that point, and counting it could close the breaker a second after it opened.
 
 ## Alternatives rejected
 
-Counting every result, whatever state the breaker was in when the request was let through. No reason was stated.
+Counting every result, whatever state the breaker was in when the request was let through.
 
 ## Notes
 

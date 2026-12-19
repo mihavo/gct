@@ -7,7 +7,7 @@
 
 ## Decision
 
-The in-memory limiter, its mutex and the `in_memory` config flag were dropped. Michael's reason: most gateway limiters use Redis. One shared state also makes the limit hold across gateway instances.
+The in-memory limiter, its mutex and the `in_memory` config flag were dropped. Most gateway limiters use Redis, and one shared state makes the limit hold across gateway instances.
 
 ## Alternatives rejected
 

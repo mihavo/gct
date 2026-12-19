@@ -11,4 +11,4 @@
 
 ## Rationale
 
-Michael's choice, so that `main` could reach the server. An exported method on `*Gate` was suggested as the encapsulated alternative and is still on the review queue.
+So that `main` can reach the server. An exported method on `*Gate` was suggested as the encapsulated alternative and is still on the review queue.

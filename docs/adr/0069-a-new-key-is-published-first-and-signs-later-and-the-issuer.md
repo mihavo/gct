@@ -12,8 +12,8 @@ A key signs once its file is older than the delay, and until then it is only pub
 
 ## Rationale
 
-Gates refresh their key set on their own schedule, so a token signed by a key a gate has not seen gets a 401. Michael first proposed signing at once, then chose the delayed switch, and chose automatic timing over an operator marker to reduce manual work.
+Gates refresh their key set on their own schedule, so a token signed by a key a gate has not seen gets a 401. Automatic timing replaces an operator marker to reduce manual work.
 
 ## Alternatives rejected
 
-Signing as soon as the file appears, and a marker file or setting that names the signer (Claude offered it). The cost is that file modification time is the clock (ENG-86).
+Signing as soon as the file appears, and a marker file or setting that names the signer. The cost is that file modification time is the clock (ENG-86).

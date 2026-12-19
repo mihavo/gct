@@ -11,10 +11,10 @@ A route that leaves out `proxy_upstream_timeout` gets a response header timeout 
 
 ## Rationale
 
-No reason was stated for the value of 10 seconds. The first version in the code used 10 minutes, and Michael replaced it with 10 seconds. A route that needs longer sets its own value.
+A route that needs longer sets its own value.
 
 ## Alternatives rejected
 
-A default of 10 minutes. It was the first value written, and no reason for it was stated.
+A default of 10 minutes, the first value written.
 
-Failing at startup when the field is missing. No reason was stated for preferring a fallback.
+Failing at startup when the field is missing.

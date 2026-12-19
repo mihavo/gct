@@ -11,11 +11,11 @@ Each route's `httputil.ReverseProxy` gets its own `*http.Transport`, cloned from
 
 ## Rationale
 
-ENG-32 asks for a timeout per upstream, so the value lives on the route and not on the server config. Michael chose the transport option over the context deadline after both were compared. He gave no reason of his own for that choice.
+ENG-32 asks for a timeout per upstream, so the value lives on the route and not on the server config.
 
 ## Alternatives rejected
 
-A context deadline set on `pr.Out` in `Rewrite`. No reason was stated.
+A context deadline set on `pr.Out` in `Rewrite`.
 
 A bare `&http.Transport{}` with only the timeout set. It drops the defaults of `http.DefaultTransport`, including the dial timeout, so the clone replaced it.
 

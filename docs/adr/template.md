@@ -11,11 +11,11 @@ What was chosen, in one or two sentences. One decision per record.
 
 ## Rationale
 
-The situation that forced the choice and why this option won.
+Why this option won, only when a reason was given. Leave the section out otherwise.
 
 ## Alternatives rejected
 
-What else was considered and why it lost.
+What else was considered, with why it lost only when a reason was given.
 
 ## Notes
 

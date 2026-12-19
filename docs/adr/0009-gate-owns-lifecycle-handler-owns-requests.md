@@ -15,4 +15,4 @@ A handler in the server's `Handler` field already receives every path, so a mux 
 
 ## Notes
 
-Claude suggested putting `Lookup` on `RoutingTable` so routing tests don't need a handler. Michael put it on `Handler`.
+Putting `Lookup` on `RoutingTable` would let routing tests run without a handler.

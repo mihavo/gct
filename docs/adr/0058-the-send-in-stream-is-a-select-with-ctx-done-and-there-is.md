@@ -11,7 +11,7 @@ A `Stream` blocked on the send leaves when `ctx` is cancelled. `StreamAll` still
 
 ## Rationale
 
-The guard stops a slow printer from delaying shutdown by one send per Stream. Go cannot interrupt a blocked `Write` on `os.Stdout` (`SetWriteDeadline` works on pipes and sockets, not regular files). Claude recommended leaving the stuck case alone, and Michael's own reason was not stated.
+The guard stops a slow printer from delaying shutdown by one send per Stream. Go cannot interrupt a blocked `Write` on `os.Stdout` (`SetWriteDeadline` works on pipes and sockets, not regular files), so the stuck case is left alone.
 
 ## Alternatives rejected
 

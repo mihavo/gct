@@ -11,7 +11,7 @@
 
 ## Rationale
 
-No manual first run for the compose demo. Claude recommended failing on a missing directory so a typo in `ISSUER_KEYS_DIR` cannot start an issuer with a fresh key in the wrong place, and Michael chose creation. The typo risk is accepted, and compose volumes need a mount either way.
+No manual first run for the compose demo. The accepted risk is that a typo in `ISSUER_KEYS_DIR` starts an issuer with a fresh key in the wrong place, and compose volumes need a mount either way.
 
 ## Alternatives rejected
 

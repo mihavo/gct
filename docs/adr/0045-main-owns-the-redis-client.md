@@ -9,10 +9,6 @@
 
 `main` builds the client from `LIMITER_REDIS_*` (via `RequireEnv`) and passes it to `NewGate`, which passes it to `NewLimiter`; `NewLimiter` only validates the config.
 
-## Rationale
-
-The client's lifetime then belongs to the process, tests inject a miniredis client, and the limiter has no env knowledge. The reason was inferred from the code; Michael did not state one.
-
 ## Alternatives rejected
 
 `NewLimiter` building its own client from env vars.

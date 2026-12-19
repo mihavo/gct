@@ -9,15 +9,11 @@
 
 Each route has two settings for retries. `proxy_retry_attempts` is the number of retries after the first attempt, and `proxy_retry_base_delay` is the delay before the first retry. The delay doubles after each failed attempt, and the wait is a random time between zero and that delay. A route that omits a setting, or sets it to `0`, gets 2 retries and 100 ms. A negative value fails at startup. There is no maximum delay setting.
 
-## Rationale
-
-No reason was stated. Michael accepted the names and the defaults when they were proposed.
-
 ## Alternatives rejected
 
-A global setting for all routes. No reason was stated.
+A global setting for all routes.
 
-A setting for the maximum delay. No reason was stated.
+A setting for the maximum delay.
 
 ## Notes
 

@@ -15,4 +15,4 @@ A shared HS256 secret would let the verifier mint tokens, and an issuer holding 
 
 ## Alternatives rejected
 
-A stock identity provider (Michael chose to build his own), HS256 with a secret in `.env`, and an endpoint that mints API keys (an open one lets anyone mint a key).
+A stock identity provider, HS256 with a secret in `.env`, and an endpoint that mints API keys (an open one lets anyone mint a key).

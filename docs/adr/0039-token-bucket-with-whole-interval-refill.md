@@ -11,7 +11,7 @@ Per caller, a token count and the time of the last allowed request. A request ad
 
 ## Rationale
 
-It is the simplest model Michael could reason about, and a client slightly under the rate is sometimes refused (a test pins it).
+It is the simplest model to reason about, and a client slightly under the rate is sometimes refused (a test pins it).
 
 ## Alternatives rejected
 

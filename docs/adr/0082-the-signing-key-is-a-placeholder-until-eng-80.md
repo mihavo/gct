@@ -12,4 +12,4 @@ For now the handler signs with the last loaded key, and the rule for choosing am
 
 ## Rationale
 
-File order is a hash order, so "last" is arbitrary once there are two keys. Claude suggested an `active_kid` setting in `issuer.yml` for that.
+File order is a hash order, so "last" is arbitrary once there are two keys. An `active_kid` setting in `issuer.yml` would fix that.

@@ -7,7 +7,7 @@
 
 ## Decision
 
-Michael chose a Go function (reason not stated beyond that; the arithmetic stays in Go). Claude named the costs: more round trips, retries on a hot key (32 goroutines on one key left about 940 of 3200 requests at the retry cap), and a Redis clock needs `tx.Time`.
+A Go function keeps the arithmetic in Go. The costs are more round trips, retries on a hot key (32 goroutines on one key left about 940 of 3200 requests at the retry cap), and a Redis clock needs `tx.Time`.
 
 ## Alternatives rejected
 

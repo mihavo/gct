@@ -158,3 +158,6 @@ How the project is tracked and the code conventions.
 | 0053 | [Constant names follow Go style](0053-constant-names-follow-go-style.md) | Accepted | 2026-11-02 |
 | 0054 | [Linear tracks the issues, with milestones per guide phase and labels per component](0054-linear-tracks-the-issues-with-milestones-per-guide-phase.md) | Accepted | 2026-11-14 |
 | 0055 | [The Jira board is a one-off copy](0055-the-jira-board-is-a-one-off-copy.md) | Accepted | 2026-11-14 |
+| 0091 | [Agents implement the tasks and every change is reviewed](0091-agents-implement-the-tasks-and-every-change-is-reviewed.md) | Accepted | 2026-12-17 |
+| 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted | 2026-12-17 |
+| 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted | 2026-12-17 |

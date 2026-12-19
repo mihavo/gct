@@ -11,4 +11,4 @@
 
 ## Rationale
 
-Michael's choice, so upstreams don't need to know their gateway prefix but can still build links. `Header.Set` stops a client from injecting its own prefix.
+Upstreams don't need to know their gateway prefix but can still build links. `Header.Set` stops a client from injecting its own prefix.

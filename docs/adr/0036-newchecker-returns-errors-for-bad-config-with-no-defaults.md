@@ -7,7 +7,7 @@
 
 ## Decision
 
-A non-positive `Interval` or `Timeout`, and duplicate target names, are errors. Claude chose errors when Michael asked for the fix without picking.
+A non-positive `Interval` or `Timeout`, and duplicate target names, are errors.
 
 ## Rationale
 

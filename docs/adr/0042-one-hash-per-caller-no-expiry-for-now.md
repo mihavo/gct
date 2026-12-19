@@ -7,7 +7,7 @@
 
 ## Decision
 
-Key `limiter:<caller>` with fields `tokens` and `last_successful`, and `Watch` on that key alone. The `PEXPIRE` of `ceil(bucket/tokens)*per` was added and then removed at Michael's request, so entries stay forever.
+Key `limiter:<caller>` with fields `tokens` and `last_successful`, and `Watch` on that key alone. The `PEXPIRE` of `ceil(bucket/tokens)*per` was added and then removed, so entries stay forever.
 
 ## Rationale
 

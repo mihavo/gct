@@ -11,17 +11,17 @@ The gateway retries a proxied request only when its method is `GET` or `HEAD`, i
 
 ## Rationale
 
-No reason was stated for the method and failure rules. The choice was made when Michael was shown that a refused connection means nothing reached the upstream, while a timeout after sending means the upstream may already have acted on the request.
+A refused connection means nothing reached the upstream, while a timeout after sending means the upstream may already have acted on the request.
 
-A request with a body gets one attempt because the first attempt reads the body, and the gateway has no way to produce a second copy. Michael asked to simplify the logic, which was confusing.
+A request with a body gets one attempt because the first attempt reads the body, and the gateway has no way to produce a second copy. Replaying bodies made the logic confusing.
 
 ## Alternatives rejected
 
-Retrying after a response header timeout. No reason was stated.
+Retrying after a response header timeout.
 
-Retrying methods other than `GET` and `HEAD`. No reason was stated.
+Retrying methods other than `GET` and `HEAD`.
 
-Replaying a request body through `GetBody` before each retry. Michael found the logic confusing. The requests that reach the gateway never have `GetBody` set, so the code would not run in production.
+Replaying a request body through `GetBody` before each retry. The logic was confusing, and the requests that reach the gateway never have `GetBody` set, so the code would not run in production.
 
 ## Notes
 

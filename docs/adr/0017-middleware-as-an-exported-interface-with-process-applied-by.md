@@ -11,7 +11,7 @@
 
 ## Rationale
 
-Michael's choice; structs can hold settings later (rate limiter state). Exported so middlewares can live outside `package gate`.
+Structs can hold settings later (rate limiter state). Exported so middlewares can live outside `package gate`.
 
 ## Alternatives rejected
 

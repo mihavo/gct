@@ -9,13 +9,9 @@
 
 When the response header timeout fires, the proxy's `ErrorHandler` logs a warning and answers 504 with the JSON error "upstream timed out". Any other upstream failure still answers 502 "service unavailable". An error that is not a `net.Error` is logged as "upstream request failed", and a `net.Error` that is not a timeout is logged as "upstream unreachable".
 
-## Rationale
-
-No reason was stated. Michael accepted 504 and the wording "upstream timed out" when they were proposed.
-
 ## Alternatives rejected
 
-Keeping 502 for timeouts, as before the change. No reason was stated.
+Keeping 502 for timeouts, as before the change.
 
 ## Notes
 

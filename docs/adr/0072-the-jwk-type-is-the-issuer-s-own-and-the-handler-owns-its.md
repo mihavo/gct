@@ -11,7 +11,7 @@
 
 ## Rationale
 
-The jwt library has no JWK type (a separate package, `keyfunc`, does the verifying side). `X` and `Y` on `ecdsa.PublicKey` are deprecated, and `Bytes()` gives both coordinates at full length. Claude suggested `FillBytes` first, and Michael asked for the documented method.
+The jwt library has no JWK type (a separate package, `keyfunc`, does the verifying side). `X` and `Y` on `ecdsa.PublicKey` are deprecated, and `Bytes()` is the documented method and gives both coordinates at full length.
 
 ## Alternatives rejected
 

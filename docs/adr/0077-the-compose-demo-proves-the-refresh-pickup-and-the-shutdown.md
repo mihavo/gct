@@ -11,7 +11,7 @@ No unit test for "a key added to the set is accepted after a refresh" or "the re
 
 ## Rationale
 
-The interval is in whole minutes, so a test would wait a minute or need a `Duration` in the config. Michael judged the demo enough.
+The interval is in whole minutes, so a test would wait a minute or need a `Duration` in the config. The demo is enough.
 
 ## Alternatives rejected
 

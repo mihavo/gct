@@ -11,7 +11,7 @@ Jira project `GCT` (team-managed Kanban) with epics per component and phases as 
 
 ## Rationale
 
-Michael asked for the same structure on a new board. The Jira connector cannot create projects, and the project he created came out team-managed, which has no fix versions or components.
+The same structure was wanted on a new board. The Jira connector cannot create projects, and the project created by hand came out team-managed, which has no fix versions or components.
 
 ## Alternatives rejected
 

@@ -11,8 +11,8 @@
 
 ## Rationale
 
-The compose demo needs a different config without changing the local one. Michael chose an environment variable over a flag.
+The compose demo needs a different config without changing the local one.
 
 ## Notes
 
-Against the guide's "configuration is explicit" rule: the configuration itself is still a file mapped onto a struct. The variable only chooses which file to load, and it's visible in `compose.yaml`. A flag would make that choice more explicit, and the trade-off is still open if he wants to revisit it.
+Against the guide's "configuration is explicit" rule: the configuration itself is still a file mapped onto a struct. The variable only chooses which file to load, and it's visible in `compose.yaml`. A flag would make that choice more explicit, and the trade-off is still open.

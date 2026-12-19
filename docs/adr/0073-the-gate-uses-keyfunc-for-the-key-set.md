@@ -11,7 +11,7 @@ The gate gets, caches and refreshes the JWKS with `github.com/MicahParks/keyfunc
 
 ## Rationale
 
-Michael wanted a simpler setup than writing his own fetch and cache. The cost he accepted is that the fetch, cache and refresh loop is not written by hand, which is where much of the concurrency practice would have been.
+A simpler setup than writing the fetch and cache by hand. The accepted cost is that the fetch, cache and refresh loop is not written by hand, which is where much of the concurrency practice would have been.
 
 ## Alternatives rejected
 
