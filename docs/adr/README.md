@@ -156,6 +156,9 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0034 | [The compose demo timeout is 10 s](0034-the-compose-demo-timeout-is-10-s.md) | Accepted | 2026-10-24 |
 | 0064 | [One shared `serve.Run` for both servers](0064-one-shared-serve-run-for-both-servers.md) | Accepted | 2026-11-23 |
 | 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
+| 0104 | [CI runs gofmt, build, vet and race tests](0104-ci-runs-gofmt-build-vet-and-race-tests.md) | Accepted | 2026-12-19 |
+| 0105 | [CI runs on pull requests and pushes to main](0105-ci-runs-on-pull-requests-and-pushes-to-main.md) | Accepted | 2026-12-19 |
+| 0106 | [The CI check is required to merge into main](0106-the-ci-check-is-required-to-merge-into-main.md) | Accepted | 2026-12-19 |
 
 ## process
 
