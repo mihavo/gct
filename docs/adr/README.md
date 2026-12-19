@@ -164,5 +164,6 @@ How the project is tracked and the code conventions.
 | 0055 | [The Jira board is a one-off copy](0055-the-jira-board-is-a-one-off-copy.md) | Accepted | 2026-11-14 |
 | 0091 | [Agents implement the tasks and every change is reviewed](0091-agents-implement-the-tasks-and-every-change-is-reviewed.md) | Accepted | 2026-12-17 |
 | 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted | 2026-12-17 |
-| 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted | 2026-12-17 |
+| 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted (amended) | 2026-12-17 |
 | 0094 | [Design decisions are settled in conversation, and Linear holds only implementation tasks](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) | Accepted | 2026-12-19 |
+| 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted | 2026-12-19 |
