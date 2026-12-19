@@ -1,6 +1,6 @@
 # ADR-0054: Linear tracks the issues, with milestones per guide phase and labels per component
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0094](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) (design questions are no longer Linear issues)
 - Date: 2026-11-14
 - Component: process
 - Related: [ADR-0053](0053-constant-names-follow-go-style.md), [ADR-0055](0055-the-jira-board-is-a-one-off-copy.md)
