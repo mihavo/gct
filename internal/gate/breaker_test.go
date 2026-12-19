@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"errors"
 	"math"
 	"math/rand/v2"
 	"strconv"
@@ -1734,5 +1735,309 @@ func TestBreakerConcurrentClosedUnknownReports(t *testing.T) {
 				t.Fatalf("failures = %d, want 0", s.failures)
 			}
 		})
+	}
+}
+
+func TestBreakerResultConstantsLeaveZeroUnset(t *testing.T) {
+	var unset Result
+	named := []struct {
+		name   string
+		result Result
+		want   int
+	}{
+		{"success", ResultSuccess, 1},
+		{"failure", ResultFailure, 2},
+		{"ignored", ResultIgnored, 3},
+	}
+	for i, n := range named {
+		if int(n.result) != n.want {
+			t.Errorf("%s = %d, want %d", n.name, int(n.result), n.want)
+		}
+		if n.result == unset {
+			t.Errorf("%s equals the zero Result", n.name)
+		}
+		for _, m := range named[i+1:] {
+			if n.result == m.result {
+				t.Errorf("%s and %s are both %d", n.name, m.name, int(n.result))
+			}
+		}
+	}
+}
+
+type breakerOutcome struct {
+	result Result
+}
+
+func TestBreakerUnsetResultFieldInClosedLeavesTheCount(t *testing.T) {
+	for k := range breakerTestThreshold {
+		t.Run("after "+strconv.Itoa(k)+" failures", func(t *testing.T) {
+			b, _ := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+			failBreaker(t, b, k)
+			before := snapshotBreaker(b)
+			if before.state != stateClosed || before.failures != k {
+				t.Fatalf("setup got %+v, want closed with %d failures", before, k)
+			}
+			for _, o := range make([]breakerOutcome, 30) {
+				b.Report(mustAllowBreaker(t, b), o.result)
+				checkBreakerUnchanged(t, b, before)
+			}
+			var unset Result
+			for range 30 {
+				b.Report(mustAllowBreaker(t, b), unset)
+				checkBreakerUnchanged(t, b, before)
+			}
+			b.Report(mustAllowBreaker(t, b), new(breakerOutcome).result)
+			checkBreakerUnchanged(t, b, before)
+			failBreaker(t, b, breakerTestThreshold-k-1)
+			if s := snapshotBreaker(b); s.state != stateClosed || s.failures != breakerTestThreshold-1 {
+				t.Fatalf("got %+v, want closed with %d failures", s, breakerTestThreshold-1)
+			}
+			failBreaker(t, b, 1)
+			if s := snapshotBreaker(b); s.state != stateOpen || s.generation != before.generation+1 {
+				t.Fatalf("the threshold of failures around unset results got %+v, want open at generation %d", s, before.generation+1)
+			}
+			mustRejectBreaker(t, b)
+		})
+	}
+}
+
+func TestBreakerUnsetResultInOpenChangesNothing(t *testing.T) {
+	var unset Result
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	closedTicket := mustAllowBreaker(t, b)
+	opened := tripBreaker(t, b, c)
+	before := snapshotBreaker(b)
+	for _, offset := range []time.Duration{0, time.Nanosecond, breakerTestOpen / 2, breakerTestOpen - time.Nanosecond, breakerTestOpen, 3 * breakerTestOpen} {
+		c.set(opened.Add(offset))
+		for _, tk := range []Ticket{{}, closedTicket, {generation: before.generation}} {
+			b.Report(tk, unset)
+			if s := snapshotBreaker(b); s != before {
+				t.Fatalf("at %v after the trip reporting the zero Result with %+v changed %+v to %+v", offset, tk, before, s)
+			}
+		}
+		if offset < breakerTestOpen {
+			mustRejectBreaker(t, b)
+		}
+	}
+	probe := mustAllowBreaker(t, b)
+	held := snapshotBreaker(b)
+	if held.state != stateHalfOpen || !held.probing || held.generation != before.generation+1 || probe.generation != held.generation {
+		t.Fatalf("first Allow after the duration got %+v with ticket %+v, want half-open with the probe held at generation %d", held, probe, before.generation+1)
+	}
+	b.Report(probe, unset)
+	s := snapshotBreaker(b)
+	if s.state != stateHalfOpen || s.probing || s.failures != 0 || s.generation != held.generation+1 || !s.openedAt.Equal(opened) {
+		t.Fatalf("after the zero Result on the probe got %+v, want half-open with the slot free at generation %d", s, held.generation+1)
+	}
+	mustAllowBreaker(t, b)
+	mustRejectBreaker(t, b)
+}
+
+func TestBreakerUnsetProbeResultFreesTheSlotAndNeverCloses(t *testing.T) {
+	var unset Result
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	retired := []Ticket{mustAllowBreaker(t, b)}
+	probe := halfOpenBreaker(t, b, c)
+	opened := snapshotBreaker(b).openedAt
+	for i := range 10 {
+		before := snapshotBreaker(b)
+		c.advance(time.Second)
+		b.Report(probe, unset)
+		freed := snapshotBreaker(b)
+		if freed.state != stateHalfOpen || freed.probing || freed.failures != 0 || freed.generation != before.generation+1 || !freed.openedAt.Equal(opened) {
+			t.Fatalf("probe %d: after the zero Result got %+v, want half-open with the slot free at generation %d", i, freed, before.generation+1)
+		}
+		retired = append(retired, probe)
+		for _, tk := range retired {
+			b.Report(tk, unset)
+			b.Report(tk, ResultSuccess)
+			b.Report(tk, ResultFailure)
+		}
+		checkBreakerUnchanged(t, b, freed)
+		probe = mustAllowBreaker(t, b)
+		if probe.generation != freed.generation {
+			t.Fatalf("probe %d: next probe %+v, want generation %d", i, probe, freed.generation)
+		}
+		mustRejectBreaker(t, b)
+	}
+	c.advance(time.Second)
+	reported := c.now()
+	b.Report(probe, ResultFailure)
+	if s := snapshotBreaker(b); s.state != stateOpen || !s.openedAt.Equal(reported) {
+		t.Fatalf("after the last probe failed got %+v, want open at %v", s, reported)
+	}
+	mustRejectBreaker(t, b)
+}
+
+func TestBreakerUnsetResultTracksIgnoredNotSuccess(t *testing.T) {
+	var unset Result
+	script := "FFMMFWMMFWSFFMMFMFWM"
+	run := func(maybe Result) []breakerSnapshot {
+		b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+		trace := make([]breakerSnapshot, 0, len(script))
+		for _, op := range script {
+			switch op {
+			case 'W':
+				c.advance(breakerTestOpen)
+			default:
+				r := map[rune]Result{'S': ResultSuccess, 'F': ResultFailure, 'M': maybe}[op]
+				if tk, ok := b.Allow(); ok {
+					b.Report(tk, r)
+				}
+			}
+			trace = append(trace, snapshotBreaker(b))
+		}
+		return trace
+	}
+	ignored, zero, success := run(ResultIgnored), run(unset), run(ResultSuccess)
+	for i := range script {
+		if ignored[i] != zero[i] {
+			t.Fatalf("step %d (%c): ignored breaker %+v, zero-Result breaker %+v", i, script[i], ignored[i], zero[i])
+		}
+	}
+	if ignored[3].failures != 2 || success[3].failures != 0 {
+		t.Fatalf("after FFMM ignored has %d failures and success %d, want 2 and 0", ignored[3].failures, success[3].failures)
+	}
+	if ignored[4].state != stateOpen || success[4].state != stateClosed {
+		t.Fatalf("after FFMMF ignored is %v and success %v, want open and closed", ignored[4].state, success[4].state)
+	}
+	if ignored[6].state != stateHalfOpen || ignored[6].probing {
+		t.Fatalf("after the first probe reported M ignored is %+v, want half-open with the slot free", ignored[6])
+	}
+}
+
+func breakerForgetfulClassify(err error, status int) Result {
+	var r Result
+	switch {
+	case err != nil:
+		r = ResultFailure
+	case status >= 200 && status < 300:
+		r = ResultSuccess
+	case status >= 400 && status < 500:
+		r = ResultIgnored
+	case status == 500, status == 502, status == 504:
+		r = ResultFailure
+	}
+	return r
+}
+
+func TestBreakerForgottenBranchStillTripsAndNeverCloses(t *testing.T) {
+	var unset Result
+	if got := breakerForgetfulClassify(nil, 503); got != unset {
+		t.Fatalf("classify 503 = %d, want the zero Result", got)
+	}
+	refused := errors.New("connection refused")
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	call := func(err error, status int) bool {
+		tk, ok := b.Allow()
+		if ok {
+			b.Report(tk, breakerForgetfulClassify(err, status))
+		}
+		return ok
+	}
+	closedSteps := []struct {
+		err          error
+		status       int
+		wantState    breakerState
+		wantFailures int
+	}{
+		{nil, 500, stateClosed, 1},
+		{nil, 503, stateClosed, 1},
+		{nil, 503, stateClosed, 1},
+		{nil, 404, stateClosed, 1},
+		{refused, 0, stateClosed, 2},
+		{nil, 503, stateClosed, 2},
+		{nil, 503, stateClosed, 2},
+		{nil, 503, stateClosed, 2},
+		{nil, 502, stateOpen, 0},
+	}
+	for i, step := range closedSteps {
+		if !call(step.err, step.status) {
+			t.Fatalf("step %d: closed breaker rejected the request", i)
+		}
+		if s := snapshotBreaker(b); s.state != step.wantState || s.failures != step.wantFailures {
+			t.Fatalf("step %d (status %d, err %v): got %+v, want state %v with %d failures", i, step.status, step.err, s, step.wantState, step.wantFailures)
+		}
+	}
+	opened := snapshotBreaker(b).openedAt
+	if !opened.Equal(c.now()) {
+		t.Fatalf("openedAt = %v, want %v", opened, c.now())
+	}
+	for range 5 {
+		if call(nil, 503) {
+			t.Fatal("open breaker admitted a request")
+		}
+	}
+	c.set(opened.Add(breakerTestOpen))
+	for i := range 5 {
+		before := snapshotBreaker(b)
+		if !call(nil, 503) {
+			t.Fatalf("probe %d: breaker %+v rejected the probe", i, before)
+		}
+		wantStep := uint64(1)
+		if i == 0 {
+			wantStep = 2
+		}
+		s := snapshotBreaker(b)
+		if s.state != stateHalfOpen || s.probing || s.generation != before.generation+wantStep || !s.openedAt.Equal(opened) {
+			t.Fatalf("probe %d answered 503: got %+v, want half-open with the slot free", i, s)
+		}
+	}
+	c.advance(time.Second)
+	if !call(nil, 504) {
+		t.Fatal("half-open breaker rejected the probe")
+	}
+	reopened := snapshotBreaker(b)
+	if reopened.state != stateOpen || !reopened.openedAt.Equal(c.now()) {
+		t.Fatalf("probe answered 504: got %+v, want open at %v", reopened, c.now())
+	}
+	c.set(reopened.openedAt.Add(breakerTestOpen))
+	if !call(nil, 200) {
+		t.Fatal("breaker rejected the probe after the second open duration")
+	}
+	if s := snapshotBreaker(b); s.state != stateClosed || s.failures != 0 || s.probing {
+		t.Fatalf("probe answered 200: got %+v, want closed", s)
+	}
+}
+
+func TestBreakerConcurrentUnsetResultsNeverResetTheCount(t *testing.T) {
+	const callers, rounds, failEvery = 16, 60, 6
+	wantFailures := callers * rounds / failEvery
+	b, _ := newTestBreaker(t, wantFailures+1, breakerTestOpen)
+	initial := snapshotBreaker(b)
+	var unset Result
+	var ready, done sync.WaitGroup
+	start := make(chan struct{})
+	ready.Add(callers)
+	done.Add(callers)
+	for g := range callers {
+		go func() {
+			defer done.Done()
+			ready.Done()
+			<-start
+			for i := range rounds {
+				tk, ok := b.Allow()
+				if !ok {
+					t.Errorf("caller %d round %d: closed breaker rejected the request", g, i)
+					return
+				}
+				r := unset
+				if (g+i)%failEvery == 0 {
+					r = ResultFailure
+				}
+				b.Report(tk, r)
+			}
+		}()
+	}
+	ready.Wait()
+	close(start)
+	done.Wait()
+	s := snapshotBreaker(b)
+	if s.state != stateClosed || s.failures != wantFailures || s.generation != initial.generation {
+		t.Fatalf("got %+v, want closed with %d failures at generation %d", s, wantFailures, initial.generation)
+	}
+	failBreaker(t, b, 1)
+	if s := snapshotBreaker(b); s.state != stateOpen || s.generation != initial.generation+1 {
+		t.Fatalf("one more failure got %+v, want open at generation %d", s, initial.generation+1)
 	}
 }
