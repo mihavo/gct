@@ -32,6 +32,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted | 2026-12-06 |
 | 0089 | [The breaker trips on consecutive failures](0089-the-breaker-trips-on-consecutive-failures.md) | Accepted | 2026-12-15 |
 | 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
+| 0095 | [The breaker counts transport errors and 503 as failures](0095-the-breaker-counts-transport-errors-and-503-as-failures.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
