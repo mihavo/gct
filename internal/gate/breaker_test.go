@@ -951,3 +951,294 @@ func TestBreakerConcurrentStaleReportsDuringHalfOpen(t *testing.T) {
 		})
 	}
 }
+
+var breakerNextProbeResults = []struct {
+	name      string
+	result    Result
+	wantState breakerState
+}{
+	{"success", ResultSuccess, stateClosed},
+	{"failure", ResultFailure, stateOpen},
+	{"ignored", ResultIgnored, stateHalfOpen},
+}
+
+func replayBreakerTickets(t *testing.T, b *Breaker, tickets []Ticket) {
+	t.Helper()
+	before := snapshotBreaker(b)
+	for _, tk := range tickets {
+		for _, r := range breakerResults {
+			b.Report(tk, r.result)
+			checkBreakerUnchanged(t, b, before)
+		}
+	}
+}
+
+func TestBreakerRetiredProbeCannotReportForTheNextProbe(t *testing.T) {
+	for _, repeat := range breakerResults {
+		for _, next := range breakerNextProbeResults {
+			t.Run("repeat "+repeat.name+"/next "+next.name, func(t *testing.T) {
+				b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+				first := halfOpenBreaker(t, b, c)
+				b.Report(first, ResultIgnored)
+				second := mustAllowBreaker(t, b)
+				held := snapshotBreaker(b)
+				if held.state != stateHalfOpen || !held.probing {
+					t.Fatalf("after the next request got %+v, want half-open with the probe held", held)
+				}
+				if second.generation != held.generation || first.generation != held.generation-1 {
+					t.Fatalf("first ticket %+v and second %+v at generation %d, want the second current and the first one behind", first, second, held.generation)
+				}
+				for range 5 {
+					b.Report(first, repeat.result)
+					checkBreakerUnchanged(t, b, held)
+				}
+				c.advance(time.Second)
+				reported := c.now()
+				b.Report(second, next.result)
+				s := snapshotBreaker(b)
+				if s.state != next.wantState || s.probing || s.failures != 0 || s.generation != held.generation+1 {
+					t.Fatalf("after the second probe's report got %+v, want state %v with nothing held at generation %d", s, next.wantState, held.generation+1)
+				}
+				switch next.wantState {
+				case stateOpen:
+					if !s.openedAt.Equal(reported) {
+						t.Fatalf("openedAt = %v, want the second probe's report at %v", s.openedAt, reported)
+					}
+					mustRejectBreaker(t, b)
+				case stateHalfOpen:
+					third := mustAllowBreaker(t, b)
+					if third.generation != s.generation {
+						t.Fatalf("third ticket %+v, want generation %d", third, s.generation)
+					}
+					mustRejectBreaker(t, b)
+				case stateClosed:
+					mustAllowBreaker(t, b)
+				}
+				replayBreakerTickets(t, b, []Ticket{first, second})
+			})
+		}
+	}
+}
+
+func TestBreakerChainOfIgnoredProbesRetiresEveryTicket(t *testing.T) {
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	retired := []Ticket{mustAllowBreaker(t, b), mustAllowBreaker(t, b)}
+	earlier := halfOpenBreaker(t, b, c)
+	b.Report(earlier, ResultFailure)
+	retired = append(retired, earlier)
+	c.set(snapshotBreaker(b).openedAt.Add(breakerTestOpen))
+	probe := mustAllowBreaker(t, b)
+	for step := range 25 {
+		before := snapshotBreaker(b)
+		if probe.generation != before.generation {
+			t.Fatalf("step %d: probe %+v, want the current generation %d", step, probe, before.generation)
+		}
+		b.Report(probe, ResultIgnored)
+		freed := snapshotBreaker(b)
+		if freed.state != stateHalfOpen || freed.probing || freed.failures != 0 || freed.generation != before.generation+1 || !freed.openedAt.Equal(before.openedAt) {
+			t.Fatalf("step %d: after the ignored probe got %+v, want half-open with the slot free at generation %d", step, freed, before.generation+1)
+		}
+		retired = append(retired, probe)
+		replayBreakerTickets(t, b, retired)
+		next := mustAllowBreaker(t, b)
+		if next.generation != freed.generation {
+			t.Fatalf("step %d: next probe %+v, want generation %d", step, next, freed.generation)
+		}
+		for _, old := range retired {
+			if old.generation >= next.generation {
+				t.Fatalf("step %d: retired ticket %+v is not behind the next probe %+v", step, old, next)
+			}
+		}
+		replayBreakerTickets(t, b, retired)
+		probe = next
+	}
+	b.Report(probe, ResultSuccess)
+	if s := snapshotBreaker(b); s.state != stateClosed || s.probing || s.failures != 0 {
+		t.Fatalf("after the last probe succeeded got %+v, want closed with nothing held", s)
+	}
+	for range 3 * breakerTestThreshold {
+		for _, old := range retired {
+			b.Report(old, ResultFailure)
+		}
+	}
+	if s := snapshotBreaker(b); s.state != stateClosed || s.failures != 0 {
+		t.Fatalf("retired tickets' failures counted in closed, got %+v", s)
+	}
+	failBreaker(t, b, breakerTestThreshold)
+	if s := snapshotBreaker(b); s.state != stateOpen {
+		t.Fatalf("fresh failures did not trip after the chain, state %v", s.state)
+	}
+}
+
+func TestBreakerIgnoredProbeNeedsNoFreshOpenDuration(t *testing.T) {
+	tests := []struct {
+		name   string
+		offset time.Duration
+	}{
+		{"clock moved back an hour", -time.Hour},
+		{"clock moved back past the trip", -2 * breakerTestOpen},
+		{"clock unchanged", 0},
+		{"one nanosecond later", time.Nanosecond},
+		{"ten durations later", 10 * breakerTestOpen},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+			b.Report(halfOpenBreaker(t, b, c), ResultIgnored)
+			freed := snapshotBreaker(b)
+			c.advance(tt.offset)
+			next := mustAllowBreaker(t, b)
+			s := snapshotBreaker(b)
+			if s.state != stateHalfOpen || !s.probing || s.generation != freed.generation || next.generation != freed.generation || !s.openedAt.Equal(freed.openedAt) {
+				t.Fatalf("got %+v with ticket %+v, want half-open with the probe held at generation %d", s, next, freed.generation)
+			}
+			mustRejectBreaker(t, b)
+		})
+	}
+}
+
+func TestBreakerRoundAfterAnIgnoredProbe(t *testing.T) {
+	t.Run("next probe fails and the round after it", func(t *testing.T) {
+		b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+		first := halfOpenBreaker(t, b, c)
+		b.Report(first, ResultIgnored)
+		c.advance(3 * time.Second)
+		second := mustAllowBreaker(t, b)
+		c.advance(4 * time.Second)
+		reported := c.now()
+		b.Report(second, ResultFailure)
+		replayBreakerTickets(t, b, []Ticket{first, second})
+		c.set(reported.Add(breakerTestOpen - time.Nanosecond))
+		mustRejectBreaker(t, b)
+		replayBreakerTickets(t, b, []Ticket{first, second})
+		c.set(reported.Add(breakerTestOpen))
+		third := mustAllowBreaker(t, b)
+		if third.generation <= second.generation {
+			t.Fatalf("third probe %+v is not ahead of the second %+v", third, second)
+		}
+		replayBreakerTickets(t, b, []Ticket{first, second})
+		b.Report(third, ResultIgnored)
+		fourth := mustAllowBreaker(t, b)
+		replayBreakerTickets(t, b, []Ticket{first, second, third})
+		b.Report(fourth, ResultSuccess)
+		if s := snapshotBreaker(b); s.state != stateClosed {
+			t.Fatalf("fourth probe's success left state %v, want closed", s.state)
+		}
+	})
+	t.Run("next probe succeeds and closed counts afresh", func(t *testing.T) {
+		b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+		closedTicket := mustAllowBreaker(t, b)
+		first := halfOpenBreaker(t, b, c)
+		b.Report(first, ResultIgnored)
+		second := mustAllowBreaker(t, b)
+		b.Report(second, ResultSuccess)
+		for range 2 * breakerTestThreshold {
+			b.Report(first, ResultFailure)
+			b.Report(second, ResultFailure)
+			b.Report(closedTicket, ResultFailure)
+		}
+		if s := snapshotBreaker(b); s.state != stateClosed || s.failures != 0 {
+			t.Fatalf("old tickets' failures counted after closing, got %+v", s)
+		}
+		failBreaker(t, b, breakerTestThreshold-1)
+		if s := snapshotBreaker(b); s.state != stateClosed || s.failures != breakerTestThreshold-1 {
+			t.Fatalf("got %+v, want closed with %d failures", s, breakerTestThreshold-1)
+		}
+		failBreaker(t, b, 1)
+		if s := snapshotBreaker(b); s.state != stateOpen {
+			t.Fatalf("the threshold of fresh failures left state %v, want open", s.state)
+		}
+	})
+}
+
+func TestBreakerHalfOpenWithTheSlotFreeIgnoresAForgedCurrentTicket(t *testing.T) {
+	for _, ignoredInARow := range []int{1, 2, 7} {
+		for _, r := range breakerResults {
+			t.Run(strconv.Itoa(ignoredInARow)+" ignored/"+r.name, func(t *testing.T) {
+				b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+				probe := halfOpenBreaker(t, b, c)
+				for i := range ignoredInARow {
+					if i > 0 {
+						probe = mustAllowBreaker(t, b)
+					}
+					b.Report(probe, ResultIgnored)
+				}
+				before := snapshotBreaker(b)
+				for range 5 {
+					b.Report(Ticket{generation: before.generation}, r.result)
+				}
+				checkBreakerSlotFree(t, b, before)
+			})
+		}
+	}
+}
+
+func TestBreakerConcurrentRetiredReportsNeverFreeTheNextProbe(t *testing.T) {
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	pool := []Ticket{mustAllowBreaker(t, b)}
+	first := halfOpenBreaker(t, b, c)
+	b.Report(first, ResultIgnored)
+	pool = append(pool, first)
+	before := snapshotBreaker(b)
+	var poolMu sync.Mutex
+	pick := func(n int) Ticket {
+		poolMu.Lock()
+		defer poolMu.Unlock()
+		return pool[n%len(pool)]
+	}
+	retire := func(tk Ticket) {
+		poolMu.Lock()
+		defer poolMu.Unlock()
+		pool = append(pool, tk)
+	}
+	const callers = 32
+	var inFlight, overlaps, extraAdmits, probes atomic.Int64
+	var ready, done sync.WaitGroup
+	start := make(chan struct{})
+	ready.Add(callers)
+	done.Add(callers)
+	for g := range callers {
+		go func() {
+			defer done.Done()
+			ready.Done()
+			<-start
+			for i := range 200 {
+				tk, ok := b.Allow()
+				if !ok {
+					b.Report(pick(g*31+i), breakerResults[(g+i)%len(breakerResults)].result)
+					continue
+				}
+				probes.Add(1)
+				if inFlight.Add(1) > 1 {
+					overlaps.Add(1)
+				}
+				b.Report(pick(g*17+i), breakerResults[(g+2*i)%len(breakerResults)].result)
+				if _, ok := b.Allow(); ok {
+					extraAdmits.Add(1)
+				}
+				inFlight.Add(-1)
+				b.Report(tk, ResultIgnored)
+				retire(tk)
+			}
+		}()
+	}
+	ready.Wait()
+	close(start)
+	done.Wait()
+	if n := overlaps.Load(); n != 0 {
+		t.Fatalf("%d probes overlapped another probe", n)
+	}
+	if n := extraAdmits.Load(); n != 0 {
+		t.Fatalf("%d requests admitted while a probe was held", n)
+	}
+	n := probes.Load()
+	if n == 0 {
+		t.Fatal("no probe was admitted")
+	}
+	s := snapshotBreaker(b)
+	if s.state != stateHalfOpen || s.probing || s.failures != 0 || s.generation != before.generation+uint64(n) {
+		t.Fatalf("after %d ignored probes got %+v, want half-open with the slot free at generation %d", n, s, before.generation+uint64(n))
+	}
+	mustAllowBreaker(t, b)
+	mustRejectBreaker(t, b)
+}
