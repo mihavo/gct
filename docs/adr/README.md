@@ -36,6 +36,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0096 | [A client disconnect is an ignored breaker result](0096-a-client-disconnect-is-an-ignored-breaker-result.md) | Accepted | 2026-12-19 |
 | 0097 | [The breaker is set per route with a default](0097-the-breaker-is-set-per-route-with-a-default.md) | Accepted | 2026-12-19 |
 | 0098 | [The breaker defaults to 5 failures and 30 s open](0098-the-breaker-defaults-to-5-failures-and-30-s-open.md) | Accepted | 2026-12-19 |
+| 0100 | [An ignored probe retires its ticket when it frees the slot](0100-an-ignored-probe-retires-its-ticket-when-it-frees-the-slot.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
