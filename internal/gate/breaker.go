@@ -101,12 +101,13 @@ func (b *Breaker) Report(t Ticket, r Result) {
 		if !b.probing {
 			return
 		}
-		b.probing = false
 		switch r {
 		case ResultSuccess:
 			b.transition(stateClosed)
 		case ResultFailure:
 			b.open()
+		case ResultIgnored:
+			b.transition(stateHalfOpen)
 		}
 	}
 }

@@ -488,7 +488,7 @@ func TestBreakerProbeResults(t *testing.T) {
 	}{
 		{"success closes", ResultSuccess, stateClosed, false, 1},
 		{"failure reopens", ResultFailure, stateOpen, false, 1},
-		{"ignored frees the slot", ResultIgnored, stateHalfOpen, false, 0},
+		{"ignored frees the slot", ResultIgnored, stateHalfOpen, false, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
