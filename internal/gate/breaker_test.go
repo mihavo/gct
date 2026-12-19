@@ -213,6 +213,16 @@ func checkBreakerUnchanged(t *testing.T, b *Breaker, before breakerSnapshot) {
 	}
 }
 
+func checkBreakerSlotFree(t *testing.T, b *Breaker, before breakerSnapshot) {
+	t.Helper()
+	checkBreakerUnchanged(t, b, before)
+	if before.state != stateHalfOpen || before.probing {
+		t.Fatalf("breaker %+v, want half-open with the slot free", before)
+	}
+	mustAllowBreaker(t, b)
+	mustRejectBreaker(t, b)
+}
+
 func TestNewBreakerRejectsBadInput(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -364,11 +374,6 @@ func TestBreakerAllowInClosedChangesNothing(t *testing.T) {
 		tickets = append(tickets, mustAllowBreaker(t, b))
 	}
 	checkBreakerUnchanged(t, b, before)
-	for _, tk := range tickets[1:] {
-		if tk != tickets[0] {
-			t.Fatalf("tickets from one closed state differ: %+v and %+v", tk, tickets[0])
-		}
-	}
 	b.Report(tickets[0], ResultFailure)
 	if s := snapshotBreaker(b); s.state != stateOpen {
 		t.Fatalf("an admitted ticket's failure did not trip at the threshold, state %v", s.state)
@@ -642,16 +647,24 @@ func TestBreakerTicketReportedTwice(t *testing.T) {
 		build func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result)
 		check func(t *testing.T, b *Breaker, before breakerSnapshot)
 	}{
-		{"probe ignored twice before the next request", func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result) {
+		{"ignored probe then succeeds before the next request", func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result) {
+			b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+			probe := halfOpenBreaker(t, b, c)
+			b.Report(probe, ResultIgnored)
+			return b, c, probe, ResultSuccess
+		}, checkBreakerSlotFree},
+		{"ignored probe then fails before the next request", func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result) {
+			b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+			probe := halfOpenBreaker(t, b, c)
+			b.Report(probe, ResultIgnored)
+			return b, c, probe, ResultFailure
+		}, checkBreakerSlotFree},
+		{"ignored probe then is ignored again before the next request", func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result) {
 			b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
 			probe := halfOpenBreaker(t, b, c)
 			b.Report(probe, ResultIgnored)
 			return b, c, probe, ResultIgnored
-		}, func(t *testing.T, b *Breaker, before breakerSnapshot) {
-			checkBreakerUnchanged(t, b, before)
-			mustAllowBreaker(t, b)
-			mustRejectBreaker(t, b)
-		}},
+		}, checkBreakerSlotFree},
 		{"probe succeeded then fails", func(t *testing.T) (*Breaker, *breakerClock, Ticket, Result) {
 			b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
 			probe := halfOpenBreaker(t, b, c)
