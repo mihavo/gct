@@ -30,6 +30,8 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0086 | [An upstream timeout answers 504](0086-an-upstream-timeout-answers-504.md) | Accepted | 2026-12-06 |
 | 0087 | [Retry GET and HEAD on refused connections only](0087-retry-get-and-head-on-refused-connections-only.md) | Accepted | 2026-12-06 |
 | 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted | 2026-12-06 |
+| 0089 | [The breaker trips on consecutive failures](0089-the-breaker-trips-on-consecutive-failures.md) | Accepted | 2026-12-15 |
+| 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
