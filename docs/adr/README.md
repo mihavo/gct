@@ -34,6 +34,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
 | 0095 | [The breaker counts transport errors and 503 as failures](0095-the-breaker-counts-transport-errors-and-503-as-failures.md) | Accepted | 2026-12-19 |
 | 0096 | [A client disconnect is an ignored breaker result](0096-a-client-disconnect-is-an-ignored-breaker-result.md) | Accepted | 2026-12-19 |
+| 0097 | [The breaker is set per route with a default](0097-the-breaker-is-set-per-route-with-a-default.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
