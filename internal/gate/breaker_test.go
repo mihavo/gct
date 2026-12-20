@@ -72,7 +72,7 @@ func snapshotBreaker(b *breaker) breakerSnapshot {
 
 func newTestBreaker(t *testing.T, threshold int, openDuration time.Duration) (*breaker, *breakerClock) {
 	t.Helper()
-	b, err := newBreaker(threshold, openDuration)
+	b, err := newBreaker(threshold, openDuration, func(from, to breakerState) {})
 	if err != nil {
 		t.Fatalf("newBreaker(%d, %v) error: %v", threshold, openDuration, err)
 	}
@@ -242,7 +242,7 @@ func TestNewBreakerRejectsBadInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := newBreaker(tt.threshold, tt.openDuration)
+			b, err := newBreaker(tt.threshold, tt.openDuration, func(from, to breakerState) {})
 			if err == nil {
 				t.Fatalf("newBreaker(%d, %v) error = nil, want an error", tt.threshold, tt.openDuration)
 			}
@@ -265,7 +265,7 @@ func TestNewBreakerAcceptsGoodInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := newBreaker(tt.threshold, tt.openDuration)
+			b, err := newBreaker(tt.threshold, tt.openDuration, func(from, to breakerState) {})
 			if err != nil {
 				t.Fatalf("newBreaker(%d, %v) error: %v", tt.threshold, tt.openDuration, err)
 			}

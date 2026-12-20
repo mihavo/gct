@@ -14,6 +14,18 @@ const (
 	stateHalfOpen
 )
 
+func (s breakerState) String() string {
+	switch s {
+	case stateClosed:
+		return "closed"
+	case stateOpen:
+		return "open"
+	case stateHalfOpen:
+		return "half-open"
+	}
+	return "unknown"
+}
+
 type Result int
 
 const (
@@ -36,14 +48,18 @@ type breaker struct {
 	now          func() time.Time
 	generation   uint64
 	probing      bool
+	onChange     func(from, to breakerState)
 }
 
-func newBreaker(threshold int, openDuration time.Duration) (*breaker, error) {
+func newBreaker(threshold int, openDuration time.Duration, onChange func(from, to breakerState)) (*breaker, error) {
 	if threshold <= 0 {
 		return nil, errors.New("breaker threshold should be greater than zero")
 	}
 	if openDuration <= 0 {
 		return nil, errors.New("breaker open duration should be greater than zero")
+	}
+	if onChange == nil {
+		return nil, errors.New("breaker onChange should not be nil")
 	}
 	return &breaker{
 		state:        stateClosed,
@@ -51,6 +67,7 @@ func newBreaker(threshold int, openDuration time.Duration) (*breaker, error) {
 		openDuration: openDuration,
 		now:          time.Now,
 		generation:   1,
+		onChange:     onChange,
 	}, nil
 }
 
@@ -118,8 +135,12 @@ func (b *breaker) open() {
 }
 
 func (b *breaker) transition(s breakerState) {
+	from := b.state
 	b.state = s
 	b.failures = 0
 	b.probing = false
 	b.generation++
+	if from != s {
+		b.onChange(from, s)
+	}
 }
