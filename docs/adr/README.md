@@ -34,6 +34,12 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
 | 0095 | [The breaker counts transport errors and 503 as failures](0095-the-breaker-counts-transport-errors-and-503-as-failures.md) | Accepted | 2026-12-19 |
 | 0096 | [A client disconnect is an ignored breaker result](0096-a-client-disconnect-is-an-ignored-breaker-result.md) | Accepted | 2026-12-19 |
+| 0097 | [The breaker is set per route with a default](0097-the-breaker-is-set-per-route-with-a-default.md) | Accepted | 2026-12-19 |
+| 0098 | [The breaker defaults to 5 failures and 30 s open](0098-the-breaker-defaults-to-5-failures-and-30-s-open.md) | Accepted | 2026-12-19 |
+| 0100 | [An ignored probe retires its ticket when it frees the slot](0100-an-ignored-probe-retires-its-ticket-when-it-frees-the-slot.md) | Accepted | 2026-12-19 |
+| 0101 | [The breaker treats an unknown result as ignored](0101-the-breaker-treats-an-unknown-result-as-ignored.md) | Accepted | 2026-12-19 |
+| 0102 | [A breaker result's zero value means not set](0102-a-breaker-result-s-zero-value-means-not-set.md) | Accepted | 2026-12-19 |
+| 0103 | [The breaker type is unexported](0103-the-breaker-type-is-unexported.md) | Accepted | 2026-12-19 |
 
 ## limiter
 
@@ -150,6 +156,12 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0034 | [The compose demo timeout is 10 s](0034-the-compose-demo-timeout-is-10-s.md) | Accepted | 2026-10-24 |
 | 0064 | [One shared `serve.Run` for both servers](0064-one-shared-serve-run-for-both-servers.md) | Accepted | 2026-11-23 |
 | 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
+| 0104 | [CI runs gofmt, build, vet and race tests](0104-ci-runs-gofmt-build-vet-and-race-tests.md) | Accepted (amended) | 2026-12-19 |
+| 0105 | [CI runs on pull requests and pushes to main](0105-ci-runs-on-pull-requests-and-pushes-to-main.md) | Accepted | 2026-12-19 |
+| 0106 | [The CI check is required to merge into main](0106-the-ci-check-is-required-to-merge-into-main.md) | Accepted | 2026-12-19 |
+| 0107 | [CI re-runs every test on every run](0107-ci-re-runs-every-test-on-every-run.md) | Accepted | 2026-12-20 |
+| 0108 | [The CI job and its required check are named ci](0108-the-ci-job-and-its-required-check-are-named-ci.md) | Accepted | 2026-12-20 |
+| 0109 | [CI checkout keeps no token, and actions stay on major tags](0109-ci-checkout-keeps-no-token-and-actions-stay-on-major-tags.md) | Accepted | 2026-12-20 |
 
 ## process
 
@@ -162,5 +174,6 @@ How the project is tracked and the code conventions.
 | 0055 | [The Jira board is a one-off copy](0055-the-jira-board-is-a-one-off-copy.md) | Accepted | 2026-11-14 |
 | 0091 | [Agents implement the tasks and every change is reviewed](0091-agents-implement-the-tasks-and-every-change-is-reviewed.md) | Accepted | 2026-12-17 |
 | 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted | 2026-12-17 |
-| 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted | 2026-12-17 |
+| 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted (amended) | 2026-12-17 |
 | 0094 | [Design decisions are settled in conversation, and Linear holds only implementation tasks](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) | Accepted | 2026-12-19 |
+| 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted | 2026-12-19 |
