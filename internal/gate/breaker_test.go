@@ -72,7 +72,7 @@ func snapshotBreaker(b *breaker) breakerSnapshot {
 
 func newTestBreaker(t *testing.T, threshold int, openDuration time.Duration) (*breaker, *breakerClock) {
 	t.Helper()
-	b, err := newBreaker(threshold, openDuration)
+	b, err := newBreaker(threshold, openDuration, func(from, to breakerState) {})
 	if err != nil {
 		t.Fatalf("newBreaker(%d, %v) error: %v", threshold, openDuration, err)
 	}
@@ -242,7 +242,7 @@ func TestNewBreakerRejectsBadInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := newBreaker(tt.threshold, tt.openDuration)
+			b, err := newBreaker(tt.threshold, tt.openDuration, func(from, to breakerState) {})
 			if err == nil {
 				t.Fatalf("newBreaker(%d, %v) error = nil, want an error", tt.threshold, tt.openDuration)
 			}
@@ -265,7 +265,7 @@ func TestNewBreakerAcceptsGoodInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := newBreaker(tt.threshold, tt.openDuration)
+			b, err := newBreaker(tt.threshold, tt.openDuration, func(from, to breakerState) {})
 			if err != nil {
 				t.Fatalf("newBreaker(%d, %v) error: %v", tt.threshold, tt.openDuration, err)
 			}
@@ -1560,9 +1560,12 @@ func TestBreakerUnknownResultsBehaveLikeIgnored(t *testing.T) {
 			ignored, c := newTestBreaker(t, threshold, breakerTestOpen)
 			unknown, _ := newTestBreaker(t, threshold, breakerTestOpen)
 			unknown.now = c.now
+			recIgnored, recUnknown := watchBreaker(ignored), watchBreaker(unknown)
 			var tickets []Ticket
-			var onProbe, inClosed, inOpen int
+			var onProbe, inClosed, inOpen, frees int
+			edges := map[breakerChange]int{}
 			for step := range 1500 {
+				prev := snapshotBreaker(ignored)
 				switch op := rng.IntN(10); {
 				case op < 3:
 					ti, oki := ignored.Allow()
@@ -1614,12 +1617,34 @@ func TestBreakerUnknownResultsBehaveLikeIgnored(t *testing.T) {
 						c.advance(time.Duration(rng.Int64N(int64(2 * breakerTestOpen))))
 					}
 				}
-				if si, su := snapshotBreaker(ignored), snapshotBreaker(unknown); si != su {
+				si, su := snapshotBreaker(ignored), snapshotBreaker(unknown)
+				if si != su {
 					t.Fatalf("seed %d step %d: ignored breaker %+v, unknown breaker %+v", seed, step, si, su)
+				}
+				var want []breakerChange
+				if prev.state != si.state {
+					want = []breakerChange{{prev.state, si.state}}
+					edges[want[0]]++
+				} else if si.state == stateHalfOpen && si.generation == prev.generation+1 {
+					frees++
+				}
+				for name, rec := range map[string]*breakerChangeRecorder{"ignored": recIgnored, "unknown": recUnknown} {
+					got := rec.take()
+					if len(got) != len(want) || (len(want) == 1 && got[0] != want[0]) {
+						t.Fatalf("seed %d step %d: %s breaker went from %+v to %+v with onChange calls %v, want %v", seed, step, name, prev, si, got, want)
+					}
 				}
 			}
 			if onProbe == 0 || inClosed == 0 || inOpen == 0 {
 				t.Fatalf("seed %d covered %d unknown probe reports, %d in closed and %d in open, want some of each", seed, onProbe, inClosed, inOpen)
+			}
+			if frees == 0 {
+				t.Fatalf("seed %d freed the probe slot 0 times, want some", seed)
+			}
+			for _, e := range breakerEdges {
+				if edges[e] == 0 {
+					t.Fatalf("seed %d never changed %v->%v, changes %v", seed, e.from, e.to, edges)
+				}
 			}
 		})
 	}
