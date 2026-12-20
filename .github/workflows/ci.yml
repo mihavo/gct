@@ -18,8 +18,8 @@ defaults:
     shell: bash
 
 jobs:
-  test:
-    name: test
+  ci:
+    name: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
