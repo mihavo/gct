@@ -1,10 +1,9 @@
 # ADR-0104: CI runs gofmt, build, vet and race tests
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0107](0107-ci-re-runs-every-test-on-every-run.md) (tests run with `-count=1`)
 - Date: 2026-12-19
 - Component: infra
 - Related: [ADR-0099](0099-an-adversarial-test-agent-follows-each-implementation-task.md)
-- Amended by: [ADR-0107](0107-ci-re-runs-every-test-on-every-run.md)
 
 ## Decision
 
