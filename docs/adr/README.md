@@ -159,6 +159,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0104 | [CI runs gofmt, build, vet and race tests](0104-ci-runs-gofmt-build-vet-and-race-tests.md) | Accepted | 2026-12-19 |
 | 0105 | [CI runs on pull requests and pushes to main](0105-ci-runs-on-pull-requests-and-pushes-to-main.md) | Accepted | 2026-12-19 |
 | 0106 | [The CI check is required to merge into main](0106-the-ci-check-is-required-to-merge-into-main.md) | Accepted | 2026-12-19 |
+| 0107 | [CI re-runs every test on every run](0107-ci-re-runs-every-test-on-every-run.md) | Accepted | 2026-12-20 |
 
 ## process
 

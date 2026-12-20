@@ -4,6 +4,7 @@
 - Date: 2026-12-19
 - Component: infra
 - Related: [ADR-0099](0099-an-adversarial-test-agent-follows-each-implementation-task.md)
+- Amended by: [ADR-0107](0107-ci-re-runs-every-test-on-every-run.md)
 
 ## Decision
 
