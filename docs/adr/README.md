@@ -164,6 +164,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0107 | [CI re-runs every test on every run](0107-ci-re-runs-every-test-on-every-run.md) | Accepted | 2026-12-20 |
 | 0108 | [The CI job and its required check are named ci](0108-the-ci-job-and-its-required-check-are-named-ci.md) | Accepted | 2026-12-20 |
 | 0109 | [CI checkout keeps no token, and actions stay on major tags](0109-ci-checkout-keeps-no-token-and-actions-stay-on-major-tags.md) | Accepted | 2026-12-20 |
+| 0112 | [CI does not run when a pull request is edited](0112-ci-does-not-run-when-a-pull-request-is-edited.md) | Accepted | 2026-12-20 |
 
 ## process
 
