@@ -130,8 +130,8 @@ func (b *breaker) Report(t Ticket, r Result) {
 }
 
 func (b *breaker) open() {
-	b.transition(stateOpen)
 	b.openedAt = b.now()
+	b.transition(stateOpen)
 }
 
 func (b *breaker) transition(s breakerState) {
