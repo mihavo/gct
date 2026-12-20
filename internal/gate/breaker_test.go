@@ -1560,7 +1560,7 @@ func TestBreakerUnknownResultsBehaveLikeIgnored(t *testing.T) {
 			ignored, c := newTestBreaker(t, threshold, breakerTestOpen)
 			unknown, _ := newTestBreaker(t, threshold, breakerTestOpen)
 			unknown.now = c.now
-			ri, ru := watchBreaker(ignored), watchBreaker(unknown)
+			recIgnored, recUnknown := watchBreaker(ignored), watchBreaker(unknown)
 			var tickets []Ticket
 			var onProbe, inClosed, inOpen, frees int
 			edges := map[breakerChange]int{}
@@ -1628,7 +1628,7 @@ func TestBreakerUnknownResultsBehaveLikeIgnored(t *testing.T) {
 				} else if si.state == stateHalfOpen && si.generation == prev.generation+1 {
 					frees++
 				}
-				for name, rec := range map[string]*breakerChangeRecorder{"ignored": ri, "unknown": ru} {
+				for name, rec := range map[string]*breakerChangeRecorder{"ignored": recIgnored, "unknown": recUnknown} {
 					got := rec.take()
 					if len(got) != len(want) || (len(want) == 1 && got[0] != want[0]) {
 						t.Fatalf("seed %d step %d: %s breaker went from %+v to %+v with onChange calls %v, want %v", seed, step, name, prev, si, got, want)

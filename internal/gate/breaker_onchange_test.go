@@ -114,7 +114,6 @@ func breakerProbeFreeingResults() []struct {
 }
 
 func TestNewBreakerRejectsNilOnChange(t *testing.T) {
-	var nilFunc func(from, to breakerState)
 	tests := []struct {
 		name         string
 		threshold    int
@@ -122,21 +121,20 @@ func TestNewBreakerRejectsNilOnChange(t *testing.T) {
 	}{
 		{"smallest values", 1, time.Nanosecond},
 		{"defaults", 5, 30 * time.Second},
+		{"test values", breakerTestThreshold, breakerTestOpen},
 		{"largest values", math.MaxInt, math.MaxInt64},
-		{"zero threshold", 0, breakerTestOpen},
-		{"negative open duration", breakerTestThreshold, -time.Second},
-		{"both zero", 0, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, f := range []func(from, to breakerState){nil, nilFunc} {
-				b, err := newBreaker(tt.threshold, tt.openDuration, f)
-				if err == nil {
-					t.Fatalf("newBreaker(%d, %v, nil) error = nil, want an error", tt.threshold, tt.openDuration)
-				}
-				if b != nil {
-					t.Fatalf("newBreaker(%d, %v, nil) returned a breaker with its error", tt.threshold, tt.openDuration)
-				}
+			if _, err := newBreaker(tt.threshold, tt.openDuration, func(from, to breakerState) {}); err != nil {
+				t.Fatalf("newBreaker(%d, %v) with an onChange error: %v", tt.threshold, tt.openDuration, err)
+			}
+			b, err := newBreaker(tt.threshold, tt.openDuration, nil)
+			if err == nil {
+				t.Fatalf("newBreaker(%d, %v, nil) error = nil, want an error", tt.threshold, tt.openDuration)
+			}
+			if b != nil {
+				t.Fatalf("newBreaker(%d, %v, nil) returned a breaker with its error", tt.threshold, tt.openDuration)
 			}
 		})
 	}
@@ -278,6 +276,89 @@ func TestBreakerOnChangeRunsBeforeAllowAndReportReturn(t *testing.T) {
 	b.Report(probe, ResultSuccess)
 	if n := calls.Load(); n != 3 {
 		t.Fatalf("after the closing Report returned onChange ran %d times, want 3", n)
+	}
+}
+
+func TestBreakerOnChangeSeesTheNewOpenedAt(t *testing.T) {
+	b, c := newTestBreaker(t, breakerTestThreshold, breakerTestOpen)
+	var seen []time.Time
+	b.onChange = func(from, to breakerState) {
+		if to == stateOpen {
+			seen = append(seen, b.openedAt)
+		}
+	}
+	tripped := tripBreaker(t, b, c)
+	if len(seen) != 1 || !seen[0].Equal(tripped) {
+		t.Fatalf("closed->open onChange saw openedAt %v, want [%v]", seen, tripped)
+	}
+	c.set(tripped.Add(breakerTestOpen))
+	probe := mustAllowBreaker(t, b)
+	c.advance(3 * time.Second)
+	b.Report(probe, ResultFailure)
+	reopened := c.now()
+	if len(seen) != 2 || !seen[1].Equal(reopened) {
+		t.Fatalf("half-open->open onChange saw openedAt %v, want [%v %v]", seen, tripped, reopened)
+	}
+}
+
+func TestBreakerOpenPeriodSurvivesAPanickingOnChange(t *testing.T) {
+	type onChangePanic struct{}
+	tests := []struct {
+		name      string
+		threshold int
+		edge      breakerChange
+	}{
+		{"closed to open, threshold one", 1, changeTrip},
+		{"closed to open", breakerTestThreshold, changeTrip},
+		{"half-open to open", breakerTestThreshold, changeReopen},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, c := newTestBreaker(t, tt.threshold, breakerTestOpen)
+			var seen []time.Time
+			b.onChange = func(from, to breakerState) {
+				if (breakerChange{from, to}) == tt.edge {
+					seen = append(seen, b.openedAt)
+					panic(onChangePanic{})
+				}
+			}
+			var tk Ticket
+			if tt.edge == changeTrip {
+				c.advance(7 * time.Second)
+				failBreaker(t, b, tt.threshold-1)
+				tk = mustAllowBreaker(t, b)
+			} else {
+				tk = halfOpenBreaker(t, b, c)
+				c.advance(3 * time.Second)
+			}
+			var recovered any
+			func() {
+				defer func() { recovered = recover() }()
+				b.Report(tk, ResultFailure)
+			}()
+			if recovered != (onChangePanic{}) {
+				t.Fatalf("Report recovered %v, want the onChange panic", recovered)
+			}
+			opened := c.now()
+
+			mustRejectBreaker(t, b)
+			if s := snapshotBreaker(b); s.state != stateOpen || !s.openedAt.Equal(opened) {
+				t.Fatalf("after the panicking onChange got %+v, want open since %v", s, opened)
+			}
+			if len(seen) != 1 || !seen[0].Equal(opened) {
+				t.Fatalf("%v->%v onChange saw openedAt %v, want [%v]", tt.edge.from, tt.edge.to, seen, opened)
+			}
+			c.set(opened.Add(breakerTestOpen - time.Nanosecond))
+			mustRejectBreaker(t, b)
+			if s := snapshotBreaker(b); s.state != stateOpen {
+				t.Fatalf("a nanosecond before the open duration state = %v, want open", s.state)
+			}
+			c.set(opened.Add(breakerTestOpen))
+			mustAllowBreaker(t, b)
+			if s := snapshotBreaker(b); s.state != stateHalfOpen || !s.probing {
+				t.Fatalf("after the open duration got %+v, want half-open with the probe held", s)
+			}
+		})
 	}
 }
 
