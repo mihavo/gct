@@ -41,6 +41,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0102 | [A breaker result's zero value means not set](0102-a-breaker-result-s-zero-value-means-not-set.md) | Accepted | 2026-12-19 |
 | 0103 | [The breaker type is unexported](0103-the-breaker-type-is-unexported.md) | Accepted | 2026-12-19 |
 | 0110 | [The breaker settings are named proxy_breaker_*](0110-the-breaker-settings-are-named-proxy-breaker.md) | Accepted | 2026-12-20 |
+| 0111 | [A zero breaker setting means the default, and a negative one fails startup](0111-a-zero-breaker-setting-means-the-default-and-a-negative-one-fails-startup.md) | Accepted | 2026-12-20 |
 
 ## limiter
 
