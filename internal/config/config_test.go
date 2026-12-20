@@ -1,9 +1,12 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/goccy/go-yaml"
 )
 
 func TestGateConfigFilesCarryTheJWKSRefreshInterval(t *testing.T) {
@@ -60,5 +63,141 @@ func TestIssuerConfigFilesCarryTheTokenExpirationDelay(t *testing.T) {
 				t.Fatalf("rest of the file did not load: port %d", got.Server.Port)
 			}
 		})
+	}
+}
+
+func TestGateConfigFilesCarryTheBreakerSettingsOnEveryRoute(t *testing.T) {
+	names := []string{"users", "orders", "payments", "search", "inventory", "billing"}
+	tests := []struct {
+		path          string
+		wantThreshold int
+		wantOpen      time.Duration
+	}{
+		{filepath.Join("..", "..", "configs", "gate.yml"), 5, 30 * time.Second},
+		{filepath.Join("..", "..", "examples", "compose", "gate.yml"), 3, 10 * time.Second},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			got, err := LoadYAML[GateConfig](tt.path)
+			if err != nil {
+				t.Fatalf("LoadYAML() error = %v", err)
+			}
+			if len(got.Routes) != len(names) {
+				t.Fatalf("%d routes, want %d", len(got.Routes), len(names))
+			}
+			for i, rc := range got.Routes {
+				if rc.Name != names[i] {
+					t.Errorf("route %d is %q, want %q", i, rc.Name, names[i])
+				}
+				if rc.ProxyBreakerFailureThreshold != tt.wantThreshold {
+					t.Errorf("route %q: ProxyBreakerFailureThreshold = %d, want %d", rc.Name, rc.ProxyBreakerFailureThreshold, tt.wantThreshold)
+				}
+				if rc.ProxyBreakerOpenDuration != tt.wantOpen {
+					t.Errorf("route %q: ProxyBreakerOpenDuration = %v, want %v", rc.Name, rc.ProxyBreakerOpenDuration, tt.wantOpen)
+				}
+			}
+		})
+	}
+}
+
+func TestRoutesConfigParsesTheBreakerSettings(t *testing.T) {
+	tests := []struct {
+		name          string
+		yaml          string
+		wantThreshold int
+		wantOpen      time.Duration
+	}{
+		{
+			name:          "milliseconds",
+			yaml:          "name: orders\nproxy_breaker_failure_threshold: 7\nproxy_breaker_open_duration: 1500ms\n",
+			wantThreshold: 7,
+			wantOpen:      1500 * time.Millisecond,
+		},
+		{
+			name:          "minutes and seconds",
+			yaml:          "name: orders\nproxy_breaker_failure_threshold: 12\nproxy_breaker_open_duration: 1m30s\n",
+			wantThreshold: 12,
+			wantOpen:      90 * time.Second,
+		},
+		{
+			name:          "quoted duration",
+			yaml:          "name: orders\nproxy_breaker_failure_threshold: 1\nproxy_breaker_open_duration: \"45s\"\n",
+			wantThreshold: 1,
+			wantOpen:      45 * time.Second,
+		},
+		{
+			name:          "negative values survive parsing",
+			yaml:          "name: orders\nproxy_breaker_failure_threshold: -3\nproxy_breaker_open_duration: -2s\n",
+			wantThreshold: -3,
+			wantOpen:      -2 * time.Second,
+		},
+		{
+			name: "omitted keys are zero",
+			yaml: "name: orders\n",
+		},
+		{
+			name: "explicit zero",
+			yaml: "name: orders\nproxy_breaker_failure_threshold: 0\nproxy_breaker_open_duration: 0s\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got RoutesConfig
+			if err := yaml.Unmarshal([]byte(tt.yaml), &got); err != nil {
+				t.Fatalf("yaml.Unmarshal() error = %v", err)
+			}
+			if got.Name != "orders" {
+				t.Fatalf("Name = %q, want %q", got.Name, "orders")
+			}
+			if got.ProxyBreakerFailureThreshold != tt.wantThreshold {
+				t.Errorf("ProxyBreakerFailureThreshold = %d, want %d", got.ProxyBreakerFailureThreshold, tt.wantThreshold)
+			}
+			if got.ProxyBreakerOpenDuration != tt.wantOpen {
+				t.Errorf("ProxyBreakerOpenDuration = %v, want %v", got.ProxyBreakerOpenDuration, tt.wantOpen)
+			}
+		})
+	}
+}
+
+func TestBreakerSettingsDoNotLeakIntoOtherRouteFields(t *testing.T) {
+	var got RoutesConfig
+	src := "name: orders\nproxy_upstream_timeout: 3s\nproxy_retry_attempts: 2\nproxy_retry_base_delay: 50ms\nproxy_breaker_failure_threshold: 9\nproxy_breaker_open_duration: 20s\n"
+	if err := yaml.Unmarshal([]byte(src), &got); err != nil {
+		t.Fatalf("yaml.Unmarshal() error = %v", err)
+	}
+	want := RoutesConfig{
+		Name:                         "orders",
+		ProxyUpstreamTimeout:         3 * time.Second,
+		ProxyRetryAttempts:           2,
+		ProxyRetryBaseDelay:          50 * time.Millisecond,
+		ProxyBreakerFailureThreshold: 9,
+		ProxyBreakerOpenDuration:     20 * time.Second,
+	}
+	if got != want {
+		t.Fatalf("RoutesConfig = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadYAMLReadsTheBreakerSettingsFromAFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gate.yml")
+	src := "routes:\n  - name: a\n    prefix: /a\n    location: http://a:80\n    proxy_breaker_failure_threshold: 2\n    proxy_breaker_open_duration: 250ms\n  - name: b\n    prefix: /b\n    location: http://b:80\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	got, err := LoadYAML[GateConfig](path)
+	if err != nil {
+		t.Fatalf("LoadYAML() error = %v", err)
+	}
+	if len(got.Routes) != 2 {
+		t.Fatalf("%d routes, want 2", len(got.Routes))
+	}
+	if a := got.Routes[0]; a.ProxyBreakerFailureThreshold != 2 || a.ProxyBreakerOpenDuration != 250*time.Millisecond {
+		t.Errorf("route a: threshold %d, open %v, want 2 and 250ms", a.ProxyBreakerFailureThreshold, a.ProxyBreakerOpenDuration)
+	}
+	if b := got.Routes[1]; b.ProxyBreakerFailureThreshold != 0 || b.ProxyBreakerOpenDuration != 0 {
+		t.Errorf("route b: threshold %d, open %v, want both zero", b.ProxyBreakerFailureThreshold, b.ProxyBreakerOpenDuration)
 	}
 }
