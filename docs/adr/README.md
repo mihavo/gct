@@ -44,6 +44,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0111 | [A zero breaker setting means the default, and a negative one fails startup](0111-a-zero-breaker-setting-means-the-default-and-a-negative-one-fails-startup.md) | Accepted | 2026-12-20 |
 | 0113 | [An open breaker answers 503 with Retry-After from the route's open duration](0113-an-open-breaker-answers-503-with-retry-after.md) | Accepted | 2026-12-20 |
 | 0114 | [The breaker reports state changes through a callback passed to newBreaker](0114-the-breaker-reports-state-changes-through-a-callback.md) | Accepted | 2026-12-20 |
+| 0115 | [The breaker calls onChange while holding its lock](0115-the-breaker-calls-onchange-while-holding-its-lock.md) | Accepted | 2026-12-20 |
 
 ## limiter
 
