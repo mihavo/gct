@@ -19,6 +19,8 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
 
   - name: "orders"
     prefix: "/orders"
@@ -26,6 +28,8 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
 
   - name: "payments"
     prefix: "/payments"
@@ -33,6 +37,8 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
 
   - name: "search"
     prefix: "/search"
@@ -40,6 +46,8 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
 
   - name: "inventory"
     prefix: "/inventory"
@@ -47,6 +55,8 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
 
   - name: "billing"
     prefix: "/billing"
@@ -54,3 +64,5 @@ routes:
     proxy_upstream_timeout: 3s
     proxy_retry_attempts: 2
     proxy_retry_base_delay: 50ms
+    proxy_breaker_failure_threshold: 3
+    proxy_breaker_open_duration: 10s
