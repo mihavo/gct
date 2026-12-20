@@ -564,33 +564,19 @@ func TestBreakerConcurrentOnChangeFormsAChain(t *testing.T) {
 			const callers = 32
 			var ready, done sync.WaitGroup
 			begin := make(chan struct{})
-			ready.Add(callers + 1)
-			done.Add(callers + 1)
-			stop := make(chan struct{})
-			go func() {
-				defer done.Done()
-				ready.Done()
-				<-begin
-				for {
-					select {
-					case <-stop:
-						return
-					default:
-					}
-					c.advance(breakerTestOpen / 3)
-				}
-			}()
-			var workers sync.WaitGroup
-			workers.Add(callers)
+			ready.Add(callers)
+			done.Add(callers)
 			for g := range callers {
 				go func() {
 					defer done.Done()
-					defer workers.Done()
 					ready.Done()
 					<-begin
 					rng := rand.New(rand.NewPCG(uint64(g), uint64(threshold)))
 					var held []Ticket
 					for range 2000 {
+						if rng.IntN(16) == 0 {
+							c.advance(breakerTestOpen / time.Duration(1+rng.IntN(3)))
+						}
 						tk, ok := b.Allow()
 						if !ok {
 							if len(held) > 0 && rng.IntN(4) == 0 {
@@ -607,8 +593,6 @@ func TestBreakerConcurrentOnChangeFormsAChain(t *testing.T) {
 			}
 			ready.Wait()
 			close(begin)
-			workers.Wait()
-			close(stop)
 			done.Wait()
 			final := snapshotBreaker(b)
 			seen := checkBreakerChain(t, rec.all(), start, final)
