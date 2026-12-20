@@ -23,12 +23,14 @@ type ServerConfig struct {
 }
 
 type RoutesConfig struct {
-	Name                 string        `yaml:"name"`
-	Prefix               string        `yaml:"prefix"`
-	Location             string        `yaml:"location"`
-	ProxyUpstreamTimeout time.Duration `yaml:"proxy_upstream_timeout"`
-	ProxyRetryAttempts   int           `yaml:"proxy_retry_attempts"`
-	ProxyRetryBaseDelay  time.Duration `yaml:"proxy_retry_base_delay"`
+	Name                         string        `yaml:"name"`
+	Prefix                       string        `yaml:"prefix"`
+	Location                     string        `yaml:"location"`
+	ProxyUpstreamTimeout         time.Duration `yaml:"proxy_upstream_timeout"`
+	ProxyRetryAttempts           int           `yaml:"proxy_retry_attempts"`
+	ProxyRetryBaseDelay          time.Duration `yaml:"proxy_retry_base_delay"`
+	ProxyBreakerFailureThreshold int           `yaml:"proxy_breaker_failure_threshold"`
+	ProxyBreakerOpenDuration     time.Duration `yaml:"proxy_breaker_open_duration"`
 }
 
 type LimiterConfig struct {

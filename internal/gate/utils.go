@@ -52,6 +52,14 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 			return RoutingTable{}, fmt.Errorf("route %q: proxy_retry_base_delay %s must not be negative", rc.Name, rc.ProxyRetryBaseDelay)
 		}
 
+		if rc.ProxyBreakerFailureThreshold < 0 {
+			return RoutingTable{}, fmt.Errorf("route %q: proxy_breaker_failure_threshold %d must not be negative", rc.Name, rc.ProxyBreakerFailureThreshold)
+		}
+
+		if rc.ProxyBreakerOpenDuration < 0 {
+			return RoutingTable{}, fmt.Errorf("route %q: proxy_breaker_open_duration %s must not be negative", rc.Name, rc.ProxyBreakerOpenDuration)
+		}
+
 		proxy, err := buildProxy(rc, upstream)
 		if err != nil {
 			return RoutingTable{}, fmt.Errorf("route %q: building proxy: %w", rc.Name, err)
