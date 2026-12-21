@@ -32,7 +32,7 @@ func (bt *breakerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func breakerResult(r *http.Request, res *http.Response, err error) Result {
 	if err != nil || res == nil {
-		if r.Context().Err() != nil {
+		if errors.Is(r.Context().Err(), context.Canceled) {
 			return ResultIgnored
 		}
 		return ResultFailure
