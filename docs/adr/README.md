@@ -48,6 +48,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0116 | [onChange fires only when the breaker's state differs](0116-onchange-fires-only-when-the-breaker-state-differs.md) | Accepted | 2026-12-20 |
 | 0117 | [newBreaker rejects a nil onChange](0117-newbreaker-rejects-a-nil-onchange.md) | Accepted | 2026-12-20 |
 | 0118 | [Only a canceled request context makes an error ignored](0118-only-a-canceled-request-context-makes-an-error-ignored.md) | Accepted | 2026-12-21 |
+| 0119 | [A request the breaker rejects is not logged](0119-a-request-the-breaker-rejects-is-not-logged.md) | Accepted | 2026-12-21 |
 
 ## limiter
 
