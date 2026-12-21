@@ -1051,15 +1051,26 @@ func TestBreakerRequestDeadlineIsAFailure(t *testing.T) {
 		freezeBreakerClock(b)
 
 		for want := 1; want <= 2; want++ {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-			rec := breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+			ctx := newExpiringContext()
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() {
+				done <- breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+			}()
+			up.waitArrived(t)
+			ctx.expire()
+			var rec *httptest.ResponseRecorder
+			select {
+			case rec = <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the request did not stop after its deadline")
+			}
 			if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				t.Fatalf("request context error = %v, want context.DeadlineExceeded", ctx.Err())
 			}
-			cancel()
 			if rec.Code == http.StatusOK {
 				t.Fatalf("status = %d, want an error answer", rec.Code)
 			}
+			checkHits(t, up, int64(want))
 			if want < 2 {
 				checkBreakerState(t, b, stateClosed, want)
 			}
@@ -1253,4 +1264,116 @@ func TestAdmittedRoundTripLeavesTheBodyToTheInnerTransport(t *testing.T) {
 	if got := next.callCount(); got != 1 {
 		t.Errorf("inner transport called %d times, want 1", got)
 	}
+}
+
+type expiringContext struct {
+	context.Context
+	done chan struct{}
+	once sync.Once
+	mu   sync.Mutex
+	err  error
+}
+
+func newExpiringContext() *expiringContext {
+	return &expiringContext{Context: context.Background(), done: make(chan struct{})}
+}
+
+func (c *expiringContext) Deadline() (time.Time, bool) {
+	return breakerEpoch, true
+}
+
+func (c *expiringContext) Done() <-chan struct{} {
+	return c.done
+}
+
+func (c *expiringContext) Err() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.err
+}
+
+func (c *expiringContext) expire() {
+	c.once.Do(func() {
+		c.mu.Lock()
+		c.err = context.DeadlineExceeded
+		c.mu.Unlock()
+		close(c.done)
+	})
+}
+
+type transportPanic struct{}
+
+func stepPanic(*http.Request) (*http.Response, error) {
+	panic(transportPanic{})
+}
+
+func roundTripRecovering(t *testing.T, bt *breakerTransport) (recovered any) {
+	t.Helper()
+	defer func() { recovered = recover() }()
+	res, err := bt.RoundTrip(httptest.NewRequest(http.MethodGet, "http://upstream.invalid/x", nil))
+	if err == nil {
+		res.Body.Close()
+	}
+	return nil
+}
+
+func TestBreakerTransportPanicReportsTheZeroResult(t *testing.T) {
+	t.Run("half-open probe", func(t *testing.T) {
+		b, c := newTestBreaker(t, 2, breakerTestOpen)
+		opened := tripBreaker(t, b, c)
+		c.set(opened.Add(breakerTestOpen))
+		next := &scriptedRoundTripper{steps: []func(*http.Request) (*http.Response, error){stepPanic}}
+		bt := &breakerTransport{next: next, breaker: b}
+		before := snapshotBreaker(b)
+
+		if got := roundTripRecovering(t, bt); got != (transportPanic{}) {
+			t.Fatalf("recovered %#v, want the inner transport's panic value", got)
+		}
+		after := snapshotBreaker(b)
+		if after.state != stateHalfOpen || after.probing || after.failures != 0 {
+			t.Fatalf("after the panicking probe got %+v, want half-open with the slot free and no failures", after)
+		}
+		if after.generation != before.generation+2 {
+			t.Fatalf("generation %d, want %d: one change to half-open and one for the freed slot", after.generation, before.generation+2)
+		}
+		if !after.openedAt.Equal(before.openedAt) {
+			t.Fatalf("openedAt moved from %v to %v, want no reopen", before.openedAt, after.openedAt)
+		}
+
+		next.steps = []func(*http.Request) (*http.Response, error){stepStatus(http.StatusOK)}
+		res, err := bt.RoundTrip(httptest.NewRequest(http.MethodGet, "http://upstream.invalid/x", nil))
+		if err != nil {
+			t.Fatalf("RoundTrip() after the panic error = %v, want the next request to be the probe", err)
+		}
+		res.Body.Close()
+		checkBreakerState(t, b, stateClosed, 0)
+		if got := next.callCount(); got != 2 {
+			t.Fatalf("inner transport called %d times, want 2", got)
+		}
+	})
+
+	t.Run("closed", func(t *testing.T) {
+		b, _ := newTestBreaker(t, 2, breakerTestOpen)
+		failBreaker(t, b, 1)
+		next := &scriptedRoundTripper{steps: []func(*http.Request) (*http.Response, error){stepPanic}}
+		bt := &breakerTransport{next: next, breaker: b}
+		before := snapshotBreaker(b)
+
+		for range 3 {
+			if got := roundTripRecovering(t, bt); got != (transportPanic{}) {
+				t.Fatalf("recovered %#v, want the inner transport's panic value", got)
+			}
+		}
+		if after := snapshotBreaker(b); after != before {
+			t.Fatalf("panics changed the breaker: before %+v, after %+v", before, after)
+		}
+
+		next.steps = []func(*http.Request) (*http.Response, error){stepStatus(http.StatusServiceUnavailable)}
+		res, err := bt.RoundTrip(httptest.NewRequest(http.MethodGet, "http://upstream.invalid/x", nil))
+		if err != nil {
+			t.Fatalf("RoundTrip() error = %v, want the 503 response", err)
+		}
+		res.Body.Close()
+		checkBreakerState(t, b, stateOpen, 0)
+	})
 }
