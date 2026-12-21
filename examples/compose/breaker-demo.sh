@@ -29,6 +29,7 @@ return n"
 
 key_requested=0
 apikey_container="gct-demo-breaker-demo-apikey-$$"
+log_container="gct-demo-breaker-demo-log-$$"
 orders_stopped=0
 sleep_pid=""
 workdir=""
@@ -69,9 +70,14 @@ cleanup() {
 			restored="failed"
 		fi
 	fi
+	detached docker rm -f "$log_container" >/dev/null 2>&1
 	deleted=""
 	if [ "$key_requested" -eq 1 ]; then
-		detached docker wait "$apikey_container" >/dev/null 2>&1
+		for _ in $(seq 1 50); do
+			[ "$(docker inspect -f '{{.State.Status}}' "$apikey_container" 2>/dev/null)" = "running" ] || break
+			sleep 0.1
+		done
+		detached docker rm -f "$apikey_container" >/dev/null 2>&1
 		detached docker compose exec -T redis redis-cli EVAL "$DELETE_KEYS_BY_OWNER" 0 "$CLIENT_NAME" >"$workdir/deleted" 2>/dev/null
 		deleted="$(tr -dc '0-9' <"$workdir/deleted")"
 	fi
@@ -123,7 +129,7 @@ if [ -n "$missing" ]; then
 fi
 
 gate_log() {
-	docker compose run --rm --no-deps -T --entrypoint "$1" logs-init "${@:2}" 2>"$workdir/gate_log.err"
+	docker compose run --rm --no-deps -T --name "$log_container" --entrypoint "$1" logs-init "${@:2}" 2>"$workdir/gate_log.err"
 }
 
 gate_log_failed() {
