@@ -186,4 +186,5 @@ How the project is tracked and the code conventions.
 | 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted | 2026-12-17 |
 | 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted (amended) | 2026-12-17 |
 | 0094 | [Design decisions are settled in conversation, and Linear holds only implementation tasks](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) | Accepted | 2026-12-19 |
-| 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted | 2026-12-19 |
+| 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted (amended) | 2026-12-19 |
+| 0120 | [A demo script is tested by running it against the stack](0120-a-demo-script-is-tested-by-running-it-against-the-stack.md) | Accepted | 2026-12-21 |

@@ -1,6 +1,6 @@
 # ADR-0099: An adversarial test agent follows each implementation task
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0120](0120-a-demo-script-is-tested-by-running-it-against-the-stack.md) (a demo script is tested by running it, with no committed test)
 - Date: 2026-12-19
 - Component: process
 - Amends: [ADR-0093](0093-only-dependent-work-waits-for-review.md)
