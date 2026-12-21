@@ -42,17 +42,27 @@ and run the tests with `go test -race ./...`.
 
 ### API keys
 
-Every request to the gateway needs an `X-API-Key` header. Create a key for a
-client with the `apikey` service, which prints the key once and stores only its
-hash in Redis:
+Every request to the gateway needs a signed token in an
+`Authorization: Bearer` header, and a client gets that token by exchanging its
+API key at the issuer. Create a key for a client with the `apikey` service,
+which prints the key once and stores only its hash in Redis:
 
 ```bash
 docker compose run --rm apikey billing-service
 ```
 
-Then send it with the request. The upstream receives the client's name in
-`X-Client-Id` and never sees the key:
+Exchange the key for a token by sending it in the `X-API-Key` header to the
+issuer's `POST /token`. The issuer answers `201` with the token in the `token`
+field and its expiry as a Unix time in `expiresAt`. A token lasts 10 minutes,
+so the client asks for a new one when it runs out:
 
 ```bash
-curl -H "X-API-Key: <key>" localhost:8080/users/
+curl -X POST -H "X-API-Key: <key>" localhost:9090/token
+```
+
+Then send the token with each request to the gateway. The upstream receives
+the client's name in `X-Client-Id` and never sees the key or the token:
+
+```bash
+curl -H "Authorization: Bearer <token>" localhost:8080/users/
 ```
