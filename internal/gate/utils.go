@@ -92,6 +92,19 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 	if config.ProxyRetryBaseDelay != 0 {
 		retryBaseDelay = config.ProxyRetryBaseDelay
 	}
+	breakerThreshold := 5
+	if config.ProxyBreakerFailureThreshold != 0 {
+		breakerThreshold = config.ProxyBreakerFailureThreshold
+	}
+	breakerOpenDuration := 30 * time.Second
+	if config.ProxyBreakerOpenDuration != 0 {
+		breakerOpenDuration = config.ProxyBreakerOpenDuration
+	}
+	routeBreaker, err := newBreaker(breakerThreshold, breakerOpenDuration, logBreakerChange(config.Name))
+	if err != nil {
+		return nil, fmt.Errorf("building breaker: %w", err)
+	}
+	retryAfter := retryAfterSeconds(breakerOpenDuration)
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return nil, fmt.Errorf("http.DefaultTransport is %T, want *http.Transport", http.DefaultTransport)
@@ -123,6 +136,11 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			if requestID, ok := r.Context().Value(RequestID{}).(uuid.UUID); ok {
 				log = log.With("RequestID", requestID)
 			}
+			if errors.Is(err, errBreakerOpen) {
+				w.Header().Set("Retry-After", retryAfter)
+				appjson.WriteError(w, "service unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			var netError net.Error
 			if !errors.As(err, &netError) {
 				log.Error("upstream request failed", "route", config.Name, "upstream", upstream.String(), "err", err)
@@ -137,7 +155,11 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			log.Error("upstream unreachable", "upstream", upstream.String(), "err", err)
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
-		Transport: &retryTransport{transport: transport, attempts: retryAttempts, baseDelay: retryBaseDelay}}, nil
+		Transport: &breakerTransport{
+			next:    &retryTransport{transport: transport, attempts: retryAttempts, baseDelay: retryBaseDelay},
+			breaker: routeBreaker,
+		},
+	}, nil
 }
 
 func RequireEnv(keys ...string) (map[string]string, error) {
