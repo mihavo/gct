@@ -55,9 +55,15 @@ configured_open_duration() {
 		/^[[:space:]]*- name:/ { name = $3; gsub(/"/, "", name) }
 		name == route && /proxy_breaker_open_duration:/ { value = $2; gsub(/"/, "", value); print value; exit }
 	' gate.yml 2>/dev/null)"
-	case "$value" in
-	"" | 0 | 0[a-z]*) value="30s" ;;
-	esac
+	digits="$(printf '%s' "$value" | tr -dc '0-9')"
+	if [ -z "$value" ]; then
+		value="30s"
+	elif [ -n "$digits" ]; then
+		case "$digits" in
+		*[!0]*) ;;
+		*) value="30s" ;;
+		esac
+	fi
 	printf '%s\n' "$value"
 }
 
