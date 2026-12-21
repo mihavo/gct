@@ -31,6 +31,8 @@ key_requested=0
 apikey_container="gct-demo-breaker-demo-apikey-$$"
 log_container="gct-demo-breaker-demo-log-$$"
 orders_stopped=0
+breaker_dirty=0
+open_duration=""
 sleep_pid=""
 workdir=""
 
@@ -47,15 +49,23 @@ fail() {
 	exit 1
 }
 
+configured_open_duration() {
+	awk -v route="$ROUTE" '
+		/^[[:space:]]*- name:/ { name = $3; gsub(/"/, "", name) }
+		name == route && /proxy_breaker_open_duration:/ { value = $2; gsub(/"/, "", value); print value; exit }
+	' gate.yml 2>/dev/null
+}
+
 detached() {
 	"$@" </dev/null &
 	wait "$!"
 }
 
 cleanup() {
-	rc=$?
-	set +e
 	trap '' HUP INT TERM PIPE
+	rc=$1
+	cleanup_failed=0
+	set +e
 	trap - EXIT
 	exec >/dev/null
 	if [ -n "$sleep_pid" ]; then
@@ -86,22 +96,44 @@ cleanup() {
 	fi
 	case "$restored" in
 	started) note "==> started $ROUTE again" ;;
-	failed) note "error: could not start $ROUTE again; run: docker compose start $ROUTE" ;;
+	failed)
+		note "error: could not start $ROUTE again; run: docker compose start $ROUTE"
+		cleanup_failed=1
+		;;
 	esac
 	if [ "$key_requested" -eq 1 ]; then
 		case "$deleted" in
-		"") note "error: could not delete the $CLIENT_NAME API key from redis" ;;
+		"")
+			note "error: could not delete the $CLIENT_NAME API key from redis"
+			cleanup_failed=1
+			;;
 		0) ;;
 		*) note "==> deleted the $CLIENT_NAME API key from redis" ;;
 		esac
 	fi
+	if [ "$breaker_dirty" -eq 1 ]; then
+		duration="$open_duration"
+		if [ -n "$duration" ]; then
+			duration="${duration}s"
+		else
+			duration="$(configured_open_duration)"
+		fi
+		note "note: the gate's $ROUTE breaker may stay open, or keep counting failures, for up to ${duration:-its open duration}; it clears on its own"
+	fi
+	if [ "$cleanup_failed" -eq 1 ] && [ "$rc" -eq 0 ]; then
+		rc=1
+	fi
 	exit "$rc"
 }
-trap cleanup EXIT
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap 'exit 141' PIPE
+trap 'cleanup $?' EXIT
+trap 'trap "" HUP INT TERM PIPE; exit 129' HUP
+trap 'trap "" HUP INT TERM PIPE; exit 130' INT
+trap 'trap "" HUP INT TERM PIPE; exit 143' TERM
+trap 'trap "" HUP INT TERM PIPE; exit 141' PIPE
+
+for tool in docker curl jq; do
+	command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed or not on PATH"
+done
 
 workdir="$(mktemp -d)"
 
@@ -129,8 +161,14 @@ if [ -n "$missing" ]; then
 	fail "these services are not running:$missing; start them with: docker compose start$missing"
 fi
 
+apikey_image="$(docker compose --profile tools config --format json 2>"$workdir/config.err" | jq -r '.services.apikey.image // (.name + "-apikey")')" || {
+	note "$(cat "$workdir/config.err")"
+	fail "could not read the compose config"
+}
+docker image inspect "$apikey_image" >/dev/null 2>&1 || fail "the apikey image $apikey_image is missing; build it with: docker compose --profile tools build apikey"
+
 gate_log() {
-	docker compose run --rm --no-deps -T --name "$log_container" --entrypoint "$1" logs-init "${@:2}" 2>"$workdir/gate_log.err"
+	docker compose run --rm --no-deps -T --name "$log_container" --entrypoint "$1" logs-init "${@:2}" </dev/null 2>"$workdir/gate_log.err"
 }
 
 gate_log_failed() {
@@ -140,7 +178,7 @@ gate_log_failed() {
 
 say "creating an API key for $CLIENT_NAME"
 key_requested=1
-key="$(docker compose run --rm -T --name "$apikey_container" apikey "$CLIENT_NAME" 2>"$workdir/apikey.err")" || {
+key="$(docker compose run --rm --no-deps -T --name "$apikey_container" apikey "$CLIENT_NAME" </dev/null 2>"$workdir/apikey.err")" || {
 	note "$(cat "$workdir/apikey.err")"
 	fail "could not create an API key"
 }
@@ -151,7 +189,7 @@ say "exchanging it for a token at the issuer"
 token_status="$(curl -sS --max-time 5 -o "$workdir/token.json" -w '%{http_code}' -X POST \
 	-H @"$workdir/apikey-header" "$ISSUER_URL/token" 2>"$workdir/token.err")" || fail "could not reach the issuer at $ISSUER_URL: $(cat "$workdir/token.err")"
 [ "$token_status" = "201" ] || fail "the issuer answered $token_status: $(cat "$workdir/token.json")"
-token="$(jq -r '.token // empty' "$workdir/token.json" 2>/dev/null)" || fail "the issuer's answer is not JSON: $(cat "$workdir/token.json")"
+token="$(jq -r '.token // empty' "$workdir/token.json" 2>"$workdir/jq.err")" || fail "could not read the issuer's answer: $(cat "$workdir/jq.err"); answer: $(cat "$workdir/token.json")"
 [ -n "$token" ] || fail "the issuer's answer has no token"
 printf 'Authorization: Bearer %s\n' "$token" >"$workdir/auth-header"
 
@@ -204,6 +242,7 @@ attempt=0
 while :; do
 	attempt=$((attempt + 1))
 	[ "$attempt" -le "$MAX_ATTEMPTS" ] || fail "the breaker did not open after $MAX_ATTEMPTS requests"
+	breaker_dirty=1
 	request
 	if [ "$status" = "503" ] && [ -n "$retry_after" ]; then
 		break
@@ -223,7 +262,7 @@ docker compose start "$ROUTE" >/dev/null 2>"$workdir/start.err" || {
 orders_stopped=0
 ready=0
 for _ in $(seq 1 20); do
-	if docker compose exec -T redis wget -qO- "http://$ROUTE:80/" >/dev/null 2>&1; then
+	if docker compose exec -T redis wget -qO- "http://$ROUTE:80/" </dev/null >/dev/null 2>&1; then
 		ready=1
 		break
 	fi
@@ -238,6 +277,7 @@ while :; do
 	[ "$attempt" -le "$MAX_ATTEMPTS" ] || fail "the breaker did not close after $MAX_ATTEMPTS requests"
 	request
 	if [ "$status" = "200" ]; then
+		breaker_dirty=0
 		break
 	fi
 	if [ -n "$retry_after" ]; then
@@ -251,10 +291,10 @@ say "closed: $ROUTE answers through the gate again"
 
 say "gate log since the demo started"
 gate_log tail -n "+$((log_start + 1))" /logs/gate.log >"$workdir/gate.log" || gate_log_failed
-grep 'circuit breaker state changed' "$workdir/gate.log" | grep "route=$ROUTE" >"$workdir/changes" || true
+grep 'circuit breaker state changed' "$workdir/gate.log" | grep -E "route=$ROUTE( |$)" >"$workdir/changes" || true
 sed 's/^/    /' "$workdir/changes"
 
-sequence="$(sed -n 's/.* to=\([a-z-]*\).*/\1/p' "$workdir/changes" | tr '\n' ' ')"
-[ "$sequence" = "open half-open closed " ] || fail "expected the breaker to go open, half-open, closed; the log shows: ${sequence:-nothing}"
+sequence="$(sed -n 's/.* from=\([a-z-]*\) to=\([a-z-]*\).*/\1>\2/p' "$workdir/changes" | tr '\n' ' ')"
+[ "$sequence" = "closed>open open>half-open half-open>closed " ] || fail "expected the breaker to go closed>open, open>half-open, half-open>closed; the log shows: ${sequence:-nothing}"
 
 say "the breaker went closed, open, half-open and closed"
