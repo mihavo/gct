@@ -19,6 +19,9 @@ type breakerTransport struct {
 func (bt *breakerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	ticket, ok := bt.breaker.Allow()
 	if !ok {
+		if r.Body != nil {
+			r.Body.Close()
+		}
 		return nil, errBreakerOpen
 	}
 	var result Result
