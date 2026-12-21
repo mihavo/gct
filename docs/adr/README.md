@@ -47,6 +47,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0115 | [The breaker calls onChange while holding its lock](0115-the-breaker-calls-onchange-while-holding-its-lock.md) | Accepted | 2026-12-20 |
 | 0116 | [onChange fires only when the breaker's state differs](0116-onchange-fires-only-when-the-breaker-state-differs.md) | Accepted | 2026-12-20 |
 | 0117 | [newBreaker rejects a nil onChange](0117-newbreaker-rejects-a-nil-onchange.md) | Accepted | 2026-12-20 |
+| 0118 | [Only a canceled request context makes an error ignored](0118-only-a-canceled-request-context-makes-an-error-ignored.md) | Accepted | 2026-12-21 |
 
 ## limiter
 
