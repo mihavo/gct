@@ -55,7 +55,7 @@ detached() {
 cleanup() {
 	rc=$?
 	set +e
-	trap '' INT TERM PIPE
+	trap '' HUP INT TERM PIPE
 	trap - EXIT
 	exec >/dev/null
 	if [ -n "$sleep_pid" ]; then
@@ -98,6 +98,7 @@ cleanup() {
 	exit "$rc"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 141' PIPE
