@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -172,6 +173,20 @@ func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
 		t.Fatalf("building routing table: %v", err)
 	}
 	h := &Handler{Routes: &table}
+	rt, ok := routeTransport(t, &table, "down").next.(*retryTransport)
+	if !ok {
+		t.Fatalf("route transport wraps %T, want *retryTransport", routeTransport(t, &table, "down").next)
+	}
+	inner, ok := rt.transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("retry transport wraps %T, want *http.Transport", rt.transport)
+	}
+	var dials atomic.Int64
+	dialer := &net.Dialer{}
+	inner.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		dials.Add(1)
+		return dialer.DialContext(ctx, network, address)
+	}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/down/ping", nil))
@@ -181,6 +196,9 @@ func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "service unavailable") {
 		t.Errorf("body = %q, want it to say the service is unavailable", rec.Body.String())
+	}
+	if got := dials.Load(); got != 3 {
+		t.Errorf("dials = %d, want 3 (the first try and 2 retries)", got)
 	}
 
 	lines := upstreamErrorLines(t, buf)
