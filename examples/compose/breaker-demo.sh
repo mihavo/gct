@@ -45,15 +45,20 @@ note() {
 }
 
 fail() {
+	trap '' HUP INT TERM PIPE
 	note "error: $*"
 	exit 1
 }
 
 configured_open_duration() {
-	awk -v route="$ROUTE" '
+	value="$(awk -v route="$ROUTE" '
 		/^[[:space:]]*- name:/ { name = $3; gsub(/"/, "", name) }
 		name == route && /proxy_breaker_open_duration:/ { value = $2; gsub(/"/, "", value); print value; exit }
-	' gate.yml 2>/dev/null
+	' gate.yml 2>/dev/null)"
+	case "$value" in
+	"" | 0 | 0[a-z]*) value="30s" ;;
+	esac
+	printf '%s\n' "$value"
 }
 
 detached() {
@@ -111,14 +116,14 @@ cleanup() {
 		*) note "==> deleted the $CLIENT_NAME API key from redis" ;;
 		esac
 	fi
-	if [ "$breaker_dirty" -eq 1 ]; then
+	if [ "$breaker_dirty" -eq 1 ] && [ "$restored" != "failed" ]; then
 		duration="$open_duration"
 		if [ -n "$duration" ]; then
 			duration="${duration}s"
 		else
 			duration="$(configured_open_duration)"
 		fi
-		note "note: the gate's $ROUTE breaker may stay open, or keep counting failures, for up to ${duration:-its open duration}; it clears on its own"
+		note "note: the gate's $ROUTE breaker may stay open for up to $duration, or keep its counted failures, until the next request to $ROUTE_PATH through the gate"
 	fi
 	if [ "$cleanup_failed" -eq 1 ] && [ "$rc" -eq 0 ]; then
 		rc=1
@@ -126,10 +131,10 @@ cleanup() {
 	exit "$rc"
 }
 trap 'cleanup $?' EXIT
-trap 'trap "" HUP INT TERM PIPE; exit 129' HUP
-trap 'trap "" HUP INT TERM PIPE; exit 130' INT
-trap 'trap "" HUP INT TERM PIPE; exit 143' TERM
-trap 'trap "" HUP INT TERM PIPE; exit 141' PIPE
+trap 'cleanup 129' HUP
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
+trap 'cleanup 141' PIPE
 
 for tool in docker curl jq; do
 	command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed or not on PATH"
@@ -298,3 +303,4 @@ sequence="$(sed -n 's/.* from=\([a-z-]*\) to=\([a-z-]*\).*/\1>\2/p' "$workdir/ch
 [ "$sequence" = "closed>open open>half-open half-open>closed " ] || fail "expected the breaker to go closed>open, open>half-open, half-open>closed; the log shows: ${sequence:-nothing}"
 
 say "the breaker went closed, open, half-open and closed"
+trap '' HUP INT TERM PIPE
