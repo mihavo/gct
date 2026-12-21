@@ -152,7 +152,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 				appjson.WriteError(w, "upstream timed out", http.StatusGatewayTimeout)
 				return
 			}
-			log.Error("upstream unreachable", "upstream", upstream.String(), "err", err)
+			log.Error("upstream unreachable", "route", config.Name, "upstream", upstream.String(), "err", err)
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
 		Transport: &breakerTransport{

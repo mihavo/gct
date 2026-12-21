@@ -58,6 +58,7 @@ func newStalledUpstream(t *testing.T) *httptest.Server {
 }
 
 func TestStalledUpstreamGetsGatewayTimeout(t *testing.T) {
+	buf := captureDefaultLog(t)
 	stalled := newStalledUpstream(t)
 	fast := newEchoUpstream(t, "fast")
 
@@ -89,6 +90,27 @@ func TestStalledUpstreamGetsGatewayTimeout(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/fast/ping", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "fast" {
 		t.Errorf("fast route after a timeout = %d %q, want 200 %q", rec.Code, rec.Body.String(), "fast")
+	}
+
+	lines := upstreamErrorLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("got %d upstream error log lines %v, want 1 for the stalled route", len(lines), lines)
+	}
+	line := lines[0]
+	if got := line.str(t, "msg"); got != "upstream timed out" {
+		t.Errorf("msg = %q, want %q", got, "upstream timed out")
+	}
+	if got := line.str(t, "level"); got != "WARN" {
+		t.Errorf("level = %q, want WARN", got)
+	}
+	if got := line.str(t, "route"); got != "stalled" {
+		t.Errorf("route = %q, want %q", got, "stalled")
+	}
+	if got := line.str(t, "upstream"); got != stalled.URL {
+		t.Errorf("upstream = %q, want %q", got, stalled.URL)
+	}
+	if d, ok := line.entry["timeout"].(float64); !ok || time.Duration(d) != 100*time.Millisecond {
+		t.Errorf("timeout = %v, want %d nanoseconds", line.entry["timeout"], 100*time.Millisecond)
 	}
 }
 

@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -156,6 +158,7 @@ func TestRetryTransportStopsWaitingWhenTheClientLeaves(t *testing.T) {
 }
 
 func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
+	buf := captureDefaultLog(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listening: %v", err)
@@ -170,6 +173,20 @@ func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
 		t.Fatalf("building routing table: %v", err)
 	}
 	h := &Handler{Routes: &table}
+	rt, ok := routeTransport(t, &table, "down").next.(*retryTransport)
+	if !ok {
+		t.Fatalf("route transport wraps %T, want *retryTransport", routeTransport(t, &table, "down").next)
+	}
+	inner, ok := rt.transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("retry transport wraps %T, want *http.Transport", rt.transport)
+	}
+	var dials atomic.Int64
+	dialer := &net.Dialer{}
+	inner.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		dials.Add(1)
+		return dialer.DialContext(ctx, network, address)
+	}
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/down/ping", nil))
@@ -179,6 +196,33 @@ func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "service unavailable") {
 		t.Errorf("body = %q, want it to say the service is unavailable", rec.Body.String())
+	}
+	if got := dials.Load(); got != 3 {
+		t.Errorf("dials = %d, want 3 (the first try and 2 retries)", got)
+	}
+
+	lines := upstreamErrorLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("got %d upstream error log lines %v for one request retried twice, want 1", len(lines), lines)
+	}
+	line := lines[0]
+	if got := line.str(t, "msg"); got != "upstream unreachable" {
+		t.Errorf("msg = %q, want %q", got, "upstream unreachable")
+	}
+	if got := line.str(t, "level"); got != "ERROR" {
+		t.Errorf("level = %q, want ERROR", got)
+	}
+	if want := []string{"route", "upstream", "err"}; !slices.Equal(line.attrs, want) {
+		t.Errorf("attributes %v, want %v in that order", line.attrs, want)
+	}
+	if got := line.str(t, "route"); got != "down" {
+		t.Errorf("route = %q, want %q", got, "down")
+	}
+	if got := line.str(t, "upstream"); got != "http://"+addr {
+		t.Errorf("upstream = %q, want %q", got, "http://"+addr)
+	}
+	if got := line.str(t, "err"); !strings.Contains(got, "connection refused") {
+		t.Errorf("err = %q, want it to say the connection was refused", got)
 	}
 }
 
