@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -156,6 +157,7 @@ func TestRetryTransportStopsWaitingWhenTheClientLeaves(t *testing.T) {
 }
 
 func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
+	buf := captureDefaultLog(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listening: %v", err)
@@ -179,6 +181,30 @@ func TestRefusedUpstreamGetsBadGateway(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "service unavailable") {
 		t.Errorf("body = %q, want it to say the service is unavailable", rec.Body.String())
+	}
+
+	lines := upstreamErrorLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("got %d upstream error log lines %v for one request retried twice, want 1", len(lines), lines)
+	}
+	line := lines[0]
+	if got := line.str(t, "msg"); got != "upstream unreachable" {
+		t.Errorf("msg = %q, want %q", got, "upstream unreachable")
+	}
+	if got := line.str(t, "level"); got != "ERROR" {
+		t.Errorf("level = %q, want ERROR", got)
+	}
+	if want := []string{"route", "upstream", "err"}; !slices.Equal(line.attrs, want) {
+		t.Errorf("attributes %v, want %v in that order", line.attrs, want)
+	}
+	if got := line.str(t, "route"); got != "down" {
+		t.Errorf("route = %q, want %q", got, "down")
+	}
+	if got := line.str(t, "upstream"); got != "http://"+addr {
+		t.Errorf("upstream = %q, want %q", got, "http://"+addr)
+	}
+	if got := line.str(t, "err"); !strings.Contains(got, "connection refused") {
+		t.Errorf("err = %q, want it to say the connection was refused", got)
 	}
 }
 
