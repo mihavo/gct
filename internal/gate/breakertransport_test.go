@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -1037,4 +1038,219 @@ func TestBreakerOverARealConnection(t *testing.T) {
 		t.Errorf("body error = %q (decode err %v), want %q", body.Error, err, "service unavailable")
 	}
 	checkHits(t, up, hits)
+}
+
+func TestBreakerRequestDeadlineIsAFailure(t *testing.T) {
+	t.Run("while the upstream is answering", func(t *testing.T) {
+		up := newBreakerUpstream(t, http.StatusOK)
+		up.hold.Store(true)
+		h, table := newBreakerGate(t, config.RoutesConfig{
+			Name: "r", Prefix: "/r", Location: up.srv.URL, ProxyBreakerFailureThreshold: 2,
+		})
+		b := routeBreaker(t, table, "r")
+		freezeBreakerClock(b)
+
+		for want := 1; want <= 2; want++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+			rec := breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+			if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				t.Fatalf("request context error = %v, want context.DeadlineExceeded", ctx.Err())
+			}
+			cancel()
+			if rec.Code == http.StatusOK {
+				t.Fatalf("status = %d, want an error answer", rec.Code)
+			}
+			if want < 2 {
+				checkBreakerState(t, b, stateClosed, want)
+			}
+		}
+		checkBreakerState(t, b, stateOpen, 0)
+		checkHits(t, up, 2)
+		checkRejectedByBreaker(t, breakerGet(h, "/r/x"), "30")
+		checkHits(t, up, 2)
+	})
+
+	t.Run("before the request is sent", func(t *testing.T) {
+		up := newBreakerUpstream(t, http.StatusOK)
+		h, table := newBreakerGate(t, config.RoutesConfig{
+			Name: "r", Prefix: "/r", Location: up.srv.URL, ProxyBreakerFailureThreshold: 1,
+		})
+		b := routeBreaker(t, table, "r")
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		defer cancel()
+		breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+		checkBreakerState(t, b, stateOpen, 0)
+		checkHits(t, up, 0)
+	})
+
+	t.Run("during the retry wait", func(t *testing.T) {
+		h, table := newBreakerGate(t, config.RoutesConfig{
+			Name: "r", Prefix: "/r", Location: "http://upstream.invalid",
+			ProxyRetryAttempts: 2, ProxyRetryBaseDelay: time.Hour, ProxyBreakerFailureThreshold: 1,
+		})
+		b := routeBreaker(t, table, "r")
+		s := scriptRoute(t, table, "r", stepRefused, func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		defer cancel()
+		breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+		if s.callCount() < 1 {
+			t.Fatal("the first attempt never ran")
+		}
+		checkBreakerState(t, b, stateOpen, 0)
+	})
+
+	t.Run("a half-open probe whose deadline runs out reopens", func(t *testing.T) {
+		up := newBreakerUpstream(t, http.StatusServiceUnavailable)
+		h, table := newBreakerGate(t, config.RoutesConfig{
+			Name: "r", Prefix: "/r", Location: up.srv.URL,
+			ProxyBreakerFailureThreshold: 1, ProxyBreakerOpenDuration: 10 * time.Second,
+		})
+		b := routeBreaker(t, table, "r")
+		c := freezeBreakerClock(b)
+		breakerGet(h, "/r/x")
+		checkBreakerState(t, b, stateOpen, 0)
+
+		c.advance(10 * time.Second)
+		up.hold.Store(true)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		defer cancel()
+		breakerDo(h, httptest.NewRequest(http.MethodGet, "/r/x", nil).WithContext(ctx))
+		checkBreakerState(t, b, stateOpen, 0)
+		if s := snapshotBreaker(b); !s.openedAt.Equal(c.now()) {
+			t.Fatalf("openedAt = %v, want %v", s.openedAt, c.now())
+		}
+		checkRejectedByBreaker(t, breakerGet(h, "/r/x"), "10")
+	})
+}
+
+func TestBreakerResultForAFinishedRequestContext(t *testing.T) {
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	causeCanceled, cancelCause := context.WithCancelCause(context.Background())
+	cancelCause(errors.New("client went away"))
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelExpired()
+	causeExpired, cancelCauseExpired := context.WithDeadlineCause(context.Background(), time.Now().Add(-time.Second), errors.New("budget spent"))
+	defer cancelCauseExpired()
+	canceledThenExpired, cancelCTE := context.WithTimeout(canceled, time.Hour)
+	defer cancelCTE()
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		err  error
+		want Result
+	}{
+		{"live context, transport error", context.Background(), refusedError(), ResultFailure},
+		{"canceled", canceled, context.Canceled, ResultIgnored},
+		{"canceled with another transport error", canceled, refusedError(), ResultIgnored},
+		{"live context with a canceled error", context.Background(), context.Canceled, ResultFailure},
+		{"canceled with a cause", causeCanceled, context.Canceled, ResultIgnored},
+		{"canceled parent of a timeout", canceledThenExpired, context.Canceled, ResultIgnored},
+		{"deadline exceeded", expired, context.DeadlineExceeded, ResultFailure},
+		{"deadline exceeded with a cause", causeExpired, context.DeadlineExceeded, ResultFailure},
+		{"deadline exceeded with another error", expired, refusedError(), ResultFailure},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(tt.ctx)
+			if got := breakerResult(r, nil, tt.err); got != tt.want {
+				t.Errorf("breakerResult() = %v, want %v (context error %v)", got, tt.want, tt.ctx.Err())
+			}
+		})
+	}
+}
+
+type closeRecorder struct {
+	*strings.Reader
+	closed atomic.Int64
+}
+
+func (c *closeRecorder) Close() error {
+	c.closed.Add(1)
+	return nil
+}
+
+func openBreakerTransport(t *testing.T) (*breakerTransport, *scriptedRoundTripper) {
+	t.Helper()
+	b, _ := newTestBreaker(t, 1, time.Minute)
+	b.Report(mustAllowBreaker(t, b), ResultFailure)
+	if s := snapshotBreaker(b); s.state != stateOpen {
+		t.Fatalf("breaker state %v, want open", s.state)
+	}
+	next := &scriptedRoundTripper{steps: []func(*http.Request) (*http.Response, error){stepStatus(http.StatusOK)}}
+	return &breakerTransport{next: next, breaker: b}, next
+}
+
+func TestRejectedRoundTripClosesTheBody(t *testing.T) {
+	bt, next := openBreakerTransport(t)
+	body := &closeRecorder{Reader: strings.NewReader("x")}
+	req := httptest.NewRequest(http.MethodPost, "http://upstream.invalid/x", nil)
+	req.Body = body
+
+	res, err := bt.RoundTrip(req)
+	if !errors.Is(err, errBreakerOpen) {
+		t.Fatalf("RoundTrip() error = %v, want errBreakerOpen", err)
+	}
+	if res != nil {
+		t.Errorf("RoundTrip() response = %v, want nil", res)
+	}
+	if got := body.closed.Load(); got != 1 {
+		t.Errorf("request body closed %d times, want once", got)
+	}
+	if got := next.callCount(); got != 0 {
+		t.Errorf("inner transport called %d times, want 0", got)
+	}
+}
+
+func TestRejectedRoundTripWithoutABody(t *testing.T) {
+	tests := []struct {
+		name string
+		body io.ReadCloser
+	}{
+		{"nil body", nil},
+		{"http.NoBody", http.NoBody},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bt, next := openBreakerTransport(t)
+			req := httptest.NewRequest(http.MethodGet, "http://upstream.invalid/x", nil)
+			req.Body = tt.body
+
+			res, err := bt.RoundTrip(req)
+			if !errors.Is(err, errBreakerOpen) {
+				t.Fatalf("RoundTrip() error = %v, want errBreakerOpen", err)
+			}
+			if res != nil {
+				t.Errorf("RoundTrip() response = %v, want nil", res)
+			}
+			if got := next.callCount(); got != 0 {
+				t.Errorf("inner transport called %d times, want 0", got)
+			}
+		})
+	}
+}
+
+func TestAdmittedRoundTripLeavesTheBodyToTheInnerTransport(t *testing.T) {
+	b, _ := newTestBreaker(t, 1, time.Minute)
+	next := &scriptedRoundTripper{steps: []func(*http.Request) (*http.Response, error){stepStatus(http.StatusOK)}}
+	bt := &breakerTransport{next: next, breaker: b}
+	body := &closeRecorder{Reader: strings.NewReader("x")}
+	req := httptest.NewRequest(http.MethodPost, "http://upstream.invalid/x", nil)
+	req.Body = body
+
+	res, err := bt.RoundTrip(req)
+	if err != nil {
+		t.Fatalf("RoundTrip() error = %v, want nil", err)
+	}
+	res.Body.Close()
+	if got := body.closed.Load(); got != 0 {
+		t.Errorf("breaker transport closed an admitted request body %d times, want 0", got)
+	}
+	if got := next.callCount(); got != 1 {
+		t.Errorf("inner transport called %d times, want 1", got)
+	}
 }
