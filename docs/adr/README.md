@@ -53,6 +53,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
 | 0123 | [A request for an unhealthy upstream gets 503 without calling it](0123-an-unhealthy-upstream-gets-503-without-being-called.md) | Accepted | 2026-12-22 |
 | 0124 | [The gate forwards when it has no fresh health answer](0124-the-gate-forwards-when-it-has-no-fresh-health-answer.md) | Accepted | 2026-12-22 |
+| 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
 
 ## limiter
 
