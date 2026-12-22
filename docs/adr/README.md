@@ -50,6 +50,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0118 | [Only a canceled request context makes an error ignored](0118-only-a-canceled-request-context-makes-an-error-ignored.md) | Accepted | 2026-12-21 |
 | 0119 | [A request the breaker rejects is not logged](0119-a-request-the-breaker-rejects-is-not-logged.md) | Accepted | 2026-12-21 |
 | 0121 | [A gateway 502 and a breaker 503 share one error body](0121-a-gateway-502-and-a-breaker-503-share-one-error-body.md) | Accepted | 2026-12-21 |
+| 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
 
 ## limiter
 
@@ -137,6 +138,7 @@ The health checker: workers, scheduling, results and output.
 | 0036 | [`NewChecker` returns errors for bad config, with no defaults](0036-newchecker-returns-errors-for-bad-config-with-no-defaults.md) | Accepted | 2026-10-26 |
 | 0037 | [Channels are closed in `Schedule`, in a fixed order](0037-channels-are-closed-in-schedule-in-a-fixed-order.md) | Accepted | 2026-10-26 |
 | 0038 | [Checker tests use `httptest` and count server hits](0038-checker-tests-use-httptest-and-count-server-hits.md) | Accepted | 2026-10-26 |
+| 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
 
 ## tailer
 
