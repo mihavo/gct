@@ -51,6 +51,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0119 | [A request the breaker rejects is not logged](0119-a-request-the-breaker-rejects-is-not-logged.md) | Accepted | 2026-12-21 |
 | 0121 | [A gateway 502 and a breaker 503 share one error body](0121-a-gateway-502-and-a-breaker-503-share-one-error-body.md) | Accepted | 2026-12-21 |
 | 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
+| 0123 | [A request for an unhealthy upstream gets 503 without calling it](0123-an-unhealthy-upstream-gets-503-without-being-called.md) | Accepted | 2026-12-22 |
 
 ## limiter
 
