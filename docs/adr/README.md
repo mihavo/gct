@@ -49,12 +49,13 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0117 | [newBreaker rejects a nil onChange](0117-newbreaker-rejects-a-nil-onchange.md) | Accepted | 2026-12-20 |
 | 0118 | [Only a canceled request context makes an error ignored](0118-only-a-canceled-request-context-makes-an-error-ignored.md) | Accepted | 2026-12-21 |
 | 0119 | [A request the breaker rejects is not logged](0119-a-request-the-breaker-rejects-is-not-logged.md) | Accepted | 2026-12-21 |
-| 0121 | [A gateway 502 and a breaker 503 share one error body](0121-a-gateway-502-and-a-breaker-503-share-one-error-body.md) | Accepted | 2026-12-21 |
+| 0121 | [A gateway 502 and a breaker 503 share one error body](0121-a-gateway-502-and-a-breaker-503-share-one-error-body.md) | Accepted (amended) | 2026-12-21 |
 | 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
 | 0123 | [A request for an unhealthy upstream gets 503 without calling it](0123-an-unhealthy-upstream-gets-503-without-being-called.md) | Accepted | 2026-12-22 |
 | 0124 | [The gate forwards when it has no fresh health answer](0124-the-gate-forwards-when-it-has-no-fresh-health-answer.md) | Accepted | 2026-12-22 |
 | 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
 | 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted | 2026-12-22 |
+| 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
 
 ## limiter
 
