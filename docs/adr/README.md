@@ -142,6 +142,7 @@ The health checker: workers, scheduling, results and output.
 | 0037 | [Channels are closed in `Schedule`, in a fixed order](0037-channels-are-closed-in-schedule-in-a-fixed-order.md) | Accepted | 2026-10-26 |
 | 0038 | [Checker tests use `httptest` and count server hits](0038-checker-tests-use-httptest-and-count-server-hits.md) | Accepted | 2026-10-26 |
 | 0122 | [The gate polls the checker for upstream health over HTTP](0122-the-gate-polls-the-checker-for-health-over-http.md) | Accepted | 2026-12-22 |
+| 0126 | [A target is unhealthy after a set number of failed probes in a row, 2 by default](0126-a-target-is-unhealthy-after-two-failed-probes-in-a-row.md) | Accepted | 2026-12-22 |
 
 ## tailer
 
