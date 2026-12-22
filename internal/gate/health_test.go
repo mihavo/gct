@@ -1,0 +1,918 @@
+package gate
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/mihavo/gct/internal/config"
+)
+
+type healthChecker struct {
+	srv     *httptest.Server
+	mu      sync.Mutex
+	handler http.HandlerFunc
+	seen    []string
+	open    map[net.Conn]bool
+}
+
+func newHealthChecker(t *testing.T) *healthChecker {
+	t.Helper()
+	c := &healthChecker{open: make(map[net.Conn]bool)}
+	c.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c.mu.Lock()
+		c.seen = append(c.seen, r.Method+" "+r.URL.Path)
+		handler := c.handler
+		c.mu.Unlock()
+		handler(w, r)
+	}))
+	c.srv.Config.ConnState = func(conn net.Conn, state http.ConnState) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		switch state {
+		case http.StateNew:
+			c.open[conn] = true
+		case http.StateClosed, http.StateHijacked:
+			delete(c.open, conn)
+		}
+	}
+	c.srv.Start()
+	t.Cleanup(c.srv.Close)
+	return c
+}
+
+func (c *healthChecker) handle(handler http.HandlerFunc) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.handler = handler
+}
+
+func (c *healthChecker) answer(body string) {
+	c.handle(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, body) })
+}
+
+func (c *healthChecker) hang(t *testing.T) (arrived chan struct{}, release func()) {
+	t.Helper()
+	arrived = make(chan struct{}, 16)
+	released := make(chan struct{})
+	release = sync.OnceFunc(func() { close(released) })
+	t.Cleanup(release)
+	c.handle(func(w http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		select {
+		case <-released:
+			io.WriteString(w, healthBody("orders", false))
+		case <-r.Context().Done():
+		}
+	})
+	return arrived, release
+}
+
+func (c *healthChecker) requests() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.seen)
+}
+
+func (c *healthChecker) openConns() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.open)
+}
+
+func healthBody(pairs ...any) string {
+	targets := make([]map[string]any, 0, len(pairs)/2)
+	for i := 0; i < len(pairs); i += 2 {
+		targets = append(targets, map[string]any{"name": pairs[i], "healthy": pairs[i+1]})
+	}
+	body, err := json.Marshal(map[string]any{"targets": targets})
+	if err != nil {
+		panic(err)
+	}
+	return string(body)
+}
+
+func healthConfig(checkerURL string, interval time.Duration, routes ...string) config.GateConfig {
+	cfg := config.GateConfig{CheckerURL: checkerURL, HealthPollInterval: interval}
+	for _, name := range routes {
+		cfg.Routes = append(cfg.Routes, config.RoutesConfig{Name: name, Prefix: "/" + name, Location: "http://" + name})
+	}
+	return cfg
+}
+
+func mustHealthPoller(t *testing.T, cfg config.GateConfig) *healthPoller {
+	t.Helper()
+	p, err := newHealthPoller(cfg)
+	if err != nil {
+		t.Fatalf("newHealthPoller() error = %v", err)
+	}
+	t.Cleanup(p.client.CloseIdleConnections)
+	return p
+}
+
+func newClockedPoller(t *testing.T, checkerURL string, routes ...string) (*healthPoller, *breakerClock) {
+	t.Helper()
+	p := mustHealthPoller(t, healthConfig(checkerURL, time.Minute, routes...))
+	c := &breakerClock{}
+	c.set(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	p.now = c.now
+	return p, c
+}
+
+func checkUnhealthy(t *testing.T, p *healthPoller, route string, want bool) {
+	t.Helper()
+	if got := p.Unhealthy(route); got != want {
+		t.Fatalf("Unhealthy(%q) = %t, want %t", route, got, want)
+	}
+}
+
+func waitClosed(t *testing.T, done <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting: %s", what)
+	}
+}
+
+func waitUntil(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting: %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func goRun(ctx context.Context, p *healthPoller) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.Run(ctx)
+	}()
+	return done
+}
+
+type healthLogLine struct {
+	level, route string
+}
+
+func checkHealthLog(t *testing.T, buf *syncBuffer, want ...healthLogLine) {
+	t.Helper()
+	var got []healthLogLine
+	for line := range strings.Lines(buf.String()) {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("log line %q is not JSON: %v", line, err)
+		}
+		level, _ := entry["level"].(string)
+		route, _ := entry["route"].(string)
+		got = append(got, healthLogLine{level, route})
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("log lines %+v, want %+v\n%s", got, want, buf.String())
+	}
+}
+
+type healthStep func(*http.Request) (*http.Response, error)
+
+type healthTransport struct {
+	mu    sync.Mutex
+	start time.Time
+	calls []time.Duration
+	step  func(call int) healthStep
+}
+
+func (h *healthTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.mu.Lock()
+	call := len(h.calls)
+	h.calls = append(h.calls, time.Since(h.start))
+	h.mu.Unlock()
+	return h.step(call)(r)
+}
+
+func (h *healthTransport) callTimes() []time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.calls)
+}
+
+func useHealthTransport(p *healthPoller, step func(call int) healthStep) *healthTransport {
+	h := &healthTransport{start: time.Now(), step: step}
+	p.client.Transport = h
+	return h
+}
+
+func healthReply(body string) healthStep {
+	return func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	}
+}
+
+func healthHang(r *http.Request) (*http.Response, error) {
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+type hangingBody struct {
+	ctx context.Context
+}
+
+func (b hangingBody) Read([]byte) (int, error) {
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+
+func healthHangInBody(r *http.Request) (*http.Response, error) {
+	body := io.MultiReader(strings.NewReader(healthBody("orders", true)), hangingBody{r.Context()})
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(body), Request: r}, nil
+}
+
+func TestHealthUnhealthyReturnsWhileAPollHangs(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		first bool
+	}{
+		{"before the first answer", false},
+		{"with an earlier unhealthy answer", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			captureDefaultLog(t)
+			checker := newHealthChecker(t)
+			p, _ := newClockedPoller(t, checker.srv.URL, "orders")
+			if tt.first {
+				checker.answer(healthBody("orders", false))
+				p.poll(t.Context())
+			}
+			arrived, release := checker.hang(t)
+
+			polled := make(chan struct{})
+			go func() {
+				defer close(polled)
+				p.poll(t.Context())
+			}()
+			select {
+			case <-arrived:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the poll never reached the checker")
+			}
+
+			asked := make(chan struct{})
+			var wrong atomic.Int64
+			go func() {
+				defer close(asked)
+				for range 1000 {
+					if p.Unhealthy("orders") != tt.first {
+						wrong.Add(1)
+					}
+				}
+			}()
+			waitClosed(t, asked, "Unhealthy to return while a poll hangs")
+			select {
+			case <-polled:
+				t.Fatal("the poll ended before the checker was released")
+			default:
+			}
+			if n := wrong.Load(); n != 0 {
+				t.Fatalf("%d of 1000 answers during a hung poll were not %t", n, tt.first)
+			}
+
+			release()
+			waitClosed(t, polled, "the released poll to end")
+			checkUnhealthy(t, p, "orders", true)
+		})
+	}
+}
+
+func TestHealthConcurrentCallersSeeWholeAnswers(t *testing.T) {
+	captureDefaultLog(t)
+	p, _ := newClockedPoller(t, "http://checker", "down", "up", "flapping")
+	useHealthTransport(p, func(call int) healthStep {
+		return healthReply(healthBody("down", false, "up", true, "flapping", call%2 == 0))
+	})
+	p.poll(t.Context())
+
+	stop := make(chan struct{})
+	var wrong atomic.Int64
+	var readers sync.WaitGroup
+	for range 16 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				p.Unhealthy("flapping")
+				if !p.Unhealthy("down") || p.Unhealthy("up") {
+					wrong.Add(1)
+				}
+			}
+		})
+	}
+	for range 300 {
+		p.poll(t.Context())
+	}
+	close(stop)
+	readers.Wait()
+	if n := wrong.Load(); n != 0 {
+		t.Fatalf("%d reads saw a wrong health for a route whose health never changed", n)
+	}
+}
+
+func TestHealthAnswerIsTrustedForLessThanThreeIntervals(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	checker.answer(healthBody("orders", false))
+	p, c := newClockedPoller(t, checker.srv.URL, "orders")
+	p.poll(t.Context())
+
+	checkUnhealthy(t, p, "orders", true)
+	c.advance(3*time.Minute - time.Nanosecond)
+	checkUnhealthy(t, p, "orders", true)
+	c.advance(time.Nanosecond)
+	checkUnhealthy(t, p, "orders", false)
+	c.advance(time.Hour)
+	checkUnhealthy(t, p, "orders", false)
+
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+}
+
+func TestHealthAgeCountsFromTheArrivalOfTheAnswer(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	p, c := newClockedPoller(t, checker.srv.URL, "orders")
+	arrived, release := checker.hang(t)
+
+	polled := make(chan struct{})
+	go func() {
+		defer close(polled)
+		p.poll(t.Context())
+	}()
+	select {
+	case <-arrived:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the poll never reached the checker")
+	}
+	c.advance(50 * time.Second)
+	release()
+	waitClosed(t, polled, "the released poll to end")
+
+	c.advance(3*time.Minute - time.Nanosecond)
+	checkUnhealthy(t, p, "orders", true)
+	c.advance(time.Nanosecond)
+	checkUnhealthy(t, p, "orders", false)
+}
+
+func TestHealthUnhealthyIsFalseWithoutAnUnhealthyAnswerForTheRoute(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	p, _ := newClockedPoller(t, checker.srv.URL, "orders", "billing", "nulled", "bare", "absent")
+	routes := []string{"orders", "billing", "nulled", "bare", "absent", "unknown", ""}
+	for _, route := range routes {
+		checkUnhealthy(t, p, route, false)
+	}
+
+	checker.answer(`{"targets":[{"name":"orders","healthy":false},{"name":"billing","healthy":true},{"name":"nulled","healthy":null},{"name":"bare"},{"name":"Unknown","healthy":false}]}`)
+	p.poll(t.Context())
+	for _, route := range routes {
+		checkUnhealthy(t, p, route, route == "orders")
+	}
+
+	unreachable, _ := newClockedPoller(t, deadUpstreamURL(t), "orders")
+	for range 3 {
+		unreachable.poll(t.Context())
+		checkUnhealthy(t, unreachable, "orders", false)
+	}
+}
+
+func healthFailures() map[string]http.HandlerFunc {
+	healthy := healthBody("orders", true)
+	failures := map[string]http.HandlerFunc{
+		"garbage body":  func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "<html>ok</html>") },
+		"empty body":    func(http.ResponseWriter, *http.Request) {},
+		"half a body":   func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, healthy[:len(healthy)-2]) },
+		"trailing junk": func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, healthy+"junk") },
+		"wrong type": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, `{"targets":[{"name":"orders","healthy":"yes"}]}`)
+		},
+		"cut off with a content length": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", fmt.Sprint(len(healthy)+100))
+			io.WriteString(w, healthy)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		},
+		"cut off while chunked": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, healthy)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		},
+		"connection closed without an answer": func(http.ResponseWriter, *http.Request) {
+			panic(http.ErrAbortHandler)
+		},
+		"over the size limit": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, healthBody("orders", true, strings.Repeat("x", maxHealthBodyBytes), true))
+		},
+	}
+	for _, code := range []int{201, 202, 204, 206, 304, 400, 401, 404, 500, 502, 503} {
+		failures[fmt.Sprintf("status %d", code)] = func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(code)
+			if code != 204 && code != 304 {
+				io.WriteString(w, healthy)
+			}
+		}
+	}
+	for _, code := range []int{301, 302, 303, 307, 308} {
+		failures[fmt.Sprintf("redirect %d", code)] = func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/moved" {
+				io.WriteString(w, healthy)
+				return
+			}
+			w.Header().Set("Location", "/moved")
+			w.WriteHeader(code)
+			io.WriteString(w, healthy)
+		}
+	}
+	return failures
+}
+
+func checkFailedPoll(t *testing.T, fail http.HandlerFunc) {
+	t.Helper()
+	buf := captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	checker.answer(healthBody("orders", false))
+	p, c := newClockedPoller(t, checker.srv.URL, "orders")
+	p.poll(t.Context())
+	unhealthy := healthLogLine{"WARN", "orders"}
+	checkHealthLog(t, buf, unhealthy)
+
+	checker.handle(fail)
+	c.advance(time.Minute)
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+	checkHealthLog(t, buf, unhealthy, healthLogLine{level: "WARN"})
+
+	c.advance(2*time.Minute - time.Nanosecond)
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+	c.advance(time.Nanosecond)
+	checkUnhealthy(t, p, "orders", false)
+	checkHealthLog(t, buf, unhealthy, healthLogLine{level: "WARN"})
+}
+
+func TestHealthFailedPollKeepsTheLastAnswerAndItsAge(t *testing.T) {
+	for name, fail := range healthFailures() {
+		t.Run(name, func(t *testing.T) { checkFailedPoll(t, fail) })
+	}
+}
+
+func TestHealthTransportErrorKeepsTheLastAnswerAndItsAge(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	checker.answer(healthBody("orders", false))
+	p, c := newClockedPoller(t, checker.srv.URL, "orders")
+	p.poll(t.Context())
+	checker.srv.Close()
+
+	c.advance(3*time.Minute - time.Nanosecond)
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+	c.advance(time.Nanosecond)
+	checkUnhealthy(t, p, "orders", false)
+}
+
+func TestHealthAnswerAtTheSizeLimitCounts(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	body := healthBody("orders", false)
+	checker.answer(strings.Repeat(" ", maxHealthBodyBytes-len(body)) + body)
+	p, _ := newClockedPoller(t, checker.srv.URL, "orders")
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+}
+
+func TestHealthRunPollsAtOnceAndThenOncePerInterval(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		setting, period time.Duration
+	}{
+		{"set to 5s", 5 * time.Second, 5 * time.Second},
+		{"zero means 2s", 0, 2 * time.Second},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				captureDefaultLog(t)
+				p := mustHealthPoller(t, healthConfig("http://checker", tt.setting, "orders"))
+				transport := useHealthTransport(p, func(call int) healthStep {
+					if call < 3 {
+						return healthReply(healthBody("orders", false))
+					}
+					return stepRefused
+				})
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				done := goRun(ctx, p)
+
+				synctest.Wait()
+				if got := transport.callTimes(); !slices.Equal(got, []time.Duration{0}) {
+					t.Fatalf("polls at %v before any time passed, want one at 0s", got)
+				}
+				checkUnhealthy(t, p, "orders", true)
+
+				time.Sleep(5*tt.period - time.Nanosecond)
+				synctest.Wait()
+				want := []time.Duration{0, tt.period, 2 * tt.period, 3 * tt.period, 4 * tt.period}
+				if got := transport.callTimes(); !slices.Equal(got, want) {
+					t.Fatalf("polls at %v, want %v", got, want)
+				}
+				checkUnhealthy(t, p, "orders", true)
+				time.Sleep(time.Nanosecond)
+				checkUnhealthy(t, p, "orders", false)
+
+				cancel()
+				<-done
+			})
+		})
+	}
+}
+
+func TestHealthHungPollTimesOutAfterOneIntervalAndPollingGoesOn(t *testing.T) {
+	const interval = 4 * time.Second
+	for _, tt := range []struct {
+		name string
+		hang healthStep
+	}{
+		{"no answer", healthHang},
+		{"answer stuck in the body", healthHangInBody},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				buf := captureDefaultLog(t)
+				p := mustHealthPoller(t, healthConfig("http://checker", interval, "orders"))
+				var mu sync.Mutex
+				var ended []time.Duration
+				endTimes := func() []time.Duration {
+					mu.Lock()
+					defer mu.Unlock()
+					return slices.Clone(ended)
+				}
+				start := time.Now()
+				transport := useHealthTransport(p, func(call int) healthStep {
+					if call != 1 && call != 2 {
+						return healthReply(healthBody("orders", call != 0))
+					}
+					return func(r *http.Request) (*http.Response, error) {
+						context.AfterFunc(r.Context(), func() {
+							mu.Lock()
+							defer mu.Unlock()
+							ended = append(ended, time.Since(start))
+						})
+						return tt.hang(r)
+					}
+				})
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				done := goRun(ctx, p)
+
+				time.Sleep(3*interval - time.Nanosecond)
+				synctest.Wait()
+				checkUnhealthy(t, p, "orders", true)
+				if want := []time.Duration{2 * interval}; !slices.Equal(endTimes(), want) {
+					t.Fatalf("hung polls ended at %v, want %v", endTimes(), want)
+				}
+				checkHealthLog(t, buf, healthLogLine{"WARN", "orders"}, healthLogLine{level: "WARN"})
+
+				time.Sleep(time.Nanosecond)
+				synctest.Wait()
+				if want := []time.Duration{2 * interval, 3 * interval}; !slices.Equal(endTimes(), want) {
+					t.Fatalf("hung polls ended at %v, want %v", endTimes(), want)
+				}
+				if want := []time.Duration{0, interval, 2 * interval, 3 * interval}; !slices.Equal(transport.callTimes(), want) {
+					t.Fatalf("polls at %v, want %v", transport.callTimes(), want)
+				}
+				checkUnhealthy(t, p, "orders", false)
+				checkHealthLog(t, buf,
+					healthLogLine{"WARN", "orders"}, healthLogLine{level: "WARN"},
+					healthLogLine{level: "INFO"}, healthLogLine{"INFO", "orders"})
+
+				cancel()
+				<-done
+			})
+		})
+	}
+}
+
+func TestHealthRecovers(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	p, c := newClockedPoller(t, checker.srv.URL, "orders")
+	poll := func(body string) {
+		t.Helper()
+		checker.answer(body)
+		c.advance(time.Minute)
+		p.poll(t.Context())
+	}
+
+	for range 2 {
+		poll(healthBody("orders", false))
+		checkUnhealthy(t, p, "orders", true)
+		poll(healthBody("orders", true))
+		checkUnhealthy(t, p, "orders", false)
+	}
+
+	poll(healthBody("orders", false))
+	for range 5 {
+		poll("broken")
+	}
+	checkUnhealthy(t, p, "orders", false)
+	poll(healthBody("orders", false))
+	checkUnhealthy(t, p, "orders", true)
+	poll("broken")
+	checkUnhealthy(t, p, "orders", true)
+	poll(healthBody("orders", true))
+	checkUnhealthy(t, p, "orders", false)
+	poll(healthBody("orders", false))
+	poll(healthBody("billing", true))
+	checkUnhealthy(t, p, "orders", false)
+}
+
+func TestHealthLogsOneLinePerChange(t *testing.T) {
+	const broken = "broken"
+	ordersDown := healthLogLine{"WARN", "orders"}
+	ordersUp := healthLogLine{"INFO", "orders"}
+	billingDown := healthLogLine{"WARN", "billing"}
+	billingUp := healthLogLine{"INFO", "billing"}
+	failing := healthLogLine{level: "WARN"}
+	working := healthLogLine{level: "INFO"}
+	both := func(orders, billing bool) string { return healthBody("orders", orders, "billing", billing) }
+
+	type poll struct {
+		body string
+		want []healthLogLine
+	}
+	for _, tt := range []struct {
+		name  string
+		polls []poll
+	}{
+		{"healthy from the start", []poll{{both(true, true), nil}, {both(true, true), nil}}},
+		{"unhealthy and back, one route at a time", []poll{
+			{both(true, true), nil},
+			{both(false, true), []healthLogLine{ordersDown}},
+			{both(false, true), nil},
+			{both(false, false), []healthLogLine{billingDown}},
+			{both(true, false), []healthLogLine{ordersUp}},
+			{both(true, false), nil},
+			{both(true, true), []healthLogLine{billingUp}},
+			{both(true, true), nil},
+		}},
+		{"unhealthy in the first answer", []poll{
+			{both(true, false), []healthLogLine{billingDown}},
+			{both(true, false), nil},
+			{both(true, true), []healthLogLine{billingUp}},
+		}},
+		{"both routes at once", []poll{
+			{both(false, false), []healthLogLine{ordersDown, billingDown}},
+			{both(true, true), []healthLogLine{ordersUp, billingUp}},
+		}},
+		{"polling fails and works again", []poll{
+			{both(true, true), nil},
+			{broken, []healthLogLine{failing}},
+			{broken, nil},
+			{broken, nil},
+			{both(true, true), []healthLogLine{working}},
+			{both(true, true), nil},
+			{broken, []healthLogLine{failing}},
+			{both(true, true), []healthLogLine{working}},
+		}},
+		{"polling fails from the start", []poll{
+			{broken, []healthLogLine{failing}},
+			{broken, nil},
+			{both(true, true), []healthLogLine{working}},
+		}},
+		{"health unchanged across an outage", []poll{
+			{both(false, true), []healthLogLine{ordersDown}},
+			{broken, []healthLogLine{failing}},
+			{broken, nil}, {broken, nil}, {broken, nil},
+			{both(false, true), []healthLogLine{working}},
+		}},
+		{"health changed during an outage", []poll{
+			{both(false, true), []healthLogLine{ordersDown}},
+			{broken, []healthLogLine{failing}},
+			{both(true, true), []healthLogLine{working, ordersUp}},
+		}},
+		{"route without a target", []poll{
+			{healthBody("orders", true, "other", false), []healthLogLine{billingDown}},
+			{healthBody("orders", true, "other", false), nil},
+			{broken, []healthLogLine{failing}},
+			{healthBody("orders", true, "other", true), []healthLogLine{working}},
+			{healthBody("orders", false), []healthLogLine{ordersDown}},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			checker := newHealthChecker(t)
+			p, c := newClockedPoller(t, checker.srv.URL, "orders", "billing")
+			var want []healthLogLine
+			for i, step := range tt.polls {
+				checker.answer(step.body)
+				c.advance(time.Minute)
+				p.poll(t.Context())
+				want = append(want, step.want...)
+				t.Logf("after poll %d", i+1)
+				checkHealthLog(t, buf, want...)
+			}
+			for line := range strings.Lines(buf.String()) {
+				if strings.Contains(line, "orders") && strings.Contains(line, "billing") {
+					t.Fatalf("one line names two routes: %s", line)
+				}
+			}
+		})
+	}
+}
+
+func TestHealthRunEndsWhenCanceled(t *testing.T) {
+	t.Run("in the middle of a poll", func(t *testing.T) {
+		buf := captureDefaultLog(t)
+		checker := newHealthChecker(t)
+		arrived, _ := checker.hang(t)
+		p := mustHealthPoller(t, healthConfig(checker.srv.URL, time.Minute, "orders"))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := goRun(ctx, p)
+		select {
+		case <-arrived:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the poll never reached the checker")
+		}
+		cancel()
+		waitClosed(t, done, "Run to end after the cancel")
+		waitUntil(t, "the connection to the checker to close", func() bool { return checker.openConns() == 0 })
+		checkHealthLog(t, buf)
+		checkUnhealthy(t, p, "orders", false)
+	})
+
+	t.Run("between two polls", func(t *testing.T) {
+		buf := captureDefaultLog(t)
+		checker := newHealthChecker(t)
+		checker.answer(healthBody("orders", false))
+		p := mustHealthPoller(t, healthConfig(checker.srv.URL, time.Minute, "orders"))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := goRun(ctx, p)
+		waitUntil(t, "the first answer", func() bool { return p.Unhealthy("orders") })
+		cancel()
+		waitClosed(t, done, "Run to end after the cancel")
+		waitUntil(t, "the connection to the checker to close", func() bool { return checker.openConns() == 0 })
+		checkHealthLog(t, buf, healthLogLine{"WARN", "orders"})
+		if got := checker.requests(); len(got) != 1 {
+			t.Fatalf("checker got %v, want one request", got)
+		}
+	})
+
+	t.Run("while the body is still arriving", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			p := mustHealthPoller(t, healthConfig("http://checker", time.Minute, "orders"))
+			transport := useHealthTransport(p, func(int) healthStep { return healthHangInBody })
+			ctx, cancel := context.WithCancel(t.Context())
+			done := goRun(ctx, p)
+			time.Sleep(time.Second)
+			synctest.Wait()
+			canceledAt := time.Now()
+			cancel()
+			<-done
+			if waited := time.Since(canceledAt); waited != 0 {
+				t.Fatalf("Run ended %v after the cancel, want at once", waited)
+			}
+			if got := transport.callTimes(); len(got) != 1 {
+				t.Fatalf("polls at %v, want one", got)
+			}
+			checkHealthLog(t, buf)
+		})
+	})
+
+	t.Run("while polling fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			p := mustHealthPoller(t, healthConfig("http://checker", time.Minute, "orders"))
+			useHealthTransport(p, func(call int) healthStep {
+				if call == 0 {
+					return stepRefused
+				}
+				return healthHang
+			})
+			ctx, cancel := context.WithCancel(t.Context())
+			done := goRun(ctx, p)
+			time.Sleep(90 * time.Second)
+			cancel()
+			<-done
+			checkHealthLog(t, buf, healthLogLine{level: "WARN"})
+		})
+	})
+}
+
+func TestHealthPollerRejectsANegativeInterval(t *testing.T) {
+	for _, checkerURL := range []string{"http://checker:9091", ""} {
+		for _, interval := range []time.Duration{-time.Nanosecond, -time.Hour} {
+			p, err := newHealthPoller(healthConfig(checkerURL, interval, "orders"))
+			if err == nil || p != nil {
+				t.Fatalf("checker_url %q, interval %v: got (%v, %v), want an error", checkerURL, interval, p, err)
+			}
+			if !strings.Contains(err.Error(), "health_poll_interval") {
+				t.Fatalf("error %q does not name health_poll_interval", err)
+			}
+		}
+	}
+}
+
+func TestHealthPollerWithoutACheckerURLNeverPolls(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		buf := captureDefaultLog(t)
+		p := mustHealthPoller(t, healthConfig("", 0, "orders"))
+		transport := useHealthTransport(p, func(int) healthStep { return healthReply(healthBody("orders", false)) })
+		start := time.Now()
+		p.Run(t.Context())
+		if waited := time.Since(start); waited != 0 {
+			t.Fatalf("Run returned after %v, want at once", waited)
+		}
+		time.Sleep(time.Minute)
+		if got := transport.callTimes(); len(got) != 0 {
+			t.Fatalf("polls at %v, want none", got)
+		}
+		checkUnhealthy(t, p, "orders", false)
+		checkHealthLog(t, buf)
+	})
+}
+
+func TestHealthPollerJoinsTheCheckerURLWithHealth(t *testing.T) {
+	for _, tt := range []struct{ suffix, want string }{
+		{"", "GET /health"},
+		{"/", "GET /health"},
+		{"/base", "GET /base/health"},
+		{"/base/", "GET /base/health"},
+		{"/a/b", "GET /a/b/health"},
+	} {
+		t.Run("suffix "+tt.suffix, func(t *testing.T) {
+			captureDefaultLog(t)
+			checker := newHealthChecker(t)
+			checker.answer(healthBody("orders", false))
+			p, _ := newClockedPoller(t, checker.srv.URL+tt.suffix, "orders")
+			if got := checker.requests(); len(got) != 0 {
+				t.Fatalf("the constructor sent %v, want no request", got)
+			}
+			p.poll(t.Context())
+			if got := checker.requests(); !slices.Equal(got, []string{tt.want}) {
+				t.Fatalf("checker got %v, want %q", got, tt.want)
+			}
+			checkUnhealthy(t, p, "orders", true)
+		})
+	}
+}
+
+func TestHealthPollFailureIsLoggedWithItsCause(t *testing.T) {
+	buf := captureDefaultLog(t)
+	cause := errors.New("checker is on fire")
+	p, _ := newClockedPoller(t, "http://checker", "orders")
+	useHealthTransport(p, func(int) healthStep {
+		return func(*http.Request) (*http.Response, error) { return nil, cause }
+	})
+	p.poll(t.Context())
+	checkHealthLog(t, buf, healthLogLine{level: "WARN"})
+	if !strings.Contains(buf.String(), cause.Error()) {
+		t.Fatalf("log %q does not carry the cause", buf.String())
+	}
+}
+
+func TestHealthPollClosesTheAnswerBody(t *testing.T) {
+	captureDefaultLog(t)
+	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+		for _, body := range []string{healthBody("orders", true), "broken"} {
+			p, _ := newClockedPoller(t, "http://checker", "orders")
+			answer := &closeRecorder{Reader: strings.NewReader(body)}
+			useHealthTransport(p, func(int) healthStep {
+				return func(r *http.Request) (*http.Response, error) {
+					return &http.Response{StatusCode: status, Header: http.Header{}, Body: answer, Request: r}, nil
+				}
+			})
+			p.poll(t.Context())
+			if answer.closed.Load() == 0 {
+				t.Fatalf("status %d, body %q: the body was not closed", status, body)
+			}
+		}
+	}
+}
