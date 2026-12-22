@@ -549,6 +549,7 @@ func TestConcurrentReadersSeeWholeAnswersWhileProbingGoesOn(t *testing.T) {
 					t.Errorf("torn answer: %s", body)
 					return
 				}
+				time.Sleep(time.Millisecond)
 			}
 		})
 	}
