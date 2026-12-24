@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/mihavo/gct/internal/config"
-	"github.com/mihavo/gct/internal/core/json"
+	appjson "github.com/mihavo/gct/internal/core/json"
 )
 
 const (
@@ -17,9 +17,17 @@ const (
 	maxMissedIntervals      = 3
 )
 
+type healthState string
+
+const (
+	healthUnknown   healthState = "unknown"
+	healthHealthy   healthState = "healthy"
+	healthUnhealthy healthState = "unhealthy"
+)
+
 type targetHealth struct {
-	Name    string `json:"name"`
-	Healthy bool   `json:"healthy"`
+	Name   string      `json:"name"`
+	Health healthState `json:"health"`
 }
 
 type healthResponse struct {
@@ -31,13 +39,14 @@ type healthSnapshot struct {
 	resultAt time.Time
 }
 
-func newHealthSnapshot(cfg config.CheckerConfig, failures map[string]int, resultAt time.Time) *healthSnapshot {
+func newHealthSnapshot(cfg config.CheckerConfig, states map[string]healthState, resultAt time.Time) *healthSnapshot {
 	targets := make([]targetHealth, 0, len(cfg.Targets))
 	for _, target := range cfg.Targets {
-		targets = append(targets, targetHealth{
-			Name:    target.Name,
-			Healthy: failures[target.Name] < cfg.FailureThreshold,
-		})
+		state, ok := states[target.Name]
+		if !ok {
+			state = healthUnknown
+		}
+		targets = append(targets, targetHealth{Name: target.Name, Health: state})
 	}
 	return &healthSnapshot{response: healthResponse{Targets: targets}, resultAt: resultAt}
 }
@@ -46,10 +55,10 @@ func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {
 	snapshot := c.health.Load()
 	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
 	if c.now().Sub(snapshot.resultAt) > maxAge {
-		json.WriteError(w, "no recent probe results", http.StatusServiceUnavailable)
+		appjson.WriteError(w, "no recent probe results", http.StatusServiceUnavailable)
 		return
 	}
-	json.Write(w, http.StatusOK, snapshot.response)
+	appjson.Write(w, http.StatusOK, snapshot.response)
 }
 
 func (c *Checker) newServer() *http.Server {
