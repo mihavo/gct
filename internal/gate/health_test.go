@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -1422,4 +1423,258 @@ func TestHealthPollIntervalOfZeroSecondsInYAMLMeansTwoSeconds(t *testing.T) {
 		cancel()
 		<-done
 	})
+}
+
+func newTLSChecker(t *testing.T, http2 bool, handler http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewUnstartedServer(handler)
+	srv.EnableHTTP2 = http2
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func trackDials(t *testing.T, p *healthPoller, srv *httptest.Server, conns *trackedConns) {
+	t.Helper()
+	transport := healthHTTPTransport(t, p)
+	if srv.TLS != nil {
+		roots := x509.NewCertPool()
+		roots.AddCert(srv.Certificate())
+		transport.TLSClientConfig = &tls.Config{RootCAs: roots}
+	}
+	dial := transport.DialContext
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return conns.track(conn), nil
+	}
+}
+
+type headersSeenTransport struct {
+	http.RoundTripper
+	seen chan struct{}
+}
+
+func (h headersSeenTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := h.RoundTripper.RoundTrip(r)
+	if err == nil {
+		h.seen <- struct{}{}
+	}
+	return res, err
+}
+
+func (h headersSeenTransport) CloseIdleConnections() {
+	h.RoundTripper.(*http.Transport).CloseIdleConnections()
+}
+
+func TestHealthCanceledPollLeavesNothingRunning(t *testing.T) {
+	const cancels = 25
+	for _, tt := range []struct {
+		name          string
+		http2, inBody bool
+	}{
+		{"HTTP/1.1 before the headers", false, false},
+		{"HTTP/1.1 while the body arrives", false, true},
+		{"HTTP/2 before the headers", true, false},
+		{"HTTP/2 while the body arrives", true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			waiting := make(chan struct{}, cancels)
+			var wrongProto atomic.Int64
+			srv := newTLSChecker(t, tt.http2, func(w http.ResponseWriter, r *http.Request) {
+				if (r.ProtoMajor == 2) != tt.http2 {
+					wrongProto.Add(1)
+				}
+				if tt.inBody {
+					io.WriteString(w, `{"targets":[`)
+					w.(http.Flusher).Flush()
+				} else {
+					waiting <- struct{}{}
+				}
+				<-r.Context().Done()
+			})
+			conns := &trackedConns{}
+			before := runtime.NumGoroutine()
+			for range cancels {
+				p := mustHealthPoller(t, healthConfig(srv.URL, time.Minute, "orders"))
+				trackDials(t, p, srv, conns)
+				if tt.inBody {
+					p.client.Transport = headersSeenTransport{p.client.Transport, waiting}
+				}
+				ctx, cancel := context.WithCancel(t.Context())
+				done := goRun(ctx, p)
+				waitSignal(t, waiting, "the poll to wait for the checker")
+				cancel()
+				waitClosed(t, done, "Run to end after the cancel")
+			}
+
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				opened, open, _ := conns.counts()
+				goroutines := runtime.NumGoroutine()
+				if open == 0 && goroutines <= before {
+					if opened != cancels {
+						t.Fatalf("%d connections opened, want %d", opened, cancels)
+					}
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("after %d cancels %d of %d connections are open and %d goroutines run, want none and at most %d", cancels, open, opened, goroutines, before)
+				}
+				time.Sleep(time.Millisecond)
+			}
+			if n := wrongProto.Load(); n != 0 {
+				t.Fatalf("%d polls used the wrong HTTP version", n)
+			}
+			checkHealthLog(t, buf)
+		})
+	}
+}
+
+func waitSignal(t *testing.T, signal <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-signal:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting: %s", what)
+	}
+}
+
+func TestHealthRunLeavesNoStuckDialBehind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		buf := captureDefaultLog(t)
+		p := mustHealthPoller(t, healthConfig("http://checker", time.Minute, "orders"))
+		transport := healthHTTPTransport(t, p)
+		transport.Proxy = nil
+		var dialing atomic.Int64
+		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			dialing.Add(1)
+			defer dialing.Add(-1)
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Minute):
+				return nil, errors.New("dial timed out")
+			}
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := goRun(ctx, p)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if got := dialing.Load(); got != 1 {
+			t.Fatalf("%d dials running, want 1", got)
+		}
+		cancel()
+		<-done
+		synctest.Wait()
+		if got := dialing.Load(); got != 0 {
+			t.Fatalf("%d dials still running when Run has returned, want none", got)
+		}
+		checkHealthLog(t, buf)
+	})
+}
+
+func TestHealthEachPollOpensAndClosesItsOwnConnection(t *testing.T) {
+	const polls = 50
+	answer := func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, healthBody("orders", false)) }
+	for _, tt := range []struct {
+		name  string
+		start func(t *testing.T) *httptest.Server
+	}{
+		{"http", func(t *testing.T) *httptest.Server {
+			srv := httptest.NewServer(http.HandlerFunc(answer))
+			t.Cleanup(srv.Close)
+			return srv
+		}},
+		{"https with HTTP/1.1", func(t *testing.T) *httptest.Server { return newTLSChecker(t, false, answer) }},
+		{"https with HTTP/2", func(t *testing.T) *httptest.Server { return newTLSChecker(t, true, answer) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			captureDefaultLog(t)
+			srv := tt.start(t)
+			p, _ := newClockedPoller(t, srv.URL, "orders")
+			conns := &trackedConns{}
+			trackDials(t, p, srv, conns)
+			for i := range polls {
+				p.latest.Store(nil)
+				p.poll(t.Context())
+				checkUnhealthy(t, p, "orders", true)
+				waitUntil(t, fmt.Sprintf("the connection of poll %d to close", i+1), func() bool {
+					_, open, _ := conns.counts()
+					return open == 0
+				})
+			}
+			if opened, _, peak := conns.counts(); opened != polls || peak != 1 {
+				t.Fatalf("%d polls opened %d connections, at most %d at once, want one each and one at once", polls, opened, peak)
+			}
+		})
+	}
+}
+
+type silencedConn struct {
+	net.Conn
+	silent *atomic.Bool
+}
+
+func (c silencedConn) Write(b []byte) (int, error) {
+	if c.silent.Load() {
+		return len(b), nil
+	}
+	return c.Conn.Write(b)
+}
+
+func TestHealthSilentConnectionFailsAtMostItsOwnPoll(t *testing.T) {
+	for _, tt := range []struct {
+		name              string
+		http2, duringPoll bool
+	}{
+		{"HTTP/1.1 after a good poll", false, false},
+		{"HTTP/1.1 during a poll", false, true},
+		{"HTTP/2 after a good poll", true, false},
+		{"HTTP/2 during a poll", true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			captureDefaultLog(t)
+			var silent atomic.Bool
+			var requests atomic.Int64
+			srv := newTLSChecker(t, tt.http2, func(w http.ResponseWriter, r *http.Request) {
+				if requests.Add(1) == 1 && tt.duringPoll {
+					silent.Store(true)
+					<-r.Context().Done()
+					return
+				}
+				io.WriteString(w, healthBody("orders", false))
+			})
+			p := mustHealthPoller(t, healthConfig(srv.URL, 500*time.Millisecond, "orders"))
+			conns := &trackedConns{}
+			trackDials(t, p, srv, conns)
+			transport := healthHTTPTransport(t, p)
+			dial := transport.DialContext
+			first := true
+			transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				conn, err := dial(ctx, network, addr)
+				if err != nil || !first {
+					return conn, err
+				}
+				first = false
+				return silencedConn{conn, &silent}, nil
+			}
+
+			p.poll(t.Context())
+			if worked := p.latest.Load() != nil; worked == tt.duringPoll {
+				t.Fatalf("the first poll worked: %t, want %t", worked, !tt.duringPoll)
+			}
+			silent.Store(true)
+			p.latest.Store(nil)
+			p.poll(t.Context())
+			checkUnhealthy(t, p, "orders", true)
+			waitUntil(t, "both connections to close", func() bool {
+				opened, open, _ := conns.counts()
+				return opened == 2 && open == 0
+			})
+		})
+	}
 }
