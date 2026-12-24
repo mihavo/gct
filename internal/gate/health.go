@@ -3,6 +3,7 @@ package gate
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -162,6 +163,9 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]bool, error) {
 	var response healthResponse
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, fmt.Errorf("decoding the checker's answer: %w", err)
+	}
+	if len(response.Targets) == 0 {
+		return nil, errors.New("the checker's answer has no targets")
 	}
 
 	healthy := make(map[string]bool, len(response.Targets))
