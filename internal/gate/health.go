@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"sync/atomic"
@@ -80,7 +81,12 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 		interval: interval,
 		routes:   routes,
 		client: &http.Client{
-			Transport: &http.Transport{Proxy: http.ProxyFromEnvironment},
+			Transport: &http.Transport{
+				Proxy:               http.ProxyFromEnvironment,
+				DialContext:         (&net.Dialer{Timeout: interval}).DialContext,
+				TLSHandshakeTimeout: interval,
+				ForceAttemptHTTP2:   true,
+			},
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
