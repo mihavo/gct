@@ -58,6 +58,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
 | 0131 | [The gate refuses to start on a checker_url that is not an absolute http URL](0131-the-gate-refuses-to-start-on-a-checker-url-that-is-not-absolute.md) | Accepted | 2026-12-24 |
 | 0132 | [A health answer without targets is a failed poll](0132-a-health-answer-without-targets-is-a-failed-poll.md) | Accepted | 2026-12-24 |
+| 0134 | [A returning health target logs its health again](0134-a-returning-health-target-logs-its-health-again.md) | Accepted | 2026-12-24 |
 
 ## limiter
 
