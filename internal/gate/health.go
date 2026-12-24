@@ -193,14 +193,15 @@ func (p *healthPoller) logChanges(healthy map[string]bool) {
 			}
 			continue
 		}
+		returned := p.missing[route]
 		p.missing[route] = false
 
-		if routeHealthy != p.unhealthy[route] {
+		if !returned && routeHealthy != p.unhealthy[route] {
 			continue
 		}
 		p.unhealthy[route] = !routeHealthy
 		if routeHealthy {
-			slog.Info("route is healthy again", "route", route)
+			slog.Info("route is healthy", "route", route)
 		} else {
 			slog.Warn("route is unhealthy", "route", route)
 		}
