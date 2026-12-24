@@ -149,6 +149,7 @@ The health checker: workers, scheduling, results and output.
 | 0126 | [A target is unhealthy after a set number of failed probes in a row, 2 by default](0126-a-target-is-unhealthy-after-two-failed-probes-in-a-row.md) | Accepted | 2026-12-22 |
 | 0128 | [A checker that feeds a gate probes the services directly](0128-a-checker-that-feeds-a-gate-probes-the-services-directly.md) | Accepted | 2026-12-22 |
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
+| 0133 | [The health endpoint answers 503 when probe results stop](0133-the-health-endpoint-answers-503-when-probe-results-stop.md) | Accepted | 2026-12-24 |
 
 ## tailer
 
