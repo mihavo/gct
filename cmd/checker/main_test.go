@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -130,7 +131,8 @@ func waitFor(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-func getHealth(addr string) (map[string]bool, error) {
+func getHealth(t *testing.T, addr string) (map[string]string, error) {
+	t.Helper()
 	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 	resp, err := client.Get("http://" + addr + "/health")
 	if err != nil {
@@ -142,16 +144,21 @@ func getHealth(addr string) (map[string]bool, error) {
 	}
 	var body struct {
 		Targets []struct {
-			Name    string `json:"name"`
-			Healthy bool   `json:"healthy"`
+			Name   string `json:"name"`
+			Health string `json:"health"`
 		} `json:"targets"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return nil, err
 	}
-	got := make(map[string]bool, len(body.Targets))
+	got := make(map[string]string, len(body.Targets))
 	for _, target := range body.Targets {
-		got[target.Name] = target.Healthy
+		switch target.Health {
+		case "healthy", "unhealthy", "unknown":
+			got[target.Name] = target.Health
+		default:
+			t.Fatalf("health of %q is %q, want healthy, unhealthy or unknown", target.Name, target.Health)
+		}
 	}
 	return got, nil
 }
@@ -223,9 +230,10 @@ func TestRunServesHealthAndStopsWithAProbeInFlight(t *testing.T) {
 		config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200},
 	)
 
-	waitFor(t, "health shows the bad target", func() bool {
-		got, err := getHealth(c.Server.Addr)
-		return err == nil && got["good"] && !got["bad"] && got["hang"]
+	want := map[string]string{"good": "healthy", "bad": "unhealthy", "hang": "unknown"}
+	waitFor(t, "health shows all three states", func() bool {
+		got, err := getHealth(t, c.Server.Addr)
+		return err == nil && maps.Equal(got, want)
 	})
 	waitFor(t, "a probe is in flight", func() bool { return inFlight.Load() == 1 })
 	requireSchedulerVisible(t)
@@ -241,7 +249,7 @@ func TestRunServesHealthAndStopsWithAProbeInFlight(t *testing.T) {
 	if got := goodHits.Load(); got != after {
 		t.Fatalf("%d probes after run returned", got-after)
 	}
-	if got, err := getHealth(c.Server.Addr); err == nil {
+	if got, err := getHealth(t, c.Server.Addr); err == nil {
 		t.Fatalf("health still answers %v after run returned", got)
 	}
 }
@@ -333,7 +341,7 @@ func TestRunStopsProbingWhenTheServerDiesLater(t *testing.T) {
 	hanging, inFlight := hangingServer(t)
 	c, _, done := startServing(t, nil, config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200})
 	waitFor(t, "health is served during a probe", func() bool {
-		_, err := getHealth(c.Server.Addr)
+		_, err := getHealth(t, c.Server.Addr)
 		return err == nil && inFlight.Load() == 1
 	})
 

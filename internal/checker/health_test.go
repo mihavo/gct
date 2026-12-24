@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,12 @@ import (
 	"time"
 
 	"github.com/mihavo/gct/internal/config"
+)
+
+const (
+	up      = "healthy"
+	down    = "unhealthy"
+	unknown = "unknown"
 )
 
 func newHealthChecker(t *testing.T, threshold int, targets ...Target) *Checker {
@@ -56,7 +63,7 @@ func startSchedule(t *testing.T, c *Checker) func() {
 	return stop
 }
 
-func startGatherer(t *testing.T, c *Checker) {
+func startGatherer(t *testing.T, c *Checker) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -64,27 +71,34 @@ func startGatherer(t *testing.T, c *Checker) {
 		defer close(done)
 		c.GatherAndPresent(ctx)
 	}()
-	t.Cleanup(func() {
+	stop := func() {
 		cancel()
 		<-done
-	})
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+func deliver(t *testing.T, c *Checker, result Result) {
+	t.Helper()
+	select {
+	case c.results <- result:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("the gatherer did not take the result of %q", result.targetName)
+	}
+	select {
+	case got := <-c.busy:
+		if got != result.targetName {
+			t.Fatalf("the gatherer released %q, want %q", got, result.targetName)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("the gatherer did not release %q", result.targetName)
+	}
 }
 
 func report(t *testing.T, c *Checker, name string, outcome Outcome) {
 	t.Helper()
-	select {
-	case c.results <- Result{targetName: name, outcome: outcome}:
-	case <-time.After(2 * time.Second):
-		t.Fatalf("the gatherer did not take the result of %q", name)
-	}
-	select {
-	case got := <-c.busy:
-		if got != name {
-			t.Fatalf("the gatherer released %q, want %q", got, name)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatalf("the gatherer did not release %q", name)
-	}
+	deliver(t, c, Result{targetName: name, outcome: outcome})
 }
 
 func request(c *Checker, method, path string) *httptest.ResponseRecorder {
@@ -93,24 +107,53 @@ func request(c *Checker, method, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
-func readHealth(t *testing.T, c *Checker) map[string]bool {
+func readHealth(t *testing.T, c *Checker) map[string]string {
 	t.Helper()
 	rec := request(c, http.MethodGet, "/health")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /health = %d, want 200", rec.Code)
 	}
-	var body healthResponse
+	var body struct {
+		Targets []struct {
+			Name   string `json:"name"`
+			Health string `json:"health"`
+		} `json:"targets"`
+	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decoding %q: %v", rec.Body, err)
 	}
 	if len(body.Targets) != len(c.Config.Targets) {
 		t.Fatalf("%d targets served, want %d", len(body.Targets), len(c.Config.Targets))
 	}
-	got := make(map[string]bool, len(body.Targets))
-	for _, target := range body.Targets {
-		got[target.Name] = target.Healthy
+	got := make(map[string]string, len(body.Targets))
+	for i, target := range body.Targets {
+		if want := c.Config.Targets[i].Name; target.Name != want {
+			t.Fatalf("target %d is %q, want %q", i, target.Name, want)
+		}
+		if target.Health != up && target.Health != down && target.Health != unknown {
+			t.Fatalf("health of %q is %q in %s", target.Name, target.Health, rec.Body)
+		}
+		got[target.Name] = target.Health
 	}
 	return got
+}
+
+func requireHealth(t *testing.T, c *Checker, when string, want map[string]string) {
+	t.Helper()
+	if got := readHealth(t, c); !maps.Equal(got, want) {
+		t.Fatalf("%s: health = %v, want %v", when, got, want)
+	}
+}
+
+func wantedHealth(past []Outcome, threshold int) string {
+	switch {
+	case len(past) >= threshold && !slices.Contains(past[len(past)-threshold:], OutcomeOK):
+		return down
+	case slices.Contains(past, OutcomeOK):
+		return up
+	default:
+		return unknown
+	}
 }
 
 func waitFor(t *testing.T, what string, condition func() bool) {
@@ -249,14 +292,14 @@ func TestHealthCountsFailuresInARow(t *testing.T) {
 		name      string
 		threshold int
 		outcomes  []Outcome
-		want      []bool
+		want      []string
 	}{
-		{"default needs two", 0, []Outcome{fail, fail, fail}, []bool{true, false, false}},
-		{"default ignores failures that alternate", 0, []Outcome{fail, ok, fail, ok, fail, ok}, []bool{true, true, true, true, true, true}},
-		{"one good probe heals", 0, []Outcome{fail, fail, fail, fail, ok}, []bool{true, false, false, false, true}},
-		{"the count restarts after healing", 0, []Outcome{fail, fail, ok, fail, fail}, []bool{true, false, true, true, false}},
-		{"one is enough", 1, []Outcome{ok, fail, ok, fail}, []bool{true, false, true, false}},
-		{"three", 3, []Outcome{fail, fail, ok, fail, fail, fail, ok}, []bool{true, true, true, true, true, false, true}},
+		{"default needs two", 0, []Outcome{fail, fail, fail}, []string{unknown, down, down}},
+		{"default ignores failures that alternate", 0, []Outcome{fail, ok, fail, ok, fail, ok}, []string{unknown, up, up, up, up, up}},
+		{"one good probe heals", 0, []Outcome{fail, fail, fail, fail, ok}, []string{unknown, down, down, down, up}},
+		{"the count restarts after healing", 0, []Outcome{fail, fail, ok, fail, fail}, []string{unknown, down, up, up, down}},
+		{"one is enough", 1, []Outcome{ok, fail, ok, fail}, []string{up, down, up, down}},
+		{"three", 3, []Outcome{fail, fail, ok, fail, fail, fail, ok}, []string{unknown, unknown, up, up, up, down, up}},
 	}
 
 	for _, tt := range tests {
@@ -266,11 +309,91 @@ func TestHealthCountsFailuresInARow(t *testing.T) {
 			for i, outcome := range tt.outcomes {
 				report(t, c, "a", outcome)
 				if got := readHealth(t, c)["a"]; got != tt.want[i] {
-					t.Fatalf("after %v: healthy = %t, want %t", tt.outcomes[:i+1], got, tt.want[i])
+					t.Fatalf("after %v: health = %s, want %s", tt.outcomes[:i+1], got, tt.want[i])
 				}
 			}
 		})
 	}
+}
+
+func TestHealthMovesBetweenStatesOnEveryPath(t *testing.T) {
+	settled := map[string]bool{
+		"unknown to healthy":     true,
+		"unknown to unhealthy":   true,
+		"healthy to healthy":     true,
+		"healthy to unhealthy":   true,
+		"unhealthy to unhealthy": true,
+		"unhealthy to healthy":   true,
+	}
+	lasting := maps.Clone(settled)
+	lasting["unknown to unknown"] = true
+	tests := []struct {
+		threshold int
+		want      map[string]bool
+	}{
+		{1, settled},
+		{2, lasting},
+		{3, lasting},
+	}
+
+	const probes = 8
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("threshold %d", tt.threshold), func(t *testing.T) {
+			seen := map[string]bool{}
+			for sequence := range 1 << probes {
+				c := newHealthChecker(t, tt.threshold, Target{Name: "a", URL: "http://localhost"})
+				stop := startGatherer(t, c)
+				requireHealth(t, c, "before the first result", map[string]string{"a": unknown})
+
+				var past []Outcome
+				last := unknown
+				for probe := range probes {
+					outcome := OutcomeOK
+					if sequence>>probe&1 == 1 {
+						outcome = OutcomeFail
+					}
+					report(t, c, "a", outcome)
+					past = append(past, outcome)
+
+					got := readHealth(t, c)["a"]
+					if want := wantedHealth(past, tt.threshold); got != want {
+						t.Fatalf("after %v: health = %s, want %s", past, got, want)
+					}
+					if got == unknown && last != unknown {
+						t.Fatalf("after %v: a settled target became unknown again", past)
+					}
+					seen[last+" to "+got] = true
+					last = got
+				}
+				stop()
+			}
+			if !maps.Equal(seen, tt.want) {
+				t.Fatalf("paths seen = %v, want %v", seen, tt.want)
+			}
+		})
+	}
+}
+
+func TestOneTargetStaysUnknownWhileOthersSettle(t *testing.T) {
+	c := newHealthChecker(t, 2,
+		Target{Name: "good", URL: "http://localhost/good"},
+		Target{Name: "slow", URL: "http://localhost/slow"},
+		Target{Name: "bad", URL: "http://localhost/bad"},
+	)
+	startGatherer(t, c)
+	requireHealth(t, c, "before any result", map[string]string{"good": unknown, "slow": unknown, "bad": unknown})
+
+	report(t, c, "good", OutcomeOK)
+	requireHealth(t, c, "after one good probe", map[string]string{"good": up, "slow": unknown, "bad": unknown})
+	report(t, c, "slow", OutcomeTimeout)
+	for range 5 {
+		report(t, c, "good", OutcomeOK)
+		report(t, c, "bad", OutcomeFail)
+	}
+	requireHealth(t, c, "after the others settled", map[string]string{"good": up, "slow": unknown, "bad": down})
+
+	report(t, c, "slow", OutcomeTimeout)
+	requireHealth(t, c, "after the second timeout", map[string]string{"good": up, "slow": down, "bad": down})
 }
 
 func TestHealthTreatsEveryOutcomeExceptOKAsAFailure(t *testing.T) {
@@ -285,17 +408,11 @@ func TestHealthTreatsEveryOutcomeExceptOKAsAFailure(t *testing.T) {
 				c := newHealthChecker(t, 2, Target{Name: "a", URL: "http://localhost"})
 				startGatherer(t, c)
 				report(t, c, "a", first)
-				if !readHealth(t, c)["a"] {
-					t.Fatal("unhealthy after one failed probe")
-				}
+				requireHealth(t, c, "after one failed probe", map[string]string{"a": unknown})
 				report(t, c, "a", second)
-				if readHealth(t, c)["a"] {
-					t.Fatal("still healthy after two failed probes in a row")
-				}
+				requireHealth(t, c, "after two failed probes in a row", map[string]string{"a": down})
 				report(t, c, "a", OutcomeOK)
-				if !readHealth(t, c)["a"] {
-					t.Fatal("still unhealthy after a good probe")
-				}
+				requireHealth(t, c, "after a good probe", map[string]string{"a": up})
 			})
 		}
 	}
@@ -325,9 +442,8 @@ func TestHealthCountsEachTargetSeparately(t *testing.T) {
 		got := readHealth(t, c)
 		for _, name := range names {
 			past := history[name]
-			want := len(past) < threshold || slices.Contains(past[len(past)-threshold:], OutcomeOK)
-			if got[name] != want {
-				t.Fatalf("step %d: %q healthy = %t, want %t after %v", step, name, got[name], want, past)
+			if want := wantedHealth(past, threshold); got[name] != want {
+				t.Fatalf("step %d: health of %q = %s, want %s after %v", step, name, got[name], want, past)
 			}
 		}
 	}
@@ -339,11 +455,12 @@ func TestHealthFollowsRealProbesOneByOne(t *testing.T) {
 		name      string
 		threshold int
 		statuses  []int
-		want      []bool
+		want      []string
 	}{
-		{"default", 0, []int{ok, broken, ok, broken, broken, broken, ok, broken}, []bool{true, true, true, true, false, false, true, true}},
-		{"one", 1, []int{broken, ok, broken}, []bool{false, true, false}},
-		{"three", 3, []int{broken, broken, ok, broken, broken, broken, ok}, []bool{true, true, true, true, true, false, true}},
+		{"default", 0, []int{ok, broken, ok, broken, broken, broken, ok, broken}, []string{up, up, up, up, down, down, up, up}},
+		{"default, broken from the start", 0, []int{broken, broken, ok}, []string{unknown, down, up}},
+		{"one", 1, []int{broken, ok, broken}, []string{down, up, down}},
+		{"three", 3, []int{broken, broken, ok, broken, broken, broken, ok}, []string{unknown, unknown, up, up, up, down, up}},
 	}
 
 	for _, tt := range tests {
@@ -357,7 +474,7 @@ func TestHealthFollowsRealProbesOneByOne(t *testing.T) {
 				statuses <- status
 				awaitProbe(t, arrived)
 				if got := readHealth(t, c)["a"]; got != tt.want[i] {
-					t.Fatalf("after %v: healthy = %t, want %t", tt.statuses[:i+1], got, tt.want[i])
+					t.Fatalf("after %v: health = %s, want %s", tt.statuses[:i+1], got, tt.want[i])
 				}
 			}
 		})
@@ -400,18 +517,25 @@ func TestHealthTurnsUnhealthyForEveryKindOfBrokenTarget(t *testing.T) {
 			c.now = func() time.Time { return created }
 			startSchedule(t, c)
 
-			waitFor(t, "the broken target turns unhealthy", func() bool {
+			last := map[string]string{"good": unknown, "bad": unknown}
+			waitFor(t, "the good target is healthy and the broken one unhealthy", func() bool {
 				got := readHealth(t, c)
-				if !got["good"] {
-					t.Fatal("the good target turned unhealthy")
+				if got["good"] == down || got["bad"] == up {
+					t.Fatalf("health = %v", got)
 				}
-				return !got["bad"]
+				for name, health := range got {
+					if health == unknown && last[name] != unknown {
+						t.Fatalf("%q was %s and became unknown again", name, last[name])
+					}
+				}
+				last = got
+				return got["good"] == up && got["bad"] == down
 			})
 		})
 	}
 }
 
-func TestHealthIsTrueBeforeTheFirstResult(t *testing.T) {
+func TestHealthIsUnknownBeforeTheFirstResult(t *testing.T) {
 	arrived := make(chan struct{}, 1)
 	hanging := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		arrived <- struct{}{}
@@ -424,22 +548,16 @@ func TestHealthIsTrueBeforeTheFirstResult(t *testing.T) {
 		Target{Name: "hang", URL: hanging.URL, ExpectedStatus: 200},
 		Target{Name: "other", URL: url, ExpectedStatus: 200},
 	)
-	if got := readHealth(t, c); !got["hang"] || !got["other"] {
-		t.Fatalf("health before any probe = %v, want all true", got)
-	}
+	requireHealth(t, c, "before any probe", map[string]string{"hang": unknown, "other": unknown})
 
 	startSchedule(t, c)
 	awaitProbe(t, arrived)
 	awaitProbe(t, probed)
-	if got := readHealth(t, c); !got["hang"] || !got["other"] {
-		t.Fatalf("health during the first probes = %v, want all true", got)
-	}
+	requireHealth(t, c, "during the first probes", map[string]string{"hang": unknown, "other": unknown})
 
 	statuses <- http.StatusBadGateway
 	awaitProbe(t, probed)
-	if got := readHealth(t, c); !got["hang"] || got["other"] {
-		t.Fatalf("health = %v, want only the hanging target healthy", got)
-	}
+	requireHealth(t, c, "after one target answered", map[string]string{"hang": unknown, "other": down})
 }
 
 func TestHealthAnswerIsExact(t *testing.T) {
@@ -464,23 +582,20 @@ func TestHealthAnswerIsExact(t *testing.T) {
 		}
 	}
 
-	check(`{"targets":[{"name":"zulu","healthy":true},{"name":"alpha","healthy":true},{"name":"odd \"näme\"","healthy":true}]}`)
+	check(`{"targets":[{"name":"zulu","health":"unknown"},{"name":"alpha","health":"unknown"},{"name":"odd \"näme\"","health":"unknown"}]}`)
 
-	select {
-	case c.results <- Result{
+	deliver(t, c, Result{
 		targetName:     "zulu",
 		statusCode:     503,
 		expectedStatus: 204,
 		duration:       time.Second,
 		errorData:      errors.New("dial tcp zulu.internal:81: refused"),
 		outcome:        OutcomeFail,
-	}:
-		<-c.busy
-	case <-time.After(2 * time.Second):
-		t.Fatal("the gatherer did not take the result")
-	}
+	})
+	check(`{"targets":[{"name":"zulu","health":"unhealthy"},{"name":"alpha","health":"unknown"},{"name":"odd \"näme\"","health":"unknown"}]}`)
 
-	check(`{"targets":[{"name":"zulu","healthy":false},{"name":"alpha","healthy":true},{"name":"odd \"näme\"","healthy":true}]}`)
+	report(t, c, `odd "näme"`, OutcomeOK)
+	check(`{"targets":[{"name":"zulu","health":"unhealthy"},{"name":"alpha","health":"unknown"},{"name":"odd \"näme\"","health":"healthy"}]}`)
 }
 
 func TestHealthIsServedOnlyToGetOnItsPath(t *testing.T) {
@@ -508,7 +623,7 @@ func TestHealthIsServedOnlyToGetOnItsPath(t *testing.T) {
 			if rec.Code != tt.want {
 				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
-			if body := rec.Body.String(); strings.Contains(body, "alpha") || strings.Contains(body, "healthy") {
+			if body := rec.Body.String(); strings.Contains(body, "alpha") || strings.Contains(body, "health") || strings.Contains(body, unknown) {
 				t.Errorf("health leaked: %s", body)
 			}
 		})
@@ -529,10 +644,14 @@ func TestConcurrentReadersSeeWholeAnswersWhileProbingGoesOn(t *testing.T) {
 		Target{Name: "steady", URL: okServer(t).URL, ExpectedStatus: 200},
 	)
 	startSchedule(t, c)
+	waitFor(t, "both targets are settled", func() bool {
+		got := readHealth(t, c)
+		return got["flap"] != unknown && got["steady"] != unknown
+	})
 
 	const (
-		up   = `{"targets":[{"name":"flap","healthy":true},{"name":"steady","healthy":true}]}`
-		down = `{"targets":[{"name":"flap","healthy":false},{"name":"steady","healthy":true}]}`
+		flapUp   = `{"targets":[{"name":"flap","health":"healthy"},{"name":"steady","health":"healthy"}]}`
+		flapDown = `{"targets":[{"name":"flap","health":"unhealthy"},{"name":"steady","health":"healthy"}]}`
 	)
 	var sawUp, sawDown atomic.Bool
 	stop := make(chan struct{})
@@ -546,12 +665,12 @@ func TestConcurrentReadersSeeWholeAnswersWhileProbingGoesOn(t *testing.T) {
 				default:
 				}
 				switch body := strings.TrimSpace(request(c, http.MethodGet, "/health").Body.String()); body {
-				case up:
+				case flapUp:
 					sawUp.Store(true)
-				case down:
+				case flapDown:
 					sawDown.Store(true)
 				default:
-					t.Errorf("torn answer: %s", body)
+					t.Errorf("unexpected answer: %s", body)
 					return
 				}
 				time.Sleep(time.Millisecond)
@@ -605,9 +724,9 @@ func TestAReaderThatNeverReadsDoesNotHoldUpHealth(t *testing.T) {
 	}
 
 	for i := range 6 {
-		status, want := http.StatusOK, true
+		status, want := http.StatusOK, up
 		if i%2 == 0 {
-			status, want = http.StatusBadGateway, false
+			status, want = http.StatusBadGateway, down
 		}
 		statuses <- status
 		awaitProbe(t, arrived)
@@ -616,7 +735,7 @@ func TestAReaderThatNeverReadsDoesNotHoldUpHealth(t *testing.T) {
 		go func() { got <- strings.TrimSpace(request(c, http.MethodGet, "/health").Body.String()) }()
 		select {
 		case body := <-got:
-			if want := fmt.Sprintf(`{"targets":[{"name":"a","healthy":%t}]}`, want); body != want {
+			if want := fmt.Sprintf(`{"targets":[{"name":"a","health":%q}]}`, want); body != want {
 				t.Fatalf("round %d: body = %s, want %s", i, body, want)
 			}
 		case <-time.After(2 * time.Second):
@@ -625,55 +744,88 @@ func TestAReaderThatNeverReadsDoesNotHoldUpHealth(t *testing.T) {
 	}
 }
 
-func TestResultsAfterCancelDoNotCount(t *testing.T) {
-	for i := range 200 {
-		c := newHealthChecker(t, 1, Target{Name: "a", URL: "http://localhost"})
+func checkResultsAfterCancel(t *testing.T, outcome Outcome, prepare func() *Checker, check func(run int, c *Checker)) {
+	t.Helper()
+	taken := 0
+	for run := range 200 {
+		c := prepare()
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		sending := make(chan struct{})
-		done := make(chan struct{})
+		stopped := make(chan struct{})
+		sent := make(chan bool)
 		go func() {
-			close(sending)
 			select {
-			case c.results <- Result{targetName: "a", outcome: OutcomeUnknownError}:
-			case <-done:
+			case c.results <- Result{targetName: c.Config.Targets[0].Name, outcome: outcome}:
+				sent <- true
+			case <-stopped:
+				sent <- false
 			}
 		}()
-		<-sending
 		time.Sleep(50 * time.Microsecond)
 		c.GatherAndPresent(ctx)
-		close(done)
-
-		if !readHealth(t, c)["a"] {
-			t.Fatalf("run %d: a probe cut off by the shutdown counted as a failure", i)
+		close(stopped)
+		if <-sent {
+			taken++
 		}
+		check(run, c)
+	}
+	if taken == 0 {
+		t.Fatal("the gatherer never took a result after the cancel, so nothing was tested")
+	}
+}
+
+func TestResultsAfterCancelDoNotSettleATarget(t *testing.T) {
+	for _, outcome := range []Outcome{OutcomeOK, OutcomeFail, OutcomeUnknownError} {
+		t.Run(outcome.String(), func(t *testing.T) {
+			checkResultsAfterCancel(t, outcome,
+				func() *Checker {
+					return newHealthChecker(t, 1, Target{Name: "a", URL: "http://localhost"})
+				},
+				func(run int, c *Checker) {
+					requireHealth(t, c, fmt.Sprintf("run %d, after a result that came after the cancel", run), map[string]string{"a": unknown})
+				},
+			)
+		})
 	}
 }
 
 func TestCancelDuringProbesLeavesHealthAlone(t *testing.T) {
-	var hits atomic.Int64
-	hanging := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		<-r.Context().Done()
-	}))
-	t.Cleanup(hanging.Close)
-
-	targets := make([]Target, 0, 8)
-	for _, name := range strings.Split("abcdefgh", "") {
-		targets = append(targets, Target{Name: name, URL: hanging.URL, ExpectedStatus: 200})
+	tests := []struct {
+		name       string
+		goodProbes int64
+		want       string
+	}{
+		{"first probe cut off", 0, unknown},
+		{"later probe cut off", 1, up},
 	}
-	for i := range 20 {
-		hits.Store(0)
-		c := newHealthChecker(t, 1, targets...)
-		stop := startSchedule(t, c)
-		waitFor(t, "every probe is in flight", func() bool { return hits.Load() == int64(len(targets)) })
-		stop()
 
-		for name, healthy := range readHealth(t, c) {
-			if !healthy {
-				t.Fatalf("run %d: %q turned unhealthy because of the shutdown", i, name)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for run := range 20 {
+				var hanging atomic.Int64
+				probes := map[string]*atomic.Int64{}
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if probes[r.URL.Path].Add(1) <= tt.goodProbes {
+						return
+					}
+					hanging.Add(1)
+					<-r.Context().Done()
+				}))
+				t.Cleanup(srv.Close)
+				var targets []Target
+				want := map[string]string{}
+				for _, name := range strings.Split("abcdefgh", "") {
+					probes["/"+name] = new(atomic.Int64)
+					targets = append(targets, Target{Name: name, URL: srv.URL + "/" + name, ExpectedStatus: 200})
+					want[name] = tt.want
+				}
+				c := newHealthChecker(t, 1, targets...)
+				stop := startSchedule(t, c)
+				waitFor(t, "every target hangs", func() bool { return hanging.Load() == int64(len(targets)) })
+				stop()
+				requireHealth(t, c, fmt.Sprintf("run %d, after the shutdown", run), want)
 			}
-		}
+		})
 	}
 }

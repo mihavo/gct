@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,8 +13,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/mihavo/gct/internal/config"
 )
 
 type fakeClock struct {
@@ -30,20 +28,11 @@ func (f *fakeClock) set(offset time.Duration) {
 	f.offset.Store(int64(offset))
 }
 
-func newClockedChecker(t *testing.T, timeout, interval time.Duration, targets ...Target) (*Checker, *fakeClock) {
+func newClockedChecker(t *testing.T, threshold int, timeout, interval time.Duration, targets ...Target) (*Checker, *fakeClock) {
 	t.Helper()
-	c, err := NewChecker(config.CheckerConfig{
-		Server:           config.ServerConfig{ListenAddress: "127.0.0.1", Port: 1},
-		Interval:         interval,
-		Timeout:          timeout,
-		Workers:          len(targets),
-		FailureThreshold: 1,
-		Targets:          targets,
-	})
-	if err != nil {
-		t.Fatalf("NewChecker: %v", err)
-	}
-	c.Out = io.Discard
+	c := newHealthChecker(t, threshold, targets...)
+	c.Config.Timeout = timeout
+	c.Config.Interval = interval
 	clock := &fakeClock{base: c.health.Load().resultAt}
 	c.now = clock.now
 	return c, clock
@@ -70,7 +59,7 @@ func TestHealthExpiresJustPastTheLimit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, clock := newClockedChecker(t, tt.timeout, tt.interval, Target{Name: "a", URL: "http://localhost"})
+			c, clock := newClockedChecker(t, 1, tt.timeout, tt.interval, Target{Name: "a", URL: "http://localhost"})
 			requireStatus(t, c, "at the start", http.StatusOK)
 			clock.set(tt.limit)
 			requireStatus(t, c, "at the limit without a result", http.StatusOK)
@@ -109,26 +98,29 @@ func TestHealthAgeStartsWhenTheCheckerIsCreated(t *testing.T) {
 
 func TestAnyNextResultBringsHealthBack(t *testing.T) {
 	const (
-		bothUp = `{"targets":[{"name":"a","healthy":true},{"name":"b","healthy":true}]}`
-		bDown  = `{"targets":[{"name":"a","healthy":true},{"name":"b","healthy":false}]}`
+		bUp      = `{"targets":[{"name":"a","health":"unknown"},{"name":"b","health":"healthy"}]}`
+		bDown    = `{"targets":[{"name":"a","health":"unknown"},{"name":"b","health":"unhealthy"}]}`
+		bUnknown = `{"targets":[{"name":"a","health":"unknown"},{"name":"b","health":"unknown"}]}`
 	)
 	tests := []struct {
-		name    string
-		before  []Outcome
-		outcome Outcome
-		want    string
+		name      string
+		threshold int
+		before    []Outcome
+		outcome   Outcome
+		want      string
 	}{
-		{"first result is good", nil, OutcomeOK, bothUp},
-		{"first result is a failure", nil, OutcomeTimeout, bDown},
-		{"good again", []Outcome{OutcomeOK}, OutcomeOK, bothUp},
-		{"failed again", []Outcome{OutcomeFail}, OutcomeUnreachable, bDown},
-		{"healed", []Outcome{OutcomeFail}, OutcomeOK, bothUp},
-		{"broken", []Outcome{OutcomeOK}, OutcomeUnknownError, bDown},
+		{"first result is good", 1, nil, OutcomeOK, bUp},
+		{"first result is a failure", 1, nil, OutcomeTimeout, bDown},
+		{"good again", 1, []Outcome{OutcomeOK}, OutcomeOK, bUp},
+		{"failed again", 1, []Outcome{OutcomeFail}, OutcomeUnreachable, bDown},
+		{"healed", 1, []Outcome{OutcomeFail}, OutcomeOK, bUp},
+		{"broken", 1, []Outcome{OutcomeOK}, OutcomeUnknownError, bDown},
+		{"failure that settles nothing", 2, nil, OutcomeFail, bUnknown},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, clock := newClockedChecker(t, 7*time.Second, 2*time.Second,
+			c, clock := newClockedChecker(t, tt.threshold, 7*time.Second, 2*time.Second,
 				Target{Name: "a", URL: "http://localhost/a"},
 				Target{Name: "b", URL: "http://localhost/b"},
 			)
@@ -152,17 +144,12 @@ func TestAnyNextResultBringsHealthBack(t *testing.T) {
 }
 
 func TestExpiredHealthAnswerCarriesOnlyAnError(t *testing.T) {
-	c, clock := newClockedChecker(t, 7*time.Second, 2*time.Second,
+	c, clock := newClockedChecker(t, 1, 7*time.Second, 2*time.Second,
 		Target{Name: "zulu", URL: "http://backend.internal:81/secret", ExpectedStatus: 204},
 		Target{Name: "alpha", URL: "http://localhost"},
 	)
 	startGatherer(t, c)
-	select {
-	case c.results <- Result{targetName: "zulu", errorData: errors.New("dial tcp backend.internal:81: refused"), outcome: OutcomeUnreachable}:
-		<-c.busy
-	case <-time.After(2 * time.Second):
-		t.Fatal("the gatherer did not take the result")
-	}
+	deliver(t, c, Result{targetName: "zulu", errorData: errors.New("dial tcp backend.internal:81: refused"), outcome: OutcomeUnreachable})
 	clock.set(time.Hour)
 
 	rec := request(c, http.MethodGet, "/health")
@@ -179,7 +166,7 @@ func TestExpiredHealthAnswerCarriesOnlyAnError(t *testing.T) {
 	if message, ok := body["error"].(string); !ok || message == "" || len(body) != 1 {
 		t.Errorf("body = %s, want only an error text", rec.Body)
 	}
-	for _, leak := range []string{"zulu", "alpha", "backend", "localhost", "refused", "targets", "healthy", "204"} {
+	for _, leak := range []string{"zulu", "alpha", "backend", "localhost", "refused", "targets", "health", "unknown", "204"} {
 		if strings.Contains(rec.Body.String(), leak) {
 			t.Errorf("body %s names %q", rec.Body, leak)
 		}
@@ -187,37 +174,16 @@ func TestExpiredHealthAnswerCarriesOnlyAnError(t *testing.T) {
 }
 
 func TestResultsAfterCancelDoNotRenewHealth(t *testing.T) {
-	taken := 0
-	for i := range 200 {
-		c, clock := newClockedChecker(t, 7*time.Second, 2*time.Second, Target{Name: "a", URL: "http://localhost"})
-		clock.set(time.Hour)
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-
-		stopped := make(chan struct{})
-		sent := make(chan bool)
-		go func() {
-			select {
-			case c.results <- Result{targetName: "a", outcome: OutcomeOK}:
-				sent <- true
-			case <-stopped:
-				sent <- false
-			}
-		}()
-		time.Sleep(50 * time.Microsecond)
-		c.GatherAndPresent(ctx)
-		close(stopped)
-		if <-sent {
-			taken++
-		}
-
-		if got := request(c, http.MethodGet, "/health").Code; got != http.StatusServiceUnavailable {
-			t.Fatalf("run %d: GET /health = %d, a result after the cancel renewed it", i, got)
-		}
-	}
-	if taken == 0 {
-		t.Fatal("the gatherer never took a result after the cancel, so nothing was tested")
-	}
+	checkResultsAfterCancel(t, OutcomeOK,
+		func() *Checker {
+			c, clock := newClockedChecker(t, 1, 7*time.Second, 2*time.Second, Target{Name: "a", URL: "http://localhost"})
+			clock.set(time.Hour)
+			return c
+		},
+		func(run int, c *Checker) {
+			requireStatus(t, c, fmt.Sprintf("run %d, after a result that came after the cancel", run), http.StatusServiceUnavailable)
+		},
+	)
 }
 
 type blockingOutput struct {
@@ -288,7 +254,7 @@ func TestBlockedOutputTurnsHealthInto503UntilItIsReleased(t *testing.T) {
 	release()
 	waitFor(t, "health answers 200 and shows the target that went down", func() bool {
 		rec := request(c, http.MethodGet, "/health")
-		return rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), `"healthy":false`)
+		return rec.Code == http.StatusOK && strings.TrimSpace(rec.Body.String()) == `{"targets":[{"name":"a","health":"unhealthy"}]}`
 	})
 }
 
@@ -332,12 +298,7 @@ func TestHangingTargetsNeverExpireHealth(t *testing.T) {
 				transport := &hangingTransport{}
 				c.client.Transport = transport
 
-				ctx, cancel := context.WithCancel(t.Context())
-				done := make(chan struct{})
-				go func() {
-					defer close(done)
-					c.Schedule(ctx)
-				}()
+				startSchedule(t, c)
 
 				start := time.Now()
 				for time.Since(start) < 5*time.Minute {
@@ -350,13 +311,11 @@ func TestHangingTargetsNeverExpireHealth(t *testing.T) {
 				if got := transport.timeouts.Load(); got < 10 {
 					t.Errorf("%d probes timed out, want at least 10", got)
 				}
-				for name, healthy := range readHealth(t, c) {
-					if healthy {
-						t.Errorf("%q is healthy although every probe timed out", name)
+				for name, health := range readHealth(t, c) {
+					if health != down {
+						t.Errorf("%q is %s although every probe timed out", name, health)
 					}
 				}
-				cancel()
-				<-done
 			})
 		})
 	}
