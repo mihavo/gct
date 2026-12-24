@@ -20,7 +20,8 @@ type Checker struct {
 	targets chan Target
 	results chan Result
 	busy    chan string
-	health  atomic.Pointer[healthResponse]
+	health  atomic.Pointer[healthSnapshot]
+	now     func() time.Time
 }
 
 type Target = config.TargetConfig
@@ -87,8 +88,9 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		targets: make(chan Target),
 		results: make(chan Result),
 		busy:    make(chan string),
+		now:     time.Now,
 	}
-	c.health.Store(newHealthResponse(config, nil))
+	c.health.Store(newHealthSnapshot(config, nil, c.now()))
 
 	if config.Server.Port != 0 {
 		c.Server = c.newServer()

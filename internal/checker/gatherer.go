@@ -33,7 +33,7 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 				} else {
 					failures[result.targetName]++
 				}
-				c.health.Store(newHealthResponse(c.Config, failures))
+				c.health.Store(newHealthSnapshot(c.Config, failures, c.now()))
 			}
 			select {
 			case c.busy <- result.targetName:

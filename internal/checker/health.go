@@ -14,6 +14,7 @@ const (
 	defaultFailureThreshold = 2
 	serverReadTimeout       = 5 * time.Second
 	serverWriteTimeout      = 5 * time.Second
+	maxMissedIntervals      = 3
 )
 
 type targetHealth struct {
@@ -25,7 +26,12 @@ type healthResponse struct {
 	Targets []targetHealth `json:"targets"`
 }
 
-func newHealthResponse(cfg config.CheckerConfig, failures map[string]int) *healthResponse {
+type healthSnapshot struct {
+	response healthResponse
+	resultAt time.Time
+}
+
+func newHealthSnapshot(cfg config.CheckerConfig, failures map[string]int, resultAt time.Time) *healthSnapshot {
 	targets := make([]targetHealth, 0, len(cfg.Targets))
 	for _, target := range cfg.Targets {
 		targets = append(targets, targetHealth{
@@ -33,11 +39,17 @@ func newHealthResponse(cfg config.CheckerConfig, failures map[string]int) *healt
 			Healthy: failures[target.Name] < cfg.FailureThreshold,
 		})
 	}
-	return &healthResponse{Targets: targets}
+	return &healthSnapshot{response: healthResponse{Targets: targets}, resultAt: resultAt}
 }
 
 func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {
-	json.Write(w, http.StatusOK, c.health.Load())
+	snapshot := c.health.Load()
+	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
+	if c.now().Sub(snapshot.resultAt) > maxAge {
+		json.WriteError(w, "no recent probe results", http.StatusServiceUnavailable)
+		return
+	}
+	json.Write(w, http.StatusOK, snapshot.response)
 }
 
 func (c *Checker) newServer() *http.Server {
