@@ -60,6 +60,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0132 | [A health answer without targets is a failed poll](0132-a-health-answer-without-targets-is-a-failed-poll.md) | Accepted | 2026-12-24 |
 | 0134 | [A returning health target logs its health again](0134-a-returning-health-target-logs-its-health-again.md) | Accepted | 2026-12-24 |
 | 0135 | [The health poller keeps HTTP/2 without pings](0135-the-health-poller-keeps-http-2-without-pings.md) | Accepted | 2026-12-24 |
+| 0136 | [Each health poll opens its own connection](0136-each-health-poll-opens-its-own-connection.md) | Accepted | 2026-12-24 |
 
 ## limiter
 
