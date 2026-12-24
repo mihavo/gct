@@ -1238,7 +1238,7 @@ func TestHealthDialTimesOutAfterOneInterval(t *testing.T) {
 	}
 }
 
-func TestHealthPollsAnHTTPSCheckerOverHTTP2(t *testing.T) {
+func TestHealthPollsAnHTTP2CheckerOverHTTP1(t *testing.T) {
 	captureDefaultLog(t)
 	var proto atomic.Int64
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1255,8 +1255,8 @@ func TestHealthPollsAnHTTPSCheckerOverHTTP2(t *testing.T) {
 
 	p.poll(t.Context())
 	checkUnhealthy(t, p, "orders", true)
-	if got := proto.Load(); got != 2 {
-		t.Fatalf("the checker was polled over HTTP/%d, want HTTP/2", got)
+	if got := proto.Load(); got != 1 {
+		t.Fatalf("the checker was polled over HTTP/%d, want HTTP/1.1", got)
 	}
 }
 
@@ -1477,15 +1477,15 @@ func TestHealthCanceledPollLeavesNothingRunning(t *testing.T) {
 	}{
 		{"HTTP/1.1 before the headers", false, false},
 		{"HTTP/1.1 while the body arrives", false, true},
-		{"HTTP/2 before the headers", true, false},
-		{"HTTP/2 while the body arrives", true, true},
+		{"HTTP/2 offered, before the headers", true, false},
+		{"HTTP/2 offered, while the body arrives", true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			buf := captureDefaultLog(t)
 			waiting := make(chan struct{}, cancels)
 			var wrongProto atomic.Int64
 			srv := newTLSChecker(t, tt.http2, func(w http.ResponseWriter, r *http.Request) {
-				if (r.ProtoMajor == 2) != tt.http2 {
+				if r.ProtoMajor != 1 {
 					wrongProto.Add(1)
 				}
 				if tt.inBody {
@@ -1527,7 +1527,7 @@ func TestHealthCanceledPollLeavesNothingRunning(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 			if n := wrongProto.Load(); n != 0 {
-				t.Fatalf("%d polls used the wrong HTTP version", n)
+				t.Fatalf("%d polls did not use HTTP/1.1", n)
 			}
 			checkHealthLog(t, buf)
 		})
@@ -1590,7 +1590,7 @@ func TestHealthEachPollOpensAndClosesItsOwnConnection(t *testing.T) {
 			return srv
 		}},
 		{"https with HTTP/1.1", func(t *testing.T) *httptest.Server { return newTLSChecker(t, false, answer) }},
-		{"https with HTTP/2", func(t *testing.T) *httptest.Server { return newTLSChecker(t, true, answer) }},
+		{"https with HTTP/2 offered", func(t *testing.T) *httptest.Server { return newTLSChecker(t, true, answer) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			captureDefaultLog(t)
@@ -1633,8 +1633,8 @@ func TestHealthSilentConnectionFailsAtMostItsOwnPoll(t *testing.T) {
 	}{
 		{"HTTP/1.1 after a good poll", false, false},
 		{"HTTP/1.1 during a poll", false, true},
-		{"HTTP/2 after a good poll", true, false},
-		{"HTTP/2 during a poll", true, true},
+		{"HTTP/2 offered, after a good poll", true, false},
+		{"HTTP/2 offered, during a poll", true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			captureDefaultLog(t)

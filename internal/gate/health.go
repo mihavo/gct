@@ -85,7 +85,6 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 				Proxy:               http.ProxyFromEnvironment,
 				DialContext:         (&net.Dialer{Timeout: interval}).DialContext,
 				TLSHandshakeTimeout: interval,
-				ForceAttemptHTTP2:   true,
 				DisableKeepAlives:   true,
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error {
