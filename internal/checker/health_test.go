@@ -378,21 +378,26 @@ func TestHealthTurnsUnhealthyForEveryKindOfBrokenTarget(t *testing.T) {
 	hanging := blockingServer(t)
 
 	tests := []struct {
-		name   string
-		target Target
+		name    string
+		target  Target
+		timeout time.Duration
 	}{
-		{"wrong status", Target{Name: "bad", URL: fine.URL, ExpectedStatus: http.StatusTeapot}},
-		{"nothing listening", Target{Name: "bad", URL: closed.URL, ExpectedStatus: 200}},
-		{"dropped connection", Target{Name: "bad", URL: dropping.URL, ExpectedStatus: 200}},
-		{"no answer in time", Target{Name: "bad", URL: hanging.URL, ExpectedStatus: 200}},
-		{"malformed url", Target{Name: "bad", URL: "http://exa mple.com", ExpectedStatus: 200}},
+		{"wrong status", Target{Name: "bad", URL: fine.URL, ExpectedStatus: http.StatusTeapot}, 0},
+		{"nothing listening", Target{Name: "bad", URL: closed.URL, ExpectedStatus: 200}, 0},
+		{"dropped connection", Target{Name: "bad", URL: dropping.URL, ExpectedStatus: 200}, 0},
+		{"no answer in time", Target{Name: "bad", URL: hanging.URL, ExpectedStatus: 200}, 500 * time.Millisecond},
+		{"malformed url", Target{Name: "bad", URL: "http://exa mple.com", ExpectedStatus: 200}, 0},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			good := Target{Name: "good", URL: fine.URL, ExpectedStatus: 200}
 			c := newHealthChecker(t, 0, good, tt.target)
-			c.Config.Timeout = 500 * time.Millisecond
+			if tt.timeout != 0 {
+				c.Config.Timeout = tt.timeout
+			}
+			created := c.health.Load().resultAt
+			c.now = func() time.Time { return created }
 			startSchedule(t, c)
 
 			waitFor(t, "the broken target turns unhealthy", func() bool {

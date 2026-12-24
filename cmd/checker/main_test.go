@@ -3,19 +3,23 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/mihavo/gct/internal/checker"
 	"github.com/mihavo/gct/internal/config"
+	"github.com/mihavo/gct/internal/serve"
 )
 
 func freePort(t *testing.T) int {
@@ -56,13 +60,14 @@ func countingServer(t *testing.T) (*httptest.Server, *atomic.Int64) {
 
 func hangingServer(t *testing.T) (*httptest.Server, *atomic.Int64) {
 	t.Helper()
-	hits := new(atomic.Int64)
+	inFlight := new(atomic.Int64)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
+		inFlight.Add(1)
+		defer inFlight.Add(-1)
 		<-r.Context().Done()
 	}))
 	t.Cleanup(srv.Close)
-	return srv, hits
+	return srv, inFlight
 }
 
 func startRun(t *testing.T, c *checker.Checker) (context.CancelFunc, <-chan error) {
@@ -72,6 +77,35 @@ func startRun(t *testing.T, c *checker.Checker) (context.CancelFunc, <-chan erro
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, c) }()
 	return cancel, done
+}
+
+func startServing(t *testing.T, prepare func(*checker.Checker), targets ...config.TargetConfig) (*checker.Checker, context.CancelFunc, <-chan error) {
+	t.Helper()
+	for range 5 {
+		c := newChecker(t, freePort(t), targets...)
+		if prepare != nil {
+			prepare(c)
+		}
+		listening := make(chan struct{})
+		c.Server.BaseContext = func(net.Listener) context.Context {
+			close(listening)
+			return context.Background()
+		}
+		cancel, done := startRun(t, c)
+		select {
+		case <-listening:
+			return c, cancel, done
+		case err := <-done:
+			if !errors.Is(err, syscall.EADDRINUSE) {
+				t.Fatalf("run = %v before the server listened", err)
+			}
+			t.Logf("port taken in the meantime, trying another: %v", err)
+		case <-time.After(3 * time.Second):
+			t.Fatalf("the server does not listen on %s", c.Server.Addr)
+		}
+	}
+	t.Fatal("every port was taken in the meantime")
+	return nil, nil, nil
 }
 
 func waitRun(t *testing.T, done <-chan error, within time.Duration) error {
@@ -140,12 +174,33 @@ func goroutinesMatching(parts ...string) []string {
 	return matching
 }
 
+func funcName(f any) string {
+	return runtime.FuncForPC(reflect.ValueOf(f).Pointer()).Name()
+}
+
+func packagePrefix(f any) string {
+	name := funcName(f)
+	slash := strings.LastIndex(name, "/")
+	return name[:slash+strings.Index(name[slash:], ".")+1]
+}
+
+func schedulers() []string {
+	return goroutinesMatching(funcName((*checker.Checker).Schedule) + "(")
+}
+
+func requireSchedulerVisible(t *testing.T) {
+	t.Helper()
+	if len(schedulers()) == 0 {
+		t.Fatal("the scheduler runs but is not found, so the check for leftover goroutines finds nothing either")
+	}
+}
+
 func requireNoGoroutines(t *testing.T) {
 	t.Helper()
-	if left := goroutinesMatching("checker.(*Checker).Schedule("); len(left) != 0 {
+	if left := schedulers(); len(left) != 0 {
 		t.Fatalf("run returned before Schedule did:\n%s", strings.Join(left, "\n\n"))
 	}
-	parts := []string{"gct/internal/checker.", "gct/internal/serve.", "cmd/checker.run"}
+	parts := []string{packagePrefix(checker.NewChecker), packagePrefix(serve.Run), funcName(run)}
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		left := goroutinesMatching(parts...)
@@ -161,19 +216,19 @@ func requireNoGoroutines(t *testing.T) {
 
 func TestRunServesHealthAndStopsWithAProbeInFlight(t *testing.T) {
 	good, goodHits := countingServer(t)
-	hanging, hangingHits := hangingServer(t)
-	c := newChecker(t, freePort(t),
+	hanging, inFlight := hangingServer(t)
+	c, cancel, done := startServing(t, nil,
 		config.TargetConfig{Name: "good", URL: good.URL, ExpectedStatus: 200},
 		config.TargetConfig{Name: "bad", URL: good.URL, ExpectedStatus: 500},
 		config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200},
 	)
-	cancel, done := startRun(t, c)
 
 	waitFor(t, "health shows the bad target", func() bool {
 		got, err := getHealth(c.Server.Addr)
 		return err == nil && got["good"] && !got["bad"] && got["hang"]
 	})
-	waitFor(t, "a probe is in flight", func() bool { return hangingHits.Load() == 1 })
+	waitFor(t, "a probe is in flight", func() bool { return inFlight.Load() == 1 })
+	requireSchedulerVisible(t)
 
 	cancel()
 	if err := waitRun(t, done, 3*time.Second); err != nil {
@@ -193,18 +248,22 @@ func TestRunServesHealthAndStopsWithAProbeInFlight(t *testing.T) {
 
 func TestRunKeepsProbingAndStopsWithStuckClients(t *testing.T) {
 	good, hits := countingServer(t)
-	hanging, hangingHits := hangingServer(t)
+	hanging, inFlight := hangingServer(t)
 	long := strings.Repeat("x", 64<<10)
-	c := newChecker(t, freePort(t),
+	var answering atomic.Int64
+	countAnswers := func(c *checker.Checker) {
+		next := c.Server.Handler
+		c.Server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			answering.Add(1)
+			defer answering.Add(-1)
+			next.ServeHTTP(w, r)
+		})
+	}
+	c, cancel, done := startServing(t, countAnswers,
 		config.TargetConfig{Name: "good", URL: good.URL, ExpectedStatus: 200},
 		config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200},
 		config.TargetConfig{Name: long, URL: good.URL, ExpectedStatus: 200},
 	)
-	cancel, done := startRun(t, c)
-	waitFor(t, "the server is up", func() bool {
-		_, err := getHealth(c.Server.Addr)
-		return err == nil
-	})
 
 	complete := "GET /health HTTP/1.1\r\nHost: checker\r\n\r\n"
 	for _, sent := range []string{
@@ -223,14 +282,12 @@ func TestRunKeepsProbingAndStopsWithStuckClients(t *testing.T) {
 		t.Cleanup(func() { conn.Close() })
 		go io.WriteString(conn, sent)
 	}
-	waitFor(t, "two answers are stuck in a write", func() bool {
-		return len(goroutinesMatching("checker.(*Checker).handleHealth")) >= 2
-	})
+	waitFor(t, "two answers are stuck in a write", func() bool { return answering.Load() >= 2 })
 
 	before := hits.Load()
 	waitFor(t, "40 more probes while clients are stuck", func() bool { return hits.Load() >= before+40 })
-	waitFor(t, "a probe is in flight", func() bool { return hangingHits.Load() >= 1 })
-	if left := goroutinesMatching("checker.(*Checker).handleHealth"); len(left) == 0 {
+	waitFor(t, "a probe is in flight", func() bool { return inFlight.Load() >= 1 })
+	if answering.Load() == 0 {
 		t.Fatal("no client was stuck while the probes ran")
 	}
 
@@ -273,12 +330,11 @@ func TestRunFailsAndStopsProbingWhenThePortIsTaken(t *testing.T) {
 }
 
 func TestRunStopsProbingWhenTheServerDiesLater(t *testing.T) {
-	hanging, hits := hangingServer(t)
-	c := newChecker(t, freePort(t), config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200})
-	_, done := startRun(t, c)
+	hanging, inFlight := hangingServer(t)
+	c, _, done := startServing(t, nil, config.TargetConfig{Name: "hang", URL: hanging.URL, ExpectedStatus: 200})
 	waitFor(t, "health is served during a probe", func() bool {
 		_, err := getHealth(c.Server.Addr)
-		return err == nil && hits.Load() == 1
+		return err == nil && inFlight.Load() == 1
 	})
 
 	if err := c.Server.Close(); err != nil {
@@ -307,14 +363,9 @@ func (o *slowOutput) Write(p []byte) (int, error) {
 
 func TestRunWaitsForTheSchedulerToStop(t *testing.T) {
 	good, _ := countingServer(t)
-	c := newChecker(t, freePort(t), config.TargetConfig{Name: "good", URL: good.URL, ExpectedStatus: 200})
 	out := &slowOutput{started: make(chan struct{})}
-	c.Out = out
-	cancel, done := startRun(t, c)
-	waitFor(t, "the server is up", func() bool {
-		_, err := getHealth(c.Server.Addr)
-		return err == nil
-	})
+	_, cancel, done := startServing(t, func(c *checker.Checker) { c.Out = out },
+		config.TargetConfig{Name: "good", URL: good.URL, ExpectedStatus: 200})
 
 	select {
 	case <-out.started:
@@ -340,7 +391,7 @@ func TestRunWithoutAPortOnlyProbes(t *testing.T) {
 	cancel, done := startRun(t, c)
 
 	waitFor(t, "ten probes", func() bool { return hits.Load() >= 10 })
-	if serving := goroutinesMatching("gct/internal/serve."); len(serving) != 0 {
+	if serving := goroutinesMatching(packagePrefix(serve.Run)); len(serving) != 0 {
 		t.Errorf("a server runs without a port:\n%s", strings.Join(serving, "\n\n"))
 	}
 	select {

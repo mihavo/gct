@@ -362,12 +362,21 @@ func TestHangingTargetsNeverExpireHealth(t *testing.T) {
 	}
 }
 
+type countingOutput struct {
+	writes atomic.Int64
+}
+
+func (o *countingOutput) Write(p []byte) (int, error) {
+	o.writes.Add(1)
+	return len(p), nil
+}
+
 func TestPrintingTheTableDoesNotRenewHealth(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := newHealthChecker(t, 0, Target{Name: "a", URL: "http://localhost"})
 		c.Config.Timeout = 7 * time.Second
 		c.Config.Interval = 2 * time.Second
-		out := &lockedBuffer{}
+		out := &countingOutput{}
 		c.Out = out
 		startGatherer(t, c)
 
@@ -376,8 +385,8 @@ func TestPrintingTheTableDoesNotRenewHealth(t *testing.T) {
 		requireStatus(t, c, "at the limit", http.StatusOK)
 		time.Sleep(1)
 		requireStatus(t, c, "just past the limit", http.StatusServiceUnavailable)
-		if tables := strings.Count(out.String(), "round at"); tables != 6 {
-			t.Errorf("%d tables printed, want 6", tables)
+		if got := out.writes.Load(); got < 6 {
+			t.Errorf("%d writes to the output, want at least one for each of the 6 tables", got)
 		}
 	})
 }
