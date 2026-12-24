@@ -17,3 +17,7 @@ After a checker restart, the log shows when the gate started forwarding a route'
 
 - Logging the same Warn as for a target the checker doesn't list, because every route would warn each time the gate starts before the checker's first probes finish.
 - Logging nothing, because after a checker restart the last line for a route can say unhealthy while the gate forwards its requests.
+
+## Notes
+
+A target that returns as unknown logs a line for that (ADR-0134). Its next health is then logged too, also when it is the first one the gate sees for the route and it is healthy.
