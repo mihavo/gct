@@ -209,6 +209,7 @@ func TestGateConfigLoadsTheHealthPollingKeys(t *testing.T) {
 		wantInterval time.Duration
 	}{
 		{"both set", "checker_url: http://checker:9091\nhealth_poll_interval: 1500ms\n", "http://checker:9091", 1500 * time.Millisecond},
+		{"zero with a unit", "health_poll_interval: 0s\n", "", 0},
 		{"negative interval", "health_poll_interval: -2s\n", "", -2 * time.Second},
 		{"left out", "issuer_url: http://issuer:9090\n", "", 0},
 	}
