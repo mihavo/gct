@@ -62,6 +62,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0135 | [The health poller keeps HTTP/2 without pings](0135-the-health-poller-keeps-http-2-without-pings.md) | Superseded | 2026-12-24 |
 | 0136 | [Each health poll opens its own connection](0136-each-health-poll-opens-its-own-connection.md) | Accepted | 2026-12-24 |
 | 0137 | [The health poller uses HTTP/1.1 only](0137-the-health-poller-uses-http-1-1-only.md) | Accepted | 2026-12-24 |
+| 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
 
 ## limiter
 
@@ -155,6 +156,7 @@ The health checker: workers, scheduling, results and output.
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
 | 0133 | [The health endpoint answers 503 when probe results stop](0133-the-health-endpoint-answers-503-when-probe-results-stop.md) | Accepted | 2026-12-24 |
 | 0138 | [A target's health is unknown until its probes settle it](0138-a-targets-health-is-unknown-until-probes-settle-it.md) | Accepted | 2026-12-24 |
+| 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
 
 ## tailer
 
