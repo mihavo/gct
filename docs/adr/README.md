@@ -56,6 +56,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
 | 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted | 2026-12-22 |
 | 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
+| 0131 | [The gate refuses to start on a checker_url that is not an absolute http URL](0131-the-gate-refuses-to-start-on-a-checker-url-that-is-not-absolute.md) | Accepted | 2026-12-24 |
 
 ## limiter
 
