@@ -101,7 +101,11 @@ func (c *healthChecker) openConns() int {
 func healthBody(pairs ...any) string {
 	targets := make([]map[string]any, 0, len(pairs)/2)
 	for i := 0; i < len(pairs); i += 2 {
-		targets = append(targets, map[string]any{"name": pairs[i], "healthy": pairs[i+1]})
+		health := pairs[i+1]
+		if healthy, ok := health.(bool); ok {
+			health = map[bool]string{true: "healthy", false: "unhealthy"}[healthy]
+		}
+		targets = append(targets, map[string]any{"name": pairs[i], "health": health})
 	}
 	body, err := json.Marshal(map[string]any{"targets": targets})
 	if err != nil {
@@ -388,13 +392,13 @@ func TestHealthAgeCountsFromTheArrivalOfTheAnswer(t *testing.T) {
 func TestHealthUnhealthyIsFalseWithoutAnUnhealthyAnswerForTheRoute(t *testing.T) {
 	captureDefaultLog(t)
 	checker := newHealthChecker(t)
-	p, _ := newClockedPoller(t, checker.srv.URL, "orders", "billing", "nulled", "bare", "absent")
-	routes := []string{"orders", "billing", "nulled", "bare", "absent", "unknown", ""}
+	p, _ := newClockedPoller(t, checker.srv.URL, "orders", "billing", "unsettled", "nulled", "bare", "absent")
+	routes := []string{"orders", "billing", "unsettled", "nulled", "bare", "absent", "unknown", ""}
 	for _, route := range routes {
 		checkUnhealthy(t, p, route, false)
 	}
 
-	checker.answer(`{"targets":[{"name":"orders","healthy":false},{"name":"billing","healthy":true},{"name":"nulled","healthy":null},{"name":"bare"},{"name":"Unknown","healthy":false}]}`)
+	checker.answer(`{"targets":[{"name":"orders","health":"unhealthy"},{"name":"billing","health":"healthy"},{"name":"unsettled","health":"unknown"},{"name":"nulled","health":null},{"name":"bare"},{"name":"Unknown","health":"unhealthy"}]}`)
 	p.poll(t.Context())
 	for _, route := range routes {
 		checkUnhealthy(t, p, route, route == "orders")
@@ -416,8 +420,11 @@ func healthFailures() map[string]http.HandlerFunc {
 		"empty body":    func(http.ResponseWriter, *http.Request) {},
 		"half a body":   func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, healthy[:len(healthy)-2]) },
 		"trailing junk": func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, healthy+"junk") },
-		"wrong type": func(w http.ResponseWriter, _ *http.Request) {
-			io.WriteString(w, `{"targets":[{"name":"orders","healthy":"yes"}]}`)
+		"name that is not a string": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, `{"targets":[{"name":"orders","health":"healthy"},{"name":7,"health":"healthy"}]}`)
+		},
+		"targets that is not a list": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, `{"targets":{"name":"orders","health":"healthy"}}`)
 		},
 		"cut off with a content length": func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", fmt.Sprint(len(healthy)+100))
@@ -1323,14 +1330,14 @@ func TestHealthLogsAReturningTargetsHealthAgain(t *testing.T) {
 		up      = "INFO route is healthy orders"
 		down    = "WARN route is unhealthy orders"
 		missing = "WARN checker reports no health for route orders"
-		failing = "WARN polling the checker failed"
-		working = "INFO polling the checker works again"
+		failing = healthPollFailing
+		working = healthPollWorking
 	)
 	healthy := healthBody("orders", true, "billing", true)
 	unhealthy := healthBody("orders", false, "billing", true)
 	gone := healthBody("billing", true)
 	null := healthBody("orders", nil, "billing", true)
-	bare := `{"targets":[{"name":"orders"},{"name":"billing","healthy":true}]}`
+	bare := `{"targets":[{"name":"orders"},{"name":"billing","health":"healthy"}]}`
 	const broken = "broken"
 
 	type poll struct {
@@ -1400,15 +1407,7 @@ func TestHealthLogsAReturningTargetsHealthAgain(t *testing.T) {
 				checkUnhealthy(t, p, "billing", false)
 				want = append(want, step.want...)
 
-				var got []string
-				for line := range strings.Lines(buf.String()) {
-					var entry struct{ Level, Msg, Route string }
-					if err := json.Unmarshal([]byte(line), &entry); err != nil {
-						t.Fatalf("log line %q is not JSON: %v", line, err)
-					}
-					got = append(got, strings.TrimSpace(entry.Level+" "+entry.Msg+" "+entry.Route))
-				}
-				if !slices.Equal(got, want) {
+				if got := healthLogTexts(t, buf); !slices.Equal(got, want) {
 					t.Fatalf("log after poll %d:\n%q\nwant:\n%q", i+1, got, want)
 				}
 			}
@@ -1692,6 +1691,245 @@ func TestHealthSilentConnectionFailsAtMostItsOwnPoll(t *testing.T) {
 				opened, open, _ := conns.counts()
 				return opened == 2 && open == 0
 			})
+		})
+	}
+}
+
+const (
+	healthPollFailing = "WARN polling the checker failed"
+	healthPollWorking = "INFO polling the checker works again"
+)
+
+func healthLogTexts(t *testing.T, buf *syncBuffer) []string {
+	t.Helper()
+	var texts []string
+	for line := range strings.Lines(buf.String()) {
+		var entry struct{ Level, Msg, Route string }
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("log line %q is not JSON: %v", line, err)
+		}
+		texts = append(texts, strings.TrimSpace(entry.Level+" "+entry.Msg+" "+entry.Route))
+	}
+	return texts
+}
+
+func TestHealthUnknownIsForwarded(t *testing.T) {
+	captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	p, c := newClockedPoller(t, checker.srv.URL, "orders", "billing")
+	for i, step := range []struct {
+		body string
+		want bool
+	}{
+		{healthBody("orders", "unknown", "billing", "unhealthy"), false},
+		{healthBody("orders", "unhealthy", "billing", "unhealthy"), true},
+		{healthBody("orders", "unknown", "billing", "unhealthy"), false},
+		{"broken", false},
+		{healthBody("orders", "unknown", "billing", "unhealthy"), false},
+		{healthBody("orders", "unhealthy", "billing", "unhealthy"), true},
+		{healthBody("orders", "healthy", "billing", "unhealthy"), false},
+		{healthBody("orders", "unknown", "billing", "unhealthy"), false},
+	} {
+		checker.answer(step.body)
+		c.advance(time.Second)
+		p.poll(t.Context())
+		t.Logf("after poll %d", i+1)
+		checkUnhealthy(t, p, "orders", step.want)
+		checkUnhealthy(t, p, "billing", true)
+	}
+}
+
+func TestHealthOddValueCountsAsAMissingTarget(t *testing.T) {
+	odd := map[string]string{
+		"absent":                  `{"name":"orders"}`,
+		"old healthy false":       `{"name":"orders","healthy":false}`,
+		"old healthy true":        `{"name":"orders","healthy":true}`,
+		"null":                    `{"name":"orders","health":null}`,
+		"false":                   `{"name":"orders","health":false}`,
+		"true":                    `{"name":"orders","health":true}`,
+		"zero":                    `{"name":"orders","health":0}`,
+		"a number":                `{"name":"orders","health":1.5}`,
+		"a list":                  `{"name":"orders","health":["unhealthy"]}`,
+		"an object":               `{"name":"orders","health":{"state":"unhealthy"}}`,
+		"an empty string":         `{"name":"orders","health":""}`,
+		"another word":            `{"name":"orders","health":"down"}`,
+		"unhealthy in upper case": `{"name":"orders","health":"UNHEALTHY"}`,
+		"unhealthy with a space":  `{"name":"orders","health":"unhealthy "}`,
+		"healthy capitalized":     `{"name":"orders","health":"Healthy"}`,
+	}
+	const (
+		down        = "WARN route is unhealthy orders"
+		missing     = "WARN checker reports no health for route orders"
+		billingDown = "WARN route is unhealthy billing"
+	)
+	for name, target := range odd {
+		for _, position := range []string{"before", "after"} {
+			t.Run(name+" "+position+" a valid target", func(t *testing.T) {
+				buf := captureDefaultLog(t)
+				checker := newHealthChecker(t)
+				p, c := newClockedPoller(t, checker.srv.URL, "orders", "billing")
+				billing := `{"name":"billing","health":"unhealthy"}`
+				body := `{"targets":[` + target + `,` + billing + `]}`
+				if position == "after" {
+					body = `{"targets":[` + billing + `,` + target + `]}`
+				}
+				checkLog := func(want ...string) {
+					t.Helper()
+					if got := healthLogTexts(t, buf); !slices.Equal(got, want) {
+						t.Fatalf("log:\n%q\nwant:\n%q", got, want)
+					}
+				}
+
+				checker.answer(body)
+				p.poll(t.Context())
+				checkUnhealthy(t, p, "orders", false)
+				checkUnhealthy(t, p, "billing", true)
+				checkLog(missing, billingDown)
+
+				checker.answer(healthBody("orders", "unhealthy", "billing", "unhealthy"))
+				p.poll(t.Context())
+				checkUnhealthy(t, p, "orders", true)
+				checkLog(missing, billingDown, down)
+
+				c.advance(time.Minute)
+				checker.answer(body)
+				for range 2 {
+					p.poll(t.Context())
+					checkUnhealthy(t, p, "orders", false)
+					checkUnhealthy(t, p, "billing", true)
+					checkLog(missing, billingDown, down, missing)
+				}
+				c.advance(3*time.Minute - time.Nanosecond)
+				checkUnhealthy(t, p, "billing", true)
+				c.advance(time.Nanosecond)
+				checkUnhealthy(t, p, "billing", false)
+			})
+		}
+	}
+}
+
+func wantHealthLine(earlier []string, current string) string {
+	lines := map[string]string{
+		"missing":   "WARN checker reports no health for route orders",
+		"unknown":   "INFO route health is unknown orders",
+		"healthy":   "INFO route is healthy orders",
+		"unhealthy": "WARN route is unhealthy orders",
+	}
+	previous := ""
+	if len(earlier) > 0 {
+		previous = earlier[len(earlier)-1]
+	}
+	unknownFromTheStart := !slices.ContainsFunc(earlier, func(state string) bool { return state != "unknown" })
+	switch {
+	case current == previous:
+		return ""
+	case current == "missing", current == "unhealthy":
+		return lines[current]
+	case unknownFromTheStart:
+		return ""
+	}
+	return lines[current]
+}
+
+func TestHealthLogsEverySequenceOfStates(t *testing.T) {
+	states := []string{"missing", "unknown", "healthy", "unhealthy"}
+	bodies := map[string]string{"missing": healthBody("billing", "healthy")}
+	for _, state := range states[1:] {
+		bodies[state] = healthBody("orders", state, "billing", "healthy")
+	}
+	sequences := [][]string{}
+	last := [][]string{{}}
+	for range 4 {
+		var longer [][]string
+		for _, sequence := range last {
+			for _, state := range states {
+				longer = append(longer, append(slices.Clone(sequence), state))
+			}
+		}
+		sequences = append(sequences, longer...)
+		last = longer
+	}
+	if len(sequences) != 4+16+64+256 {
+		t.Fatalf("%d sequences, want 340", len(sequences))
+	}
+
+	for _, sequence := range sequences {
+		every := 1<<len(sequence) - 1
+		for failures := range every + 1 {
+			if failures != every && failures&(failures-1) != 0 {
+				continue
+			}
+			buf := captureDefaultLog(t)
+			p, _ := newClockedPoller(t, "http://checker", "orders", "billing")
+			var body string
+			useHealthTransport(p, func(int) healthStep { return healthReply(body) })
+			var want []string
+			unhealthy := false
+			check := func(step int) {
+				t.Helper()
+				if got := healthLogTexts(t, buf); !slices.Equal(got, want) {
+					t.Fatalf("%v with failed polls %04b, answer %d, log:\n%q\nwant:\n%q", sequence, failures, step+1, got, want)
+				}
+				if got := p.Unhealthy("orders"); got != unhealthy {
+					t.Fatalf("%v with failed polls %04b, answer %d: Unhealthy = %t, want %t", sequence, failures, step+1, got, unhealthy)
+				}
+			}
+			for i, state := range sequence {
+				if failures&(1<<i) != 0 {
+					body = "broken"
+					want = append(want, healthPollFailing)
+					for range 2 {
+						p.poll(t.Context())
+						check(i)
+					}
+					want = append(want, healthPollWorking)
+				}
+				body = bodies[state]
+				p.poll(t.Context())
+				unhealthy = state == "unhealthy"
+				if line := wantHealthLine(sequence[:i], state); line != "" {
+					want = append(want, line)
+				}
+				check(i)
+			}
+		}
+	}
+}
+
+func TestHealthLogsTheExamplesOfTheUnknownState(t *testing.T) {
+	const (
+		missing = "WARN checker reports no health for route orders"
+		unknown = "INFO route health is unknown orders"
+		up      = "INFO route is healthy orders"
+		down    = "WARN route is unhealthy orders"
+	)
+	for _, tt := range []struct {
+		name   string
+		states []string
+		want   []string
+	}{
+		{"checker restart while unhealthy", []string{"unhealthy", "unknown", "unknown", "unhealthy"}, []string{down, unknown, down}},
+		{"checker restart while healthy", []string{"healthy", "unknown", "healthy"}, []string{unknown, up}},
+		{"recovery across a restart", []string{"unhealthy", "unknown", "healthy"}, []string{down, unknown, up}},
+		{"unknown from the start, then healthy", []string{"unknown", "unknown", "healthy"}, nil},
+		{"unknown from the start, then unhealthy", []string{"unknown", "unhealthy"}, []string{down}},
+		{"returns as unknown, then healthy", []string{"missing", "unknown", "healthy"}, []string{missing, unknown, up}},
+		{"unknown at the start, goes missing, returns", []string{"unknown", "missing", "unknown", "healthy"}, []string{missing, unknown, up}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			checker := newHealthChecker(t)
+			p, _ := newClockedPoller(t, checker.srv.URL, "orders")
+			for _, state := range tt.states {
+				checker.answer(healthBody("orders", state))
+				if state == "missing" {
+					checker.answer(healthBody("billing", "healthy"))
+				}
+				p.poll(t.Context())
+			}
+			if got := healthLogTexts(t, buf); !slices.Equal(got, tt.want) {
+				t.Fatalf("log:\n%q\nwant:\n%q", got, tt.want)
+			}
 		})
 	}
 }
