@@ -16,4 +16,4 @@ The health poller keeps HTTP/2 for an `https` `checker_url` and sets no ping tim
 
 ## Notes
 
-When an HTTP/2 connection goes silent without closing, every poll reuses it and times out, although the checker accepts new connections. In a test it took 251 polls to recover, which is over 8 minutes at the default interval, and the gate forwards without health during that time. Over HTTP/1.1 the second poll succeeded. A checker polled over plain `http` is not affected.
+When this was decided, polls shared one HTTP/2 connection. If it went silent without closing, every poll reused it and timed out, and in a test it took 251 polls to recover. Since [ADR-0136](0136-each-health-poll-opens-its-own-connection.md) each poll opens its own connection, and in the same test the first poll after the silence succeeded.
