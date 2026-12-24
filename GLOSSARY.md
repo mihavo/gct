@@ -1,0 +1,57 @@
+# gct
+
+The language of gct: a gate that routes and protects traffic to upstreams, a checker that watches whether targets are up, and a tailer that shows what both are doing.
+
+## Routing
+
+**Gate**:
+The program that stands between **Clients** and **Upstreams**. It forwards each request to the **Upstream** of the matching **Route**, or answers it itself.
+_Avoid_: Gateway, proxy
+
+**Route**:
+A named path prefix whose requests all go to one **Upstream**.
+_Avoid_: Location, path
+
+**Upstream**:
+What a **Route** forwards its requests to, made up of one or more **Upstream Instances** that can each answer the same requests.
+_Avoid_: Backend, service
+
+**Upstream Instance**:
+One running copy of an **Upstream**, reached at its own address.
+_Avoid_: Upstream (for a single address), node, replica
+
+**Breaker Probe**:
+The single **Client** request a half-open breaker lets through to decide whether it closes or opens again.
+_Avoid_: Trial request, probe (unqualified)
+
+## Health
+
+**Target**:
+A named address the checker watches. It can be an **Upstream Instance**, but it doesn't have to belong to any **Route**.
+_Avoid_: Upstream, service, endpoint
+
+**Target Probe**:
+One request the checker sends to a **Target** to see whether it is up.
+_Avoid_: Check, health check, probe (unqualified)
+
+**Healthy**:
+Said of a **Target** that a good **Target Probe** has confirmed is up, and that has not become **Unhealthy** since.
+_Avoid_: OK, alive
+
+**Unhealthy**:
+Said of a **Target** whose latest **Target Probes** have failed enough times in a row.
+_Avoid_: Down, dead, failed
+
+**Unknown**:
+Said of a **Target** that is not yet **Healthy** or **Unhealthy**, and of a **Route** that no recent health is available for.
+_Avoid_: Pending, missing
+
+## Clients
+
+**Client**:
+The named holder of an API key, which sends requests through the **Gate**.
+_Avoid_: Identity, caller, user
+
+**Caller**:
+An IP address that requests come from, which the rate limiter counts. One **Client** can be several **Callers**, and several **Clients** can share one.
+_Avoid_: Client, IP

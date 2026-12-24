@@ -1,11 +1,11 @@
 # gct
 
-gct is three Go programs in one module that work as one system. The gateway
+gct is three Go programs in one module that work as one system. The gate
 routes and protects traffic to your services, the checker tells it which
 upstreams are healthy, and the tailer shows what both are doing in one live
 log stream.
 
-## Gateway
+## Gate
 
 A reverse proxy in front of your services.
 
@@ -25,7 +25,7 @@ An uptime poller for a list of targets.
 
 - Checks every target on a fixed interval, each with a timeout
 - A bounded worker pool, so one hanging target can't delay the others
-- Prints a results table, and gives the gateway each target's health status
+- Prints a results table, and gives the gate each target's health status
 
 ## Tailer
 
@@ -37,12 +37,12 @@ A live view of several log sources at once.
 
 ## Running
 
-Run the gateway demo with `docker compose up --build` in `examples/compose`,
+Run the gate demo with `docker compose up --build` in `examples/compose`,
 and run the tests with `go test -race ./...`.
 
 ### API keys
 
-Every request to the gateway needs a signed token in an
+Every request to the gate needs a signed token in an
 `Authorization: Bearer` header, and a client gets that token by exchanging its
 API key at the issuer. Create a key for a client with the `apikey` service,
 which prints the key once and stores only its hash in Redis:
@@ -60,7 +60,7 @@ so the client asks for a new one when it runs out:
 curl -X POST -H "X-API-Key: <key>" localhost:9090/token
 ```
 
-Then send the token with each request to the gateway. The upstream receives
+Then send the token with each request to the gate. The upstream receives
 the client's name in `X-Client-Id` and never sees the key or the token:
 
 ```bash
