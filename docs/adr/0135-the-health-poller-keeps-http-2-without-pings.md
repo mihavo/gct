@@ -1,6 +1,6 @@
 # ADR-0135: The health poller keeps HTTP/2 without pings
 
-- Status: Accepted
+- Status: Superseded by [ADR-0137](0137-the-health-poller-uses-http-1-1-only.md) (the poller now uses HTTP/1.1 only)
 - Date: 2026-12-24
 - Component: gateway
 - Related: [ADR-0122](0122-the-gate-polls-the-checker-for-health-over-http.md), [ADR-0124](0124-the-gate-forwards-when-it-has-no-fresh-health-answer.md)
