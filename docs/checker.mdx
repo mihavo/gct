@@ -1,0 +1,71 @@
+---
+title: "Checker"
+description: "Probes a list of targets and prints how each one is doing."
+---
+
+The checker sends a `GET` request to every target on a fixed interval and compares the status code with the one you expect. It works on its own and needs no other program.
+
+## Run it
+
+```bash
+go run ./cmd/checker
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `CHECKER_CONFIG_PATH` | Config file. Default `./configs/checker.yml`. |
+| `LOG_FILE` | File to append the output to, in place of the terminal |
+
+Stop it with `Ctrl+C` or `SIGTERM`.
+
+## Configure it
+
+```yaml checker.yml
+interval: 2s
+timeout: 1s
+workers: 4
+
+targets:
+  - name: "users"
+    url: "http://localhost:8081/"
+    expected_status: 200
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `interval` | Time between two rounds of probes |
+| `timeout` | How long one probe can take |
+| `workers` | How many probes can run at the same time |
+| `targets` | What to probe. Each target needs a unique `name`, a `url` and an `expected_status`. |
+
+All of them are required. There are no defaults.
+
+<Note>
+  Probe your services directly, not through the gate. The checker sends no token, so the gate answers every probe with `401`.
+</Note>
+
+## Read the table
+
+The checker prints a table once per interval. In a terminal it redraws the table in place and colors the rows. In a file it adds a new table each time.
+
+```text
+round at 2026-12-24 19:30:02
+TARGET   STATUS  EXPECTED  RESULT       DURATION  ERROR
+billing  -       200       UNREACHABLE  1.204ms   Get "http://localhost:8086/": dial tcp ...
+users    200     200       OK           812µs     
+2 targets, 1 ok, 1 not ok
+```
+
+| Result | Meaning |
+| --- | --- |
+| `OK` | The status code is the expected one |
+| `FAIL` | The target answered with another status code |
+| `TIMEOUT` | No answer within `timeout` |
+| `UNREACHABLE` | The checker couldn't connect, for example because the name doesn't resolve or the port is closed |
+| `INVALID` | The target's `url` can't be used for a request |
+| `ERROR` | Any other failure |
+| `PENDING` | No probe has finished yet |
+
+## Slow targets
+
+A target is skipped while its last probe is still running, so one slow target doesn't pile up probes or delay the others. If as many targets hang as there are workers, the rest wait until a probe times out. Set `workers` higher than the number of targets you expect to hang at once.

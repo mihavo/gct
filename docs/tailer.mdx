@@ -1,0 +1,50 @@
+---
+title: "Tailer"
+description: "Follows several log files and prints them as one stream."
+---
+
+The tailer prints new lines from every source as they arrive, each with the source's name in front:
+
+```text
+[gate] 2026/12/24 19:30:01 WARN circuit breaker state changed route=orders from=closed to=open
+[checker] round at 2026-12-24 19:30:02
+```
+
+It starts at the end of each file, so you see only lines written after it started. Lines from different sources appear in the order the tailer reads them, not sorted by their timestamps.
+
+## Run it
+
+```bash
+go run ./cmd/tailer
+```
+
+Set `TAILER_CONFIG_PATH` to use another config file. The default is `./configs/tailer.yml`.
+
+Every source file must exist when the tailer starts. Create an empty one with `touch` if the program that writes it hasn't run yet.
+
+## Configure it
+
+```yaml tailer.yml
+sources:
+  - name: "gate"
+    path: "./logs/gate.log"
+  - name: "checker"
+    path: "./logs/checker.log"
+
+out: "./logs/all.log"
+```
+
+| Setting | Required | Meaning |
+| --- | --- | --- |
+| `sources` | yes | The files to follow, each with a `name` and a `path` |
+| `out` | no | File to append the stream to. Without it, the stream goes to the terminal. |
+
+To give the gate and the checker a log file to follow, set their `LOG_FILE` variable.
+
+## Log rotation
+
+When a log file is renamed and a new one is created at the same path, the tailer notices and reads the new file from its start.
+
+<Warning>
+  The tailer doesn't support rotation that empties the same file, such as `copytruncate` in logrotate. After that, it can miss new lines.
+</Warning>

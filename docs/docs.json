@@ -1,0 +1,37 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "version": 2,
+  "name": "gct",
+  "description": "A gate, a checker and a tailer for your HTTP services, in one Go module.",
+  "colors": {
+    "primary": "#0F766E",
+    "light": "#2DD4BF",
+    "dark": "#0F766E"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "Programs",
+        "pages": ["gate", "issuer", "checker", "tailer"]
+      },
+      {
+        "group": "Guides",
+        "pages": ["authentication", "breaker-demo"]
+      },
+      {
+        "group": "Reference",
+        "pages": ["glossary"]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      { "type": "github", "href": "https://github.com/mihavo/gct" }
+    ]
+  }
+}

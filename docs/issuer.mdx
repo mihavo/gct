@@ -1,0 +1,103 @@
+---
+title: "Issuer"
+description: "Exchanges API keys for the signed tokens that the gate accepts."
+---
+
+The issuer is the only program that holds the private signing keys. It looks up API keys in Redis and signs tokens, and the gate checks those tokens with the issuer's public keys.
+
+To use it as a client, see [Authentication](/authentication).
+
+## Run it
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/issuer serve
+```
+
+If the keys directory has no signing key, the issuer creates the first one when it starts.
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB` | yes | The same Redis server as the gate |
+| `ISSUER_CONFIG_PATH` | no | Config file. Default `./configs/issuer.yml`. |
+| `ISSUER_KEYS_DIR` | no | Directory with the signing keys. Default `./keys`. |
+
+| Command | What it does |
+| --- | --- |
+| `issuer serve` | Starts the server |
+| `issuer keygen` | Writes a new signing key. `-dir` picks another directory. |
+| `issuer healthcheck` | Exits with `0` if a running issuer answers. Made for container health checks. |
+
+## Configure it
+
+```yaml issuer.yml
+server:
+  listen_address: "0.0.0.0"
+  port: 9090
+  health_probe_timeout: 2s
+token_expiration_delay_minutes: 60
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `server.listen_address`, `server.port` | Where the issuer listens |
+| `server.health_probe_timeout` | How long `issuer healthcheck` waits for an answer. Set it if you use that command. |
+| `token_expiration_delay_minutes` | How long a new signing key is published before the issuer signs with it. At least 1. |
+
+<Warning>
+  `token_expiration_delay_minutes` doesn't change how long a token lasts. That is always 10 minutes.
+</Warning>
+
+Like the gate, the issuer serves plain HTTP, and clients send it their API keys. Put TLS in front of it on any network you don't trust.
+
+## Endpoints
+
+### `POST /token`
+
+Send the API key in the `X-API-Key` header. The answer is `201` with a token and its expiry as a Unix time:
+
+```json
+{
+  "token": "eyJhbGciOiJFUzI1NiIs...",
+  "expiresAt": 1798135200
+}
+```
+
+| Status | Cause |
+| --- | --- |
+| `401` | The key is missing or unknown |
+| `500` | The Redis lookup failed, or the token couldn't be signed |
+| `503` | Redis took too long to answer |
+
+### `GET /jwks`
+
+Returns the public keys as a JSON Web Key Set. It needs no key or token.
+
+## Rotate the signing key
+
+<Steps>
+  <Step title="Create a new key">
+    Run this with the same `ISSUER_KEYS_DIR` as the server:
+
+    ```bash
+    go run ./cmd/issuer keygen
+    ```
+
+    It prints the new key's ID and file path.
+  </Step>
+  <Step title="Restart the issuer">
+    The issuer reads its keys only when it starts. After the restart it publishes both keys and still signs with the old one.
+  </Step>
+  <Step title="Wait">
+    Once the new key's file is older than `token_expiration_delay_minutes`, the issuer signs with it. About 15 minutes later it stops publishing the old key, so tokens signed with that key have time to expire.
+  </Step>
+  <Step title="Delete the old key file">
+    The issuer never deletes files. Remove the old one after it's no longer in `/jwks`, or it's published again after the next restart.
+  </Step>
+</Steps>
+
+Keep `token_expiration_delay_minutes` well above the gate's `jwks_refresh_interval_minutes`. Otherwise the issuer can sign with a key that the gate hasn't fetched yet, and those requests get `401`.
+
+<Note>
+  The age of a key is the modification time of its file. Copying key files without keeping that time makes them look new.
+</Note>

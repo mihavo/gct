@@ -1,0 +1,65 @@
+---
+title: "Authentication"
+description: "Create an API key, exchange it for a token, and send requests."
+---
+
+A client has a long-lived API key and uses it to get tokens that last 10 minutes. It sends the key only to the issuer and the token only to the gate.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Issuer
+    participant Gate
+    participant Upstream
+    Client->>Issuer: POST /token with X-API-Key
+    Issuer-->>Client: token, expires in 10 minutes
+    Client->>Gate: request with Authorization: Bearer
+    Gate->>Upstream: request with X-Client-Id
+    Upstream-->>Gate: response
+    Gate-->>Client: response
+```
+
+## Create an API key
+
+Run `apikey` with the client's name. It needs the same Redis variables as the gate:
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/apikey billing-service
+```
+
+The key is printed once, so save it right away. Redis stores only its SHA-256 hash.
+
+<Warning>
+  API keys don't expire, and there is no command to list or revoke them. Running `apikey` again with the same name adds a second key and leaves the first one working.
+</Warning>
+
+To revoke a key you still have, delete its hash from Redis:
+
+```bash
+redis-cli DEL "auth:$(printf %s "$API_KEY" | shasum -a 256 | cut -d' ' -f1)"
+```
+
+Tokens that the client already has keep working until they expire.
+
+## Get a token
+
+```bash
+curl -X POST -H "X-API-Key: $API_KEY" localhost:9090/token
+```
+
+Read the token from the `token` field. `expiresAt` holds its expiry as a Unix time. There is no refresh token, so ask for a new token before the old one runs out.
+
+## Send requests
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" localhost:8080/users/
+```
+
+If the gate answers `401`, get a new token and try once more. If it still fails, check that the gate's `issuer_url` points at the issuer that signed the token.
+
+## Know the client in your upstream
+
+The gate passes the client's name in `X-Client-Id`. It sets the header itself, so a client can't pretend to be someone else.
+
+This holds only for requests that come through the gate. Make sure your upstreams can't be reached any other way.
