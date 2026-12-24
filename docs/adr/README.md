@@ -56,6 +56,14 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
 | 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted | 2026-12-22 |
 | 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
+| 0131 | [The gate refuses to start on a checker_url that is not an absolute http URL](0131-the-gate-refuses-to-start-on-a-checker-url-that-is-not-absolute.md) | Accepted | 2026-12-24 |
+| 0132 | [A health answer without targets is a failed poll](0132-a-health-answer-without-targets-is-a-failed-poll.md) | Accepted | 2026-12-24 |
+| 0134 | [A returning health target logs its health again](0134-a-returning-health-target-logs-its-health-again.md) | Accepted | 2026-12-24 |
+| 0135 | [The health poller keeps HTTP/2 without pings](0135-the-health-poller-keeps-http-2-without-pings.md) | Superseded | 2026-12-24 |
+| 0136 | [Each health poll opens its own connection](0136-each-health-poll-opens-its-own-connection.md) | Accepted | 2026-12-24 |
+| 0137 | [The health poller uses HTTP/1.1 only](0137-the-health-poller-uses-http-1-1-only.md) | Accepted | 2026-12-24 |
+| 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
+| 0140 | [The gate logs when a route's health becomes unknown](0140-the-gate-logs-when-a-routes-health-becomes-unknown.md) | Accepted | 2026-12-24 |
 
 ## limiter
 
@@ -147,6 +155,9 @@ The health checker: workers, scheduling, results and output.
 | 0126 | [A target is unhealthy after a set number of failed probes in a row, 2 by default](0126-a-target-is-unhealthy-after-two-failed-probes-in-a-row.md) | Accepted | 2026-12-22 |
 | 0128 | [A checker that feeds a gate probes the services directly](0128-a-checker-that-feeds-a-gate-probes-the-services-directly.md) | Accepted | 2026-12-22 |
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
+| 0133 | [The health endpoint answers 503 when probe results stop](0133-the-health-endpoint-answers-503-when-probe-results-stop.md) | Accepted | 2026-12-24 |
+| 0138 | [A target's health is unknown until its probes settle it](0138-a-targets-health-is-unknown-until-probes-settle-it.md) | Accepted | 2026-12-24 |
+| 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
 
 ## tailer
 

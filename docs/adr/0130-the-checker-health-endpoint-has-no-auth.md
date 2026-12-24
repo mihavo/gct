@@ -1,6 +1,6 @@
 # ADR-0130: The checker's health endpoint has no auth and stays on the internal network
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0139](0139-the-health-answer-names-each-targets-state.md) (the answer names each target's state, which can also be unknown)
 - Date: 2026-12-22
 - Component: checker, infra
 - Related: [ADR-0122](0122-the-gate-polls-the-checker-for-health-over-http.md)

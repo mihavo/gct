@@ -1,6 +1,6 @@
 # ADR-0126: A target is unhealthy after a set number of failed probes in a row, 2 by default
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0138](0138-a-targets-health-is-unknown-until-probes-settle-it.md) (health is unknown until the first good probe or enough failed ones)
 - Date: 2026-12-22
 - Component: checker
 - Related: [ADR-0020](0020-an-outcome-enum-on-result-decided-inside-the-worker.md), [ADR-0122](0122-the-gate-polls-the-checker-for-health-over-http.md), [ADR-0123](0123-an-unhealthy-upstream-gets-503-without-being-called.md)

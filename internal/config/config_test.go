@@ -202,6 +202,48 @@ func TestLoadYAMLReadsTheBreakerSettingsFromAFile(t *testing.T) {
 	}
 }
 
+func TestLoadYAMLReadsTheCheckerServerAndFailureThreshold(t *testing.T) {
+	const rest = "interval: 2s\ntimeout: 1s\nworkers: 4\ntargets:\n  - name: orders\n    url: http://orders:80/\n    expected_status: 200\n"
+	tests := []struct {
+		name          string
+		yaml          string
+		wantServer    ServerConfig
+		wantThreshold int
+	}{
+		{"left out", rest, ServerConfig{}, 0},
+		{
+			"both set",
+			"server:\n  listen_address: 127.0.0.1\n  port: 9100\nfailure_threshold: 3\n" + rest,
+			ServerConfig{ListenAddress: "127.0.0.1", Port: 9100},
+			3,
+		},
+		{"port only", "server:\n  port: 9100\n" + rest, ServerConfig{Port: 9100}, 0},
+		{"a negative threshold survives parsing", "failure_threshold: -1\n" + rest, ServerConfig{}, -1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "checker.yml")
+			if err := os.WriteFile(path, []byte(tt.yaml), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+			got, err := LoadYAML[CheckerConfig](path)
+			if err != nil {
+				t.Fatalf("LoadYAML() error = %v", err)
+			}
+			if got.Server != tt.wantServer {
+				t.Errorf("Server = %+v, want %+v", got.Server, tt.wantServer)
+			}
+			if got.FailureThreshold != tt.wantThreshold {
+				t.Errorf("FailureThreshold = %d, want %d", got.FailureThreshold, tt.wantThreshold)
+			}
+			if got.Interval != 2*time.Second || got.Timeout != time.Second || got.Workers != 4 || len(got.Targets) != 1 {
+				t.Errorf("rest of the file did not load: %+v", got)
+			}
+		})
+	}
+}
+
 func TestGateConfigLoadsTheHealthPollingKeys(t *testing.T) {
 	tests := []struct {
 		name, body   string

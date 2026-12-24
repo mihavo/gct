@@ -46,10 +46,12 @@ type RefillRate struct {
 }
 
 type CheckerConfig struct {
-	Interval time.Duration  `yaml:"interval"`
-	Timeout  time.Duration  `yaml:"timeout"`
-	Workers  int            `yaml:"workers"`
-	Targets  []TargetConfig `yaml:"targets"`
+	Server           ServerConfig   `yaml:"server"`
+	Interval         time.Duration  `yaml:"interval"`
+	Timeout          time.Duration  `yaml:"timeout"`
+	Workers          int            `yaml:"workers"`
+	FailureThreshold int            `yaml:"failure_threshold"`
+	Targets          []TargetConfig `yaml:"targets"`
 }
 
 type TargetConfig struct {
