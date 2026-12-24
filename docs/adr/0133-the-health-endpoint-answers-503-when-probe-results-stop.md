@@ -21,3 +21,5 @@ The gate treats a 503 as a failed poll, so it forwards after its max age. This c
 ## Notes
 
 With the compose settings the limit is 16 s, and the gate's max age adds up to 6 s. The checker itself stays frozen, and a blocked output still keeps it from shutting down on SIGTERM. When as many targets hang as there are workers, results still arrive within the limit, so the other targets can keep an old value for as long as those probes take.
+
+The time is taken when the checker receives a result, not when the probe finished. After a freeze ends, the first result can therefore come from a probe that finished before it, and the endpoint answers `200` with old health until the next probes finish.
