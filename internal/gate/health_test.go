@@ -401,6 +401,8 @@ func TestHealthUnhealthyIsFalseWithoutAnUnhealthyAnswerForTheRoute(t *testing.T)
 	}
 }
 
+var healthBodiesWithoutTargets = []string{`{}`, `null`, `{"status":"ok"}`, `{"targets":null}`, `{"targets":[]}`}
+
 func healthFailures() map[string]http.HandlerFunc {
 	healthy := healthBody("orders", true)
 	failures := map[string]http.HandlerFunc{
@@ -425,9 +427,18 @@ func healthFailures() map[string]http.HandlerFunc {
 		"connection closed without an answer": func(http.ResponseWriter, *http.Request) {
 			panic(http.ErrAbortHandler)
 		},
+		"padded to one byte over the size limit": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, healthy+strings.Repeat(" ", maxHealthBodyBytes+1-len(healthy)))
+		},
+		"padded far over the size limit": func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, healthy+strings.Repeat("\n", 2*maxHealthBodyBytes))
+		},
 		"over the size limit": func(w http.ResponseWriter, _ *http.Request) {
 			io.WriteString(w, healthBody("orders", true, strings.Repeat("x", maxHealthBodyBytes), true))
 		},
+	}
+	for _, body := range healthBodiesWithoutTargets {
+		failures["no targets in "+body] = func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, body) }
 	}
 	for _, code := range []int{201, 202, 204, 206, 304, 400, 401, 404, 500, 502, 503} {
 		failures[fmt.Sprintf("status %d", code)] = func(w http.ResponseWriter, _ *http.Request) {
@@ -715,6 +726,13 @@ func TestHealthLogsOneLinePerChange(t *testing.T) {
 			{broken, []healthLogLine{failing}},
 			{both(true, true), []healthLogLine{working, ordersUp}},
 		}},
+		{"answers without targets from the start", []poll{
+			{`{"status":"ok"}`, []healthLogLine{failing}},
+			{`{"targets":[]}`, nil},
+			{both(true, false), []healthLogLine{working, billingDown}},
+			{`{}`, []healthLogLine{failing}},
+			{both(true, false), []healthLogLine{working}},
+		}},
 		{"route without a target", []poll{
 			{healthBody("orders", true, "other", false), []healthLogLine{billingDown}},
 			{healthBody("orders", true, "other", false), nil},
@@ -915,4 +933,102 @@ func TestHealthPollClosesTheAnswerBody(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestHealthAnswerThatLacksARouteStillCounts(t *testing.T) {
+	buf := captureDefaultLog(t)
+	checker := newHealthChecker(t)
+	p, c := newClockedPoller(t, checker.srv.URL, "orders", "billing")
+	checker.answer(healthBody("orders", false, "billing", false))
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", true)
+	checkUnhealthy(t, p, "billing", true)
+
+	c.advance(time.Minute)
+	checker.answer(healthBody("billing", false))
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", false)
+	checkUnhealthy(t, p, "billing", true)
+	c.advance(3*time.Minute - time.Nanosecond)
+	checkUnhealthy(t, p, "billing", true)
+	c.advance(time.Nanosecond)
+	checkUnhealthy(t, p, "billing", false)
+	checkHealthLog(t, buf, healthLogLine{"WARN", "orders"}, healthLogLine{"WARN", "billing"}, healthLogLine{"WARN", "orders"})
+}
+
+func TestHealthPollerRefusesACheckerURLThatIsNotAbsoluteHTTP(t *testing.T) {
+	for _, tt := range []struct{ name, checkerURL string }{
+		{"host and port without a scheme", "checker:9091"},
+		{"IP and port without a scheme", "127.0.0.1:9091"},
+		{"host without a scheme", "checker"},
+		{"scheme left out before the slashes", "//checker:9091"},
+		{"ftp scheme", "ftp://checker:9091"},
+		{"unix scheme", "unix:///var/run/checker.sock"},
+		{"misspelled scheme", "htp://checker:9091"},
+		{"scheme that only starts with http", "httpx://checker:9091"},
+		{"no host", "http://"},
+		{"no host before a path", "http:///health"},
+		{"port without a host", "http://:9091"},
+		{"user without a host", "https://user@"},
+		{"scheme without slashes", "http:checker:9091"},
+		{"absolute path", "/health"},
+		{"relative path", "checker/health"},
+		{"only a space", " "},
+		{"port that is not a number", "http://checker:port"},
+		{"bad escape", "http://checker/%zz"},
+		{"control character", "http://checker:9091\n"},
+		{"unclosed IPv6 host", "http://[::1:9091"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := newHealthPoller(healthConfig(tt.checkerURL, 0, "orders"))
+			if err == nil || p != nil {
+				t.Fatalf("checker_url %q: got (%v, %v), want an error", tt.checkerURL, p, err)
+			}
+			if !strings.Contains(err.Error(), "checker_url") {
+				t.Fatalf("error %q does not name checker_url", err)
+			}
+		})
+	}
+}
+
+func TestHealthPollerAcceptsAnAbsoluteHTTPCheckerURL(t *testing.T) {
+	for _, tt := range []struct{ checkerURL, want string }{
+		{"http://checker", "http://checker/health"},
+		{"https://checker", "https://checker/health"},
+		{"http://checker:9091", "http://checker:9091/health"},
+		{"https://checker:9091/", "https://checker:9091/health"},
+		{"http://checker:9091/base", "http://checker:9091/base/health"},
+		{"https://checker/base/", "https://checker/base/health"},
+		{"http://127.0.0.1:9091", "http://127.0.0.1:9091/health"},
+		{"http://[::1]:9091", "http://[::1]:9091/health"},
+		{"https://[2001:db8::1]/base/", "https://[2001:db8::1]/base/health"},
+	} {
+		t.Run(tt.checkerURL, func(t *testing.T) {
+			captureDefaultLog(t)
+			p, _ := newClockedPoller(t, tt.checkerURL, "orders")
+			var asked []string
+			useHealthTransport(p, func(int) healthStep {
+				return func(r *http.Request) (*http.Response, error) {
+					asked = append(asked, r.URL.String())
+					return healthReply(healthBody("orders", false))(r)
+				}
+			})
+			p.poll(t.Context())
+			if !slices.Equal(asked, []string{tt.want}) {
+				t.Fatalf("polled %v, want %q", asked, tt.want)
+			}
+			checkUnhealthy(t, p, "orders", true)
+		})
+	}
+}
+
+func TestHealthPollerStartsWhileTheCheckerIsDown(t *testing.T) {
+	buf := captureDefaultLog(t)
+	p, err := newHealthPoller(healthConfig(deadUpstreamURL(t), time.Minute, "orders"))
+	if err != nil {
+		t.Fatalf("newHealthPoller() error = %v, want none for a checker that is only down", err)
+	}
+	p.poll(t.Context())
+	checkUnhealthy(t, p, "orders", false)
+	checkHealthLog(t, buf, healthLogLine{level: "WARN"})
 }
