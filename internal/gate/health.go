@@ -59,11 +59,14 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 
 	healthURL := ""
 	if gateConfig.CheckerURL != "" {
-		joined, err := url.JoinPath(gateConfig.CheckerURL, healthPath)
+		checkerURL, err := url.Parse(gateConfig.CheckerURL)
 		if err != nil {
 			return nil, fmt.Errorf("parsing checker_url: %w", err)
 		}
-		healthURL = joined
+		if (checkerURL.Scheme != "http" && checkerURL.Scheme != "https") || checkerURL.Hostname() == "" {
+			return nil, fmt.Errorf("checker_url %q must be an absolute http or https URL such as http://host:port", gateConfig.CheckerURL)
+		}
+		healthURL = checkerURL.JoinPath(healthPath).String()
 	}
 
 	routes := make([]string, 0, len(gateConfig.Routes))
@@ -149,9 +152,12 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]bool, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("checker answered %d, want %d", res.StatusCode, http.StatusOK)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, maxHealthBodyBytes))
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxHealthBodyBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("reading the checker's answer: %w", err)
+	}
+	if len(body) > maxHealthBodyBytes {
+		return nil, fmt.Errorf("the checker's answer is longer than %d bytes", maxHealthBodyBytes)
 	}
 	var response healthResponse
 	if err := json.Unmarshal(body, &response); err != nil {
