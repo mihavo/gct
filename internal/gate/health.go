@@ -23,17 +23,25 @@ const (
 	maxHealthBodyBytes        = 1 << 20
 )
 
+type healthState string
+
+const (
+	healthUnknown   healthState = "unknown"
+	healthHealthy   healthState = "healthy"
+	healthUnhealthy healthState = "unhealthy"
+)
+
 type healthResponse struct {
 	Targets []healthTarget `json:"targets"`
 }
 
 type healthTarget struct {
-	Name    string `json:"name"`
-	Healthy *bool  `json:"healthy"`
+	Name   string `json:"name"`
+	Health any    `json:"health"`
 }
 
 type healthAnswer struct {
-	healthy   map[string]bool
+	health    map[string]healthState
 	arrivedAt time.Time
 }
 
@@ -45,9 +53,9 @@ type healthPoller struct {
 	now      func() time.Time
 	latest   atomic.Pointer[healthAnswer]
 
-	failing   bool
-	unhealthy map[string]bool
-	missing   map[string]bool
+	failing bool
+	last    map[string]healthState
+	missing map[string]bool
 }
 
 func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
@@ -91,9 +99,9 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 				return http.ErrUseLastResponse
 			},
 		},
-		now:       time.Now,
-		unhealthy: make(map[string]bool),
-		missing:   make(map[string]bool),
+		now:     time.Now,
+		last:    make(map[string]healthState),
+		missing: make(map[string]bool),
 	}, nil
 }
 
@@ -102,8 +110,7 @@ func (p *healthPoller) Unhealthy(route string) bool {
 	if answer == nil || p.now().Sub(answer.arrivedAt) >= healthMaxAgeIntervals*p.interval {
 		return false
 	}
-	healthy, ok := answer.healthy[route]
-	return ok && !healthy
+	return answer.health[route] == healthUnhealthy
 }
 
 func (p *healthPoller) Run(ctx context.Context) {
@@ -125,7 +132,7 @@ func (p *healthPoller) Run(ctx context.Context) {
 }
 
 func (p *healthPoller) poll(ctx context.Context) {
-	healthy, err := p.fetch(ctx)
+	health, err := p.fetch(ctx)
 	if err != nil {
 		if ctx.Err() == nil && !p.failing {
 			p.failing = true
@@ -133,16 +140,16 @@ func (p *healthPoller) poll(ctx context.Context) {
 		}
 		return
 	}
-	p.latest.Store(&healthAnswer{healthy: healthy, arrivedAt: p.now()})
+	p.latest.Store(&healthAnswer{health: health, arrivedAt: p.now()})
 
 	if p.failing {
 		p.failing = false
 		slog.Info("polling the checker works again")
 	}
-	p.logChanges(healthy)
+	p.logChanges(health)
 }
 
-func (p *healthPoller) fetch(ctx context.Context) (map[string]bool, error) {
+func (p *healthPoller) fetch(ctx context.Context) (map[string]healthState, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.interval)
 	defer cancel()
 
@@ -174,18 +181,20 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]bool, error) {
 		return nil, errors.New("the checker's answer has no targets")
 	}
 
-	healthy := make(map[string]bool, len(response.Targets))
+	health := make(map[string]healthState, len(response.Targets))
 	for _, target := range response.Targets {
-		if target.Healthy != nil {
-			healthy[target.Name] = *target.Healthy
+		value, _ := target.Health.(string)
+		switch state := healthState(value); state {
+		case healthHealthy, healthUnhealthy, healthUnknown:
+			health[target.Name] = state
 		}
 	}
-	return healthy, nil
+	return health, nil
 }
 
-func (p *healthPoller) logChanges(healthy map[string]bool) {
+func (p *healthPoller) logChanges(health map[string]healthState) {
 	for _, route := range p.routes {
-		routeHealthy, ok := healthy[route]
+		current, ok := health[route]
 		if !ok {
 			if !p.missing[route] {
 				p.missing[route] = true
@@ -196,14 +205,18 @@ func (p *healthPoller) logChanges(healthy map[string]bool) {
 		returned := p.missing[route]
 		p.missing[route] = false
 
-		if !returned && routeHealthy != p.unhealthy[route] {
+		last, seen := p.last[route]
+		if !returned && (current == last || !seen && current == healthUnknown) {
 			continue
 		}
-		p.unhealthy[route] = !routeHealthy
-		if routeHealthy {
-			slog.Info("route is healthy", "route", route)
-		} else {
+		p.last[route] = current
+		switch {
+		case current == healthUnhealthy:
 			slog.Warn("route is unhealthy", "route", route)
+		case current == healthUnknown:
+			slog.Info("route health is unknown", "route", route)
+		case seen || returned:
+			slog.Info("route is healthy", "route", route)
 		}
 	}
 }
