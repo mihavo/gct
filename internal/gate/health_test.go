@@ -1202,9 +1202,26 @@ func TestHealthConnectionThatArrivesAfterRunEndedIsClosed(t *testing.T) {
 	})
 }
 
+const healthDialChild = "GCT_TEST_HEALTH_DIAL_CHILD"
+
 func TestHealthDialTimesOutAfterOneInterval(t *testing.T) {
-	previous := net.DefaultResolver
-	t.Cleanup(func() { net.DefaultResolver = previous })
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHealthDialHelperProcess$", "-test.v", "-test.timeout=60s")
+	cmd.Env = append(os.Environ(), healthDialChild+"=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("child process: %v\n%s", err, out)
+	}
+	for _, name := range []string{"set_to_300ms", "left_out_means_2s"} {
+		if !strings.Contains(string(out), "--- PASS: TestHealthDialHelperProcess/"+name+" ") {
+			t.Fatalf("the child process did not run the case %s:\n%s", name, out)
+		}
+	}
+}
+
+func TestHealthDialHelperProcess(t *testing.T) {
+	if os.Getenv(healthDialChild) == "" {
+		t.Skip("runs only as a child of TestHealthDialTimesOutAfterOneInterval, because it replaces net.DefaultResolver")
+	}
 	for _, tt := range []struct {
 		name            string
 		setting         time.Duration
