@@ -42,7 +42,7 @@ token_expiration_delay_minutes: 60
 | --- | --- |
 | `server.listen_address`, `server.port` | Where the issuer listens |
 | `server.health_probe_timeout` | How long `issuer healthcheck` waits for an answer. Set it if you use that command. |
-| `token_expiration_delay_minutes` | How long a new signing key is published before the issuer signs with it. At least 1. |
+| `token_expiration_delay_minutes` | How old a signing key's file must be before the issuer signs with it. At least 1. |
 
 <Warning>
   `token_expiration_delay_minutes` doesn't change how long a token lasts. That is always 10 minutes.
@@ -86,17 +86,19 @@ Returns the public keys as a JSON Web Key Set. It needs no key or token.
     It prints the new key's ID and file path.
   </Step>
   <Step title="Restart the issuer">
-    The issuer reads its keys only when it starts. After the restart it publishes both keys and still signs with the old one.
+    Do this right after `keygen`. The issuer reads its keys only when it starts. After the restart it publishes both keys and still signs with the old one.
+
+    The wait in the next step counts from when the key file was created, not from the restart. If you restart too late, the new key signs before the gate has fetched it, and the old key can disappear while its tokens are still valid.
   </Step>
   <Step title="Wait">
-    Once the new key's file is older than `token_expiration_delay_minutes`, the issuer signs with it. About 15 minutes later it stops publishing the old key, so tokens signed with that key have time to expire.
+    Once the new key's file is older than `token_expiration_delay_minutes`, the issuer signs with it. The old key stays published for 15 more minutes, so tokens signed with it have time to expire. After that, the next `POST /token` request removes it from `/jwks`.
   </Step>
   <Step title="Delete the old key file">
-    The issuer never deletes files. Remove the old one after it's no longer in `/jwks`, or it's published again after the next restart.
+    The issuer never deletes files. Once the old key is gone from `/jwks`, delete its file, or it's published again after the next restart. If no client has asked for a token yet, the old key is still listed there.
   </Step>
 </Steps>
 
-Keep `token_expiration_delay_minutes` well above the gate's `jwks_refresh_interval_minutes`. Otherwise the issuer can sign with a key that the gate hasn't fetched yet, and those requests get `401`.
+Keep `token_expiration_delay_minutes` well above the gate's `jwks_refresh_interval_minutes`. Otherwise the issuer can sign with a key that the gate hasn't fetched yet, and the gate can answer those requests with `401`.
 
 <Note>
   The age of a key is the modification time of its file. Copying key files without keeping that time makes them look new.

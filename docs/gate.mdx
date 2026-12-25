@@ -76,7 +76,7 @@ routes:
 | `name` | | Name used in the log |
 | `prefix` | | Path prefix to match, such as `/users`. Each one must be unique. |
 | `location` | | Absolute URL of the upstream |
-| `proxy_upstream_timeout` | `10s` | How long to wait for the upstream's response headers |
+| `proxy_upstream_timeout` | `10s` | How long each try waits for the upstream's response headers. Connecting has its own limit of 30 seconds, which you can't change. |
 | `proxy_retry_attempts` | `2` | How many times to try again after the first try |
 | `proxy_retry_base_delay` | `100ms` | Longest wait before the first retry |
 | `proxy_breaker_failure_threshold` | `5` | Failures in a row that open the breaker |
@@ -135,7 +135,7 @@ Each route has a breaker that stops sending requests to an upstream that keeps f
 
 - **Closed:** requests go through. After `proxy_breaker_failure_threshold` failures in a row, the breaker opens.
 - **Open:** the gate answers `503` without calling the upstream. The `Retry-After` header holds the open duration in seconds.
-- **Half-open:** after `proxy_breaker_open_duration`, the gate lets one client request through as the breaker probe. If it succeeds, the breaker closes. If it fails, the breaker opens again.
+- **Half-open:** after `proxy_breaker_open_duration`, the gate lets one client request through as the breaker probe. Until that request finishes, the others still get `503`. If it succeeds, the breaker closes. If it fails, the breaker opens again.
 
 A failure is a connection error, a timeout, or a `503` from the upstream. Any other answer counts as a success, including other `5xx` codes. All tries of one request count as one result, and a request that the client cancels doesn't count.
 
@@ -149,8 +149,8 @@ The gate's own errors have a JSON body with one `error` field.
 | --- | --- |
 | `401` | The token is missing, invalid or expired |
 | `404` | No route matches the path |
-| `429` | The caller's bucket is empty. There is no `Retry-After` header. |
+| `429` | The caller's bucket is empty, or the caller sent too many requests at the same moment for the gate to count. There is no `Retry-After` header. |
 | `500` | Something unexpected went wrong in the gate |
-| `502` | The gate couldn't connect to the upstream, or the connection failed |
-| `503` | The route's breaker is open. An upstream's own `503` is passed on as it is. |
-| `504` | The upstream didn't send response headers in time |
+| `502` | The upstream refused the connection, its name doesn't resolve, or the connection broke |
+| `503` | The route's breaker is open, or half-open with a breaker probe still running. An upstream's own `503` is passed on as it is. |
+| `504` | Connecting to the upstream took too long, or it didn't send response headers in time |

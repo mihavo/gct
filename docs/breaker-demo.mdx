@@ -21,4 +21,4 @@ Run both commands in `examples/compose`. You can skip the first one if you alrea
 
 At the end it prints the state changes from the gate's log, deletes its API key and leaves `orders` running.
 
-The demo uses a threshold of 3 failures and an open duration of 10 seconds, so the run is short. You can change both in `examples/compose/gate.yml`.
+The demo uses a threshold of 3 failures and an open duration of 10 seconds, so the run is short. You can change both in `examples/compose/gate.yml`, and then restart the gate with `docker compose restart gate`. Keep the threshold below 10, because the script gives up after 10 requests.

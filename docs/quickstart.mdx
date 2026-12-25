@@ -54,7 +54,11 @@ The gate and the checker write to log files, and the tailer merges them into one
 docker compose logs -f tailer
 ```
 
-Each line starts with its source, `[gate]` or `[checker]`. If the gate or the checker doesn't start, its error is in this stream too, not in `docker compose logs gate`.
+Each line starts with its source, `[gate]` or `[checker]`. If the gate or the checker doesn't start, its error is in its log file too, not in `docker compose logs gate`. The tailer shows only lines written after it started, so if the error is missing from the stream, read the whole file:
+
+```bash
+docker compose run --rm --entrypoint cat logs-init /logs/gate.log
+```
 
 ## Try a few things
 

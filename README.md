@@ -1,9 +1,9 @@
 # gct
 
 gct is three Go programs in one module that work as one system. The gate
-routes and protects traffic to your services, the checker tells it which
-upstreams are healthy, and the tailer shows what both are doing in one live
-log stream.
+routes and protects traffic to your services, the checker probes them and shows
+how each one is doing, and the tailer shows what both are doing in one live log
+stream.
 
 ## Gate
 
@@ -13,11 +13,9 @@ A reverse proxy in front of your services.
 - One log line per request, with a request ID, status and duration
 - Graceful shutdown that lets in-flight requests finish
 - Middleware chain with panic recovery
-- Per-caller rate limiting, with interchangeable algorithms
+- Per-caller rate limiting with a token bucket
 - Authentication with API keys and signed tokens, with background key refresh
 - Per-upstream timeouts, retries with backoff and jitter, and a circuit breaker
-- Load balancing across healthy upstream instances
-- Metrics per route and status class, and trace context sent to upstreams
 
 ## Checker
 
@@ -25,7 +23,7 @@ An uptime poller for a list of targets.
 
 - Checks every target on a fixed interval, each with a timeout
 - A bounded worker pool, so one hanging target can't delay the others
-- Prints a results table, and gives the gate each target's health status
+- Prints a results table, and can serve each target's health over HTTP
 
 ## Tailer
 
@@ -33,7 +31,7 @@ A live view of several log sources at once.
 
 - Follows several files as they grow and merges them into one stream
 - Prefixes each line with its source
-- Survives log rotation and truncation
+- Survives log rotation by rename
 
 ## Running
 

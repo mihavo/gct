@@ -1,11 +1,13 @@
 ---
 title: "Checker"
-description: "Probes a list of targets and prints how each one is doing."
+description: "Watches a list of targets and prints how each one is doing."
 ---
 
 The checker sends a `GET` request to every target on a fixed interval and compares the status code with the one you expect. It works on its own and needs no other program.
 
 ## Run it
+
+First set your own targets in `configs/checker.yml`. The ones in the repository point at the gate, which answers `401` because the checker sends no token.
 
 ```bash
 go run ./cmd/checker
@@ -33,15 +35,17 @@ targets:
 
 | Setting | Meaning |
 | --- | --- |
-| `interval` | Time between two rounds of probes |
-| `timeout` | How long one probe can take |
-| `workers` | How many probes can run at the same time |
-| `targets` | What to probe. Each target needs a unique `name`, a `url` and an `expected_status`. |
+| `interval` | Time between two rounds of target probes |
+| `timeout` | How long one target probe can take |
+| `workers` | How many target probes can run at the same time |
+| `targets` | The addresses to watch. Each one needs a unique `name`, a full `url` and an `expected_status`. |
 
-All of them are required. There are no defaults.
+There are no defaults. The checker doesn't start without a positive `interval`, `timeout` and `workers` and at least one target, or if two targets share a name.
+
+It doesn't check the other fields of a target. Without a `url` the result is always `ERROR`, and without an `expected_status` it's never `OK`.
 
 <Note>
-  Probe your services directly, not through the gate. The checker sends no token, so the gate answers every probe with `401`.
+  Point targets at your services directly, not at the gate.
 </Note>
 
 ## Read the table
@@ -62,10 +66,10 @@ users    200     200       OK           812µs
 | `FAIL` | The target answered with another status code |
 | `TIMEOUT` | No answer within `timeout` |
 | `UNREACHABLE` | The checker couldn't connect, for example because the name doesn't resolve or the port is closed |
-| `INVALID` | The target's `url` can't be used for a request |
-| `ERROR` | Any other failure |
-| `PENDING` | No probe has finished yet |
+| `INVALID` | The target's `url` can't be parsed |
+| `ERROR` | Any other failure, such as a `url` without `http://` or `https://` |
+| `PENDING` | No target probe has finished yet |
 
 ## Slow targets
 
-A target is skipped while its last probe is still running, so one slow target doesn't pile up probes or delay the others. If as many targets hang as there are workers, the rest wait until a probe times out. Set `workers` higher than the number of targets you expect to hang at once.
+A target is skipped while its last target probe is still running, so one slow target doesn't delay the others. If as many targets hang as there are workers, the rest wait until one of those target probes times out. Set `workers` higher than the number of targets you expect to hang at once.

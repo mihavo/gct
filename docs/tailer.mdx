@@ -20,7 +20,12 @@ go run ./cmd/tailer
 
 Set `TAILER_CONFIG_PATH` to use another config file. The default is `./configs/tailer.yml`.
 
-Every source file must exist when the tailer starts. Create an empty one with `touch` if the program that writes it hasn't run yet.
+Every source file must exist when the tailer starts. If the programs that write them haven't run yet, create empty files first:
+
+```bash
+mkdir -p logs
+touch logs/gate.log logs/checker.log
+```
 
 ## Configure it
 
@@ -48,3 +53,12 @@ When a log file is renamed and a new one is created at the same path, the tailer
 <Warning>
   The tailer doesn't support rotation that empties the same file, such as `copytruncate` in logrotate. After that, it can miss new lines.
 </Warning>
+
+### Rotate the logs of the gate and the checker
+
+The gate and the checker open their `LOG_FILE` once, when they start. After a rename they keep writing to the renamed file. To rotate their logs without losing lines from the stream:
+
+1. Rename the log file, and don't create a new one yourself.
+2. Restart the program. It creates the new file, and the tailer switches to it.
+
+If something else creates the new file first, the tailer switches to it while the program still writes to the old one. Those lines don't appear in the stream until you restart the program.
