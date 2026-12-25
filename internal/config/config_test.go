@@ -243,3 +243,32 @@ func TestLoadYAMLReadsTheCheckerServerAndFailureThreshold(t *testing.T) {
 		})
 	}
 }
+
+func TestGateConfigLoadsTheHealthPollingKeys(t *testing.T) {
+	tests := []struct {
+		name, body   string
+		wantURL      string
+		wantInterval time.Duration
+	}{
+		{"both set", "checker_url: http://checker:9091\nhealth_poll_interval: 1500ms\n", "http://checker:9091", 1500 * time.Millisecond},
+		{"zero with a unit", "health_poll_interval: 0s\n", "", 0},
+		{"negative interval", "health_poll_interval: -2s\n", "", -2 * time.Second},
+		{"left out", "issuer_url: http://issuer:9090\n", "", 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "gate.yml")
+			if err := os.WriteFile(path, []byte(tt.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := LoadYAML[GateConfig](path)
+			if err != nil {
+				t.Fatalf("LoadYAML() error = %v", err)
+			}
+			if got.CheckerURL != tt.wantURL || got.HealthPollInterval != tt.wantInterval {
+				t.Fatalf("got checker_url %q, health_poll_interval %v, want %q, %v", got.CheckerURL, got.HealthPollInterval, tt.wantURL, tt.wantInterval)
+			}
+		})
+	}
+}
