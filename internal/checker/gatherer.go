@@ -9,6 +9,8 @@ import (
 func (c *Checker) GatherAndPresent(ctx context.Context) {
 
 	results := make(map[string]Result, len(c.Config.Targets))
+	failures := make(map[string]int, len(c.Config.Targets))
+	states := make(map[string]healthState, len(c.Config.Targets))
 	table := newTableWriter(c.Out)
 
 	ticker := time.NewTicker(c.Config.Interval)
@@ -26,6 +28,18 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 				return
 			}
 			results[result.targetName] = result
+			if ctx.Err() == nil {
+				if result.outcome == OutcomeOK {
+					failures[result.targetName] = 0
+					states[result.targetName] = healthHealthy
+				} else {
+					failures[result.targetName]++
+					if failures[result.targetName] >= c.Config.FailureThreshold {
+						states[result.targetName] = healthUnhealthy
+					}
+				}
+				c.health.Store(newHealthSnapshot(c.Config, states, c.now()))
+			}
 			select {
 			case c.busy <- result.targetName:
 			case <-ctx.Done():

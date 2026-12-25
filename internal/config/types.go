@@ -7,6 +7,8 @@ type GateConfig struct {
 	Limiter                    LimiterConfig  `yaml:"limiter"`
 	JWKSRefreshIntervalMinutes int            `yaml:"jwks_refresh_interval_minutes"`
 	IssuerURL                  string         `yaml:"issuer_url"`
+	CheckerURL                 string         `yaml:"checker_url"`
+	HealthPollInterval         time.Duration  `yaml:"health_poll_interval"`
 	Routes                     []RoutesConfig `yaml:"routes"`
 }
 
@@ -44,10 +46,12 @@ type RefillRate struct {
 }
 
 type CheckerConfig struct {
-	Interval time.Duration  `yaml:"interval"`
-	Timeout  time.Duration  `yaml:"timeout"`
-	Workers  int            `yaml:"workers"`
-	Targets  []TargetConfig `yaml:"targets"`
+	Server           ServerConfig   `yaml:"server"`
+	Interval         time.Duration  `yaml:"interval"`
+	Timeout          time.Duration  `yaml:"timeout"`
+	Workers          int            `yaml:"workers"`
+	FailureThreshold int            `yaml:"failure_threshold"`
+	Targets          []TargetConfig `yaml:"targets"`
 }
 
 type TargetConfig struct {

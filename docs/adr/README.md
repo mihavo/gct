@@ -211,3 +211,4 @@ How the project is tracked and the code conventions.
 | 0094 | [Design decisions are settled in conversation, and Linear holds only implementation tasks](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) | Accepted | 2026-12-19 |
 | 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted (amended) | 2026-12-19 |
 | 0120 | [A demo script is tested by running it against the stack](0120-a-demo-script-is-tested-by-running-it-against-the-stack.md) | Accepted | 2026-12-21 |
+| 0141 | [A change updates its docs page in the same pull request](0141-a-change-updates-its-docs-page-in-the-same-pull-request.md) | Accepted | 2026-12-25 |

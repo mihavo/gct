@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/mihavo/gct/internal/config"
@@ -14,10 +15,13 @@ import (
 type Checker struct {
 	Config  config.CheckerConfig
 	Out     io.Writer
+	Server  *http.Server
 	client  *http.Client
 	targets chan Target
 	results chan Result
 	busy    chan string
+	health  atomic.Pointer[healthSnapshot]
+	now     func() time.Time
 }
 
 type Target = config.TargetConfig
@@ -61,6 +65,14 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		return nil, errors.New("timeout must be positive")
 	}
 
+	if config.FailureThreshold < 0 {
+		return nil, errors.New("failure_threshold must not be negative")
+	}
+
+	if config.FailureThreshold == 0 {
+		config.FailureThreshold = defaultFailureThreshold
+	}
+
 	names := make(map[string]struct{}, len(config.Targets))
 	for _, target := range config.Targets {
 		if _, ok := names[target.Name]; ok {
@@ -69,12 +81,20 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		names[target.Name] = struct{}{}
 	}
 
-	return &Checker{
+	c := &Checker{
 		Config:  config,
 		Out:     os.Stdout,
 		client:  &http.Client{},
 		targets: make(chan Target),
 		results: make(chan Result),
 		busy:    make(chan string),
-	}, nil
+		now:     time.Now,
+	}
+	c.health.Store(newHealthSnapshot(config, nil, c.now()))
+
+	if config.Server.Port != 0 {
+		c.Server = c.newServer()
+	}
+
+	return c, nil
 }
