@@ -30,7 +30,7 @@ File to append the log to. Without it, the log goes to the terminal. The gate cr
 
 ## Settings
 
-Write durations with a unit, such as `500ms`, `3s` or `1m`. The gate ignores a setting whose name it doesn't know, so a misspelled name has no effect and gives no error.
+Write durations with a unit, such as `500ms`, `3s` or `1m`. Zero needs one too: `0s`, not `0`. The gate ignores a setting whose name it doesn't know, so a misspelled name has no effect and gives no error.
 
 ### `server.listen_address`
 
@@ -60,13 +60,21 @@ URL. Required. Base URL of the issuer. The gate adds `/jwks` and fetches the [pu
 
 Whole number of minutes. Default `60`. How often the gate fetches the [public keys](/learn/tokens#signing-keys) again. `0` or less means the default.
 
+### `checker_url`
+
+Absolute `http` or `https` URL, such as `http://localhost:9091`. Base URL of a checker that serves [`GET /health`](/reference/checker#get-%2Fhealth). The gate adds `/health` and [uses the answer](/learn/checking#health-in-the-gate) to turn away requests for upstreams that are down. Without it, or when it's empty, the gate uses no health. A value that isn't such a URL stops the gate from starting.
+
+### `health_poll_interval`
+
+Duration. Default `2s`. How often the gate asks the checker for [health](/learn/checking#health-in-the-gate), and how long it waits for each answer. `0s` means the default. A negative value stops the gate from starting, even without `checker_url`.
+
 ### `routes`
 
 List. At least one [route](/learn/routing) is required.
 
 ### `routes.name`
 
-Text. Name of the [route](/learn/routing) in the log and in startup errors.
+Text. Name of the [route](/learn/routing) in the log and in startup errors. With [`checker_url`](#checker_url), it's also the name of the target whose [health](/learn/checking#health-in-the-gate) the route uses.
 
 ### `routes.prefix`
 
@@ -89,7 +97,7 @@ Absolute URL, such as `http://localhost:8081`. Required. Address of the [upstrea
 
 Duration. Default `10s`. How long each try waits for the upstream's response headers. Connecting has its own limit of 30 seconds, which you can't change.
 
-This setting and the other `proxy_` settings treat `0` as the default. A negative value stops the gate from starting. See [upstream failures](/learn/retries-and-breaker).
+This setting and the other `proxy_` settings treat zero as the default. A negative value stops the gate from starting. See [upstream failures](/learn/retries-and-breaker).
 
 ### `routes.proxy_retry_attempts`
 
@@ -109,7 +117,7 @@ Duration. Default `30s`. How long the [breaker](/learn/retries-and-breaker#the-b
 
 ### Settings with no effect
 
-The gate reads `server.enable_ssl`, `server.health_probe_timeout`, `checker_url` and `health_poll_interval` from the file, but does nothing with them. It always serves plain HTTP.
+The gate reads `server.enable_ssl` and `server.health_probe_timeout` from the file, but does nothing with them. It always serves plain HTTP.
 
 ## Answers
 
@@ -129,9 +137,10 @@ The gate's own errors have a JSON body with one `error` field:
 | `500` | `unexpected error` or `error in request: ...` | Something went wrong inside the gate |
 | `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, the connection broke, or its TLS certificate isn't trusted |
 | `503` | `service unavailable` | The [breaker](/learn/retries-and-breaker#the-breaker) is open, or its breaker probe is still running |
+| `503` | `service unavailable` | The checker reports the route's target as [unhealthy](/learn/checking#health-in-the-gate) |
 | `504` | `upstream timed out` | Connecting took too long, or the response headers didn't arrive in time |
 
-A `503` from the breaker has a `Retry-After` header with the open duration in seconds. A `429` has none.
+Both `503` answers have a `Retry-After` header, in whole seconds, rounded up. From the breaker it's the [open duration](#routes-proxy_breaker_open_duration), and for an unhealthy target it's the [poll interval](#health_poll_interval). A `429` has none.
 
 Every other answer comes from the upstream and is passed on as it is, including its own `503`.
 
@@ -155,6 +164,12 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `Request Details:` | One per request, with its ID, method, path, status and duration |
 | `bucket state` | The caller's address and remaining tokens, for each request the limiter counted. `allowed=false` means that the bucket was empty and the request got a `429`. |
 | `circuit breaker state changed` | A route's breaker changed, with the old and new state |
+| `route is unhealthy` | The checker reports the route's target as unhealthy. The gate answers its requests with `503`. |
+| `route is healthy` | The route's target is healthy again, or is back in the checker's answer |
+| `route health is unknown` | The checker doesn't know the target's health any more, for example after a restart. Health no longer stops the route's requests. |
+| `checker reports no health for route` | The checker has no target with the route's name. Health doesn't stop the route's requests. |
+| `polling the checker failed` | The gate got no usable answer from the checker. `err` has the cause. Logged once, until polling works again. |
+| `polling the checker works again` | The checker answered after a failure |
 | `upstream unreachable` | Sent with a `502`. `err` has the cause. |
 | `upstream request failed` | Logged with a `502`. The connection broke, TLS failed, or the client gave up first and `err` is `context canceled`. |
 | `upstream timed out` | Sent with a `504` |

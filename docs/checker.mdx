@@ -46,7 +46,7 @@ curl localhost:9091/health
 { "targets": [{ "name": "users", "health": "healthy" }] }
 ```
 
-The gate doesn't use this answer.
+The [gate](/gate#turn-away-requests-for-upstreams-that-are-down) can use this answer to turn away requests for upstreams that are down.
 
 ## Next
 

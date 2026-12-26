@@ -45,7 +45,24 @@ If the line is `upstream request failed`, read its `err` too:
 
 ### 503
 
-With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. In the gate's log, find the route's last `circuit breaker state changed` line with `from=closed to=open`. The requests to that route around it are the ones that failed. A `502` or `504` has its own section on this page. A `503` right before the breaker opened came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works. Without that header, the `503` comes from your upstream.
+Without a `Retry-After` header, the `503` comes from your upstream. With that header and the error `service unavailable`, it comes from the gate, for one of two reasons. The answers look the same, so read the route's lines in the gate's log:
+
+| Log line | Reason |
+| --- | --- |
+| `route is unhealthy`, with no later line about the route's health | The [checker](#the-checker-reports-the-target-as-unhealthy) reports the target as unhealthy |
+| `circuit breaker state changed` with `to=open` or `to=half-open` as the last change | The [breaker](#the-breaker-is-open) is open |
+
+If both are there, start with the checker. The gate looks at health first.
+
+#### The checker reports the target as unhealthy
+
+Look at the target with the route's name in the checker's [table](/reference/checker#results). If the upstream really is down, start it. The gate forwards again after one good target probe and the next [poll](/reference/gate#health_poll_interval). If the upstream works, the `RESULT` column [says why the target fails](#the-checker-shows-a-target-as-failed). For `TIMEOUT`, raise the checker's [`timeout`](/reference/checker#timeout). For `FAIL`, check the target's [`url`](/reference/checker#targets-url) and [`expected_status`](/reference/checker#targets-expected_status). If every route gets `503`, the targets probably [point at the gate](/learn/checking#health-in-the-gate).
+
+If the log has a later `polling the checker failed` line and no `polling the checker works again` after it, the gate has lost the checker. It [soon stops using the old health](/learn/checking#health-in-the-gate), and logs nothing for the route when it does.
+
+#### The breaker is open
+
+In the gate's log, find the route's last `circuit breaker state changed` line with `from=closed to=open`. The requests to that route around it are the ones that failed. A `502` or `504` has its own section on this page. A `503` right before the breaker opened came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works.
 
 ### 504
 
@@ -80,8 +97,9 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | --- | --- |
 | `no routes declared` | Add at least one [route](/reference/gate#routes) |
 | `must be an absolute URL such as` | Start the route's `location` with `http://` or `https://` |
+| `parsing checker_url`, or `checker_url` with `must be an absolute http or https URL` | Write [`checker_url`](/reference/gate#checker_url) with `http://` or `https://` and a host |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
-| `must not be negative` | Use `0` for the default, or a positive value |
+| `must not be negative` | Use zero for the default (`0s` for a duration), or a positive value |
 | `bucket size should be greater than zero` | Set [`limiter.bucket_size`](/reference/gate#limiter-bucket_size). The messages about `refill tokens` are about `limiter.refill_rate`. |
 | `connection refused` with the address of Redis | Start Redis, or correct `REDIS_ADDR` |
 | `connection refused` with `/jwks` | Start the issuer first, or correct [`issuer_url`](/reference/gate#issuer_url) |

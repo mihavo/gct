@@ -1,16 +1,17 @@
 ---
 title: "What keeps working when something fails"
-description: "The effect of losing Redis, the issuer or an upstream."
+description: "The effect of losing Redis, the issuer, an upstream or the checker."
 sidebarTitle: "When something fails"
 ---
 
-The gate depends on Redis, the issuer and your upstreams. Any of them can stop. What clients notice depends on which one, and on whether the gate was already running.
+The gate depends on Redis, the issuer and your upstreams, and it can use a checker. Any of them can stop. What clients notice depends on which one, and on whether the gate was already running.
 
 | What stops | Requests with a valid token | New tokens | Starting the gate |
 | --- | --- | --- | --- |
 | Redis | Work, with no rate limit | Fail | Fails |
 | Issuer | Work | Fail | Fails |
 | One upstream | Fail on its route only | Work | Works |
+| Checker | Work | Work | Works |
 
 ## Redis
 
@@ -32,6 +33,16 @@ If the issuer loses its [signing keys](/learn/tokens#signing-keys), it creates a
 ## Upstream
 
 Only the route of that upstream is affected. Its requests get `502` or `504`, and then `503` once the [breaker](/learn/retries-and-breaker#the-breaker) opens. The other routes have their own breakers and carry on.
+
+If the gate [uses a checker](/learn/checking#health-in-the-gate), the `503` can come before the breaker opens, as soon as the checker reports the target as unhealthy.
+
+## Checker
+
+This matters only if the gate [uses the checker's health](/learn/checking#health-in-the-gate). When the checker stops or can't be reached, the gate logs `polling the checker failed` once and [trusts the last answer a little longer](/learn/checking#health-in-the-gate). After that it works as if there were no checker. A route whose target was unhealthy gets its requests again, and its breaker takes over.
+
+A checker that runs but gets stuck takes longer to notice. It keeps serving its last results until it [answers `503`](/reference/checker#get-%2Fhealth), and only then do the gate's polls fail.
+
+A gate that starts before its checker works as if there were no checker until the first answer arrives.
 
 ## Why the gate refuses to start
 

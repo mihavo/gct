@@ -16,6 +16,7 @@ A reverse proxy in front of your services.
 - Per-caller rate limiting with a token bucket
 - Authentication with API keys and signed tokens, with background key refresh
 - Per-upstream timeouts, retries with backoff and jitter, and a circuit breaker
+- Can poll the checker and answer 503 for a route whose target is unhealthy
 
 ## Checker
 

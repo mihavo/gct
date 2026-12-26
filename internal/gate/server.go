@@ -27,6 +27,7 @@ type Gate struct {
 
 type Handler struct {
 	Routes *RoutingTable
+	health *healthPoller
 }
 
 type ResponseWriterWithCode struct {
@@ -68,7 +69,12 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		return nil, err
 	}
 
-	var handler http.Handler = NewHanlder(&routes)
+	poller, err := newHealthPoller(gateConfig)
+	if err != nil {
+		return nil, err
+	}
+
+	var handler http.Handler = NewHanlder(&routes, poller)
 
 	limiter, err := NewLimiter(ctx, redisClient, gateConfig.Limiter)
 
@@ -104,15 +110,18 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		Handler: handler,
 	}
 
+	go poller.Run(ctx)
+
 	return &Gate{
 		Config: gateConfig,
 		Server: &server,
 	}, nil
 }
 
-func NewHanlder(routes *RoutingTable) *Handler {
+func NewHanlder(routes *RoutingTable, health *healthPoller) *Handler {
 	return &Handler{
 		Routes: routes,
+		health: health,
 	}
 }
 func (h *Handler) Lookup(path string) (Route, bool) {
@@ -133,6 +142,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route, ok := h.Lookup(r.URL.Path)
 	if !ok {
 		appjson.WriteError(w, fmt.Sprintf(ErrPathNotFound.Error(), r.URL.Path), http.StatusNotFound)
+		return
+	}
+	if h.health != nil && h.health.Unhealthy(route.Name) {
+		w.Header().Set("Retry-After", retryAfterSeconds(h.health.interval))
+		appjson.WriteError(w, "service unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	route.Proxy.ServeHTTP(w, r)

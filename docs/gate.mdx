@@ -42,6 +42,16 @@ REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
   The gate serves plain HTTP. Put a TLS proxy in front of it if clients reach it over a network you don't trust. The [setup guide](/guides/deploy) does this.
 </Warning>
 
+## Turn away requests for upstreams that are down
+
+If you run a [checker](/checker) that serves health, give the gate its address:
+
+```yaml gate.yml
+checker_url: "http://localhost:9091"
+```
+
+The gate then answers `503` for a route while the checker reports its target as unhealthy. The target needs the same name as the route, and its `url` must point at the upstream, not at the gate. See [Health in the gate](/learn/checking#health-in-the-gate).
+
 ## Next
 
 - [Send a request as a client](/guides/authentication)

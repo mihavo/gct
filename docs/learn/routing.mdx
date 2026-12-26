@@ -35,7 +35,8 @@ Every request goes through the same steps:
 2. It checks the [token](/learn/tokens).
 3. It counts the request toward the [rate limit](/learn/rate-limiting).
 4. It finds the route.
-5. It forwards the request, unless the route's [breaker](/learn/retries-and-breaker) is open.
+5. If it uses a checker, it looks at the [health](/learn/checking#health-in-the-gate) of the route's target.
+6. It forwards the request, unless the route's [breaker](/learn/retries-and-breaker) is open.
 
 The first step that fails [answers the request](/reference/gate#answers), and the later ones don't run. So a request with a bad token never uses up the rate limit, while a request to an unknown path does.
 
