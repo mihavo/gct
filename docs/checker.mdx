@@ -1,0 +1,54 @@
+---
+title: "Checker"
+description: "The program that watches whether your services are up."
+---
+
+The checker sends a request to each of your targets on a fixed interval and prints a table of the results. It works on its own and needs no other program.
+
+## Run it
+
+Put your targets in `configs/checker.yml`. Replace the ones in the repository: they point at the gate, which answers `401` because the checker sends no token.
+
+```yaml checker.yml
+interval: 2s
+timeout: 1s
+workers: 4
+
+targets:
+  - name: "users"
+    url: "http://localhost:8081/"
+    expected_status: 200
+```
+
+Then start it:
+
+```bash
+go run ./cmd/checker
+```
+
+You see a [table](/reference/checker#results) with a row for each target.
+
+## Serve the health of your targets
+
+Add a port, and other programs can ask for each target's [health](/learn/checking#health):
+
+```yaml checker.yml
+server:
+  listen_address: "localhost"
+  port: 9091
+```
+
+```bash
+curl localhost:9091/health
+```
+
+```json
+{ "targets": [{ "name": "users", "health": "healthy" }] }
+```
+
+The gate doesn't use this answer.
+
+## Next
+
+- [How the checker copes with slow targets](/learn/checking)
+- [Every setting and result of the checker](/reference/checker)

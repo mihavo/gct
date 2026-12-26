@@ -1,0 +1,6 @@
+server:
+  listen_address: "0.0.0.0"
+  port: 9090
+  health_probe_timeout: 2s
+
+token_expiration_delay_minutes: 60

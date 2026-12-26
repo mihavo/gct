@@ -1,0 +1,24 @@
+---
+title: "Internals"
+description: "Where to find things in the code."
+---
+
+You don't need this page to run gct. It's for people who want to read or change the code.
+
+gct is one Go module. Each program has a small `main.go` in `cmd/`, and the work happens in `internal/`:
+
+| Folder | Holds |
+| --- | --- |
+| `internal/gate` | [Routing](/learn/routing), token checks, the [rate limiter](/learn/rate-limiting), [retries and the breaker](/learn/retries-and-breaker) |
+| `internal/issuer`, `internal/keystore` | [Tokens and signing keys](/learn/tokens) |
+| `internal/checker` | [Workers, results and health](/learn/checking) |
+| `internal/tailer` | [Following files and rotation](/learn/log-streams) |
+| `internal/config` | One type per config file. Every setting starts here. |
+
+Run the tests with:
+
+```bash
+go test -race ./...
+```
+
+The reason behind each design decision is in the [decision records](https://github.com/mihavo/gct/tree/main/docs/adr). A pull request that changes a setting or a behavior also updates its page here.

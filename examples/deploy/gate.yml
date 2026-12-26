@@ -1,0 +1,17 @@
+server:
+  listen_address: "0.0.0.0"
+  port: 8080
+
+limiter:
+  bucket_size: 200
+  refill_rate:
+    tokens: 1
+    per: 10ms
+
+issuer_url: "http://issuer:9090"
+jwks_refresh_interval_minutes: 5
+
+routes:
+  - name: "hello"
+    prefix: "/hello"
+    location: "http://hello:80"

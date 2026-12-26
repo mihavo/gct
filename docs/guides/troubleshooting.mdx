@@ -1,0 +1,131 @@
+---
+title: "Troubleshooting"
+description: "Find the message or status code you see, and how to fix it."
+---
+
+Look for the status code or message you see. The gate's log has a line for each request, but it rarely says why one got `401` or `429`. The [`error` field](/reference/gate#answers) of the answer always does, so call the gate with `curl -i` first.
+
+## Answers from the gate
+
+### 401
+
+| `error` | Fix |
+| --- | --- |
+| `no auth token present` | Send `Authorization: Bearer <token>`. An API key doesn't work here. [Exchange it](/guides/authentication) for a token. |
+| `invalid auth token` | Get a new token, because they last 10 minutes. If a new one fails too, the gate's [`issuer_url`](/reference/gate#issuer_url) points at another issuer, or the issuer started with [new signing keys](/learn/failures#issuer). |
+
+### 404
+
+`Requested path ... not found` means that no route matches. Check that the route's [`prefix`](/reference/gate#routes-prefix) starts with `/` and doesn't end with one. If the body looks different, the `404` comes from your upstream. It receives the path [without the prefix](/learn/routing#matching).
+
+### 429
+
+| `error` | Fix |
+| --- | --- |
+| `Too many requests, try again later` | The caller's bucket is empty. Wait, or raise the [limit](/learn/rate-limiting#buckets). If traffic is well below the limit, [shorten the interval](/learn/rate-limiting#keep-the-interval-short). |
+| `Too many retries for rate limiting` | Too many requests came [at the same moment](/learn/rate-limiting#simultaneous-requests) from one address. Send fewer at once. A bigger bucket doesn't help. |
+
+### 502
+
+The gate couldn't talk to the upstream. Find the request's `upstream unreachable` line in the gate's log and read its `err`:
+
+| `err` contains | Fix |
+| --- | --- |
+| `connection refused` | The upstream isn't running, or [`location`](/reference/gate#routes-location) has the wrong port. In a container, `localhost` is the container itself. |
+| `no such host` | The host name in `location` is wrong |
+| `connection reset by peer` | The upstream closed the connection before it answered. Look in its own log. |
+
+If the line is `upstream request failed`, read its `err` too:
+
+| `err` contains | Fix |
+| --- | --- |
+| `context canceled` | Nothing is wrong with the gate. The client gave up before the upstream answered. |
+| `tls:` or `x509:` | `location` starts with `https://`, but the upstream speaks plain HTTP or its certificate isn't trusted |
+| `EOF` | The upstream closed the connection before it answered. Look in its own log. |
+
+### 503
+
+With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. In the gate's log, find the route's last `circuit breaker state changed` line with `from=closed to=open`. The requests to that route around it are the ones that failed. A `502` or `504` has its own section on this page. A `503` right before the breaker opened came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works. Without that header, the `503` comes from your upstream.
+
+### 504
+
+The upstream was too slow. Raise [`proxy_upstream_timeout`](/reference/gate#routes-proxy_upstream_timeout), or make the upstream answer faster. If the `err` in the log starts with `dial`, the gate couldn't connect at all. Check the address and the firewall.
+
+## Answers from the issuer
+
+| Status and `error` | Fix |
+| --- | --- |
+| `401` `no api header present` | Send the key in `X-API-Key` |
+| `401` `invalid api key` | Create a [new key](/guides/authentication#create-an-api-key). If it worked before, Redis lost its data, or the issuer uses another Redis server or `REDIS_DB`. |
+| `500` or `503` `internal server error` | The issuer can't read from Redis. Its log has the cause. |
+
+## A program doesn't start
+
+The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file) is set, the line is in that file. A program stops at the first problem it finds, so you may see another one after you fix it.
+
+### Any program
+
+| Message contains | Fix |
+| --- | --- |
+| `no such file or directory` | The config file isn't at that path. Set the program's `CONFIG_PATH` variable. For `opening log file`, create the directory. |
+| `cannot unmarshal` | A value has the wrong type. The message shows the line. Durations need a unit, such as `2s`. |
+| `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
+| `address already in use` | Another program uses the port. Stop it, or change `server.port`. |
+
+If a setting seems to have no effect, check its spelling. No program reports a name it doesn't know.
+
+### Gate
+
+| Message | Fix |
+| --- | --- |
+| `no routes declared` | Add at least one [route](/reference/gate#routes) |
+| `must be an absolute URL such as` | Start the route's `location` with `http://` or `https://` |
+| `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
+| `must not be negative` | Use `0` for the default, or a positive value |
+| `bucket size should be greater than zero` | Set [`limiter.bucket_size`](/reference/gate#limiter-bucket_size). The messages about `refill tokens` are about `limiter.refill_rate`. |
+| `connection refused` with the address of Redis | Start Redis, or correct `REDIS_ADDR` |
+| `connection refused` with `/jwks` | Start the issuer first, or correct [`issuer_url`](/reference/gate#issuer_url) |
+
+### Issuer
+
+| Message | Fix |
+| --- | --- |
+| `no listen address provided` | Set [`server.listen_address`](/reference/issuer#server-listen_address) |
+| `invalid port` | Set [`server.port`](/reference/issuer#server-port) to a number from 1 to 65535 |
+| `invalid token expiration delay` | Set [`token_expiration_delay_minutes`](/reference/issuer#token_expiration_delay_minutes) to at least 1 |
+| `file name does not match the key's kid` | A key file was renamed. Give it the name in the message, plus `.pem`. |
+
+### Checker
+
+A checker that can't read its config file says `loading gate config`. It means its own file.
+
+| Message | Fix |
+| --- | --- |
+| `No targets defined` | Add at least one [target](/reference/checker#targets) |
+| `No workers amount defined` | Set [`workers`](/reference/checker#workers) |
+| `interval must be positive`, `timeout must be positive` | Set [`interval`](/reference/checker#interval) and [`timeout`](/reference/checker#timeout) |
+| `duplicate target name` | Give each target its own name |
+
+### Tailer
+
+| Message | Fix |
+| --- | --- |
+| `no sources provided in config` | Add at least one [source](/reference/tailer#sources) |
+| `Source ... has invalid path` | The file doesn't exist. Create it with `touch`. |
+
+## The checker shows a target as failed
+
+The [`RESULT` column](/reference/checker#results) says what went wrong.
+
+| You see | Fix |
+| --- | --- |
+| Every target is `FAIL` with status `401` | The targets point at the gate. Point them at your services. |
+| `ERROR` with `unsupported protocol scheme` | Start the target's `url` with `http://` or `https://` |
+| `UNREACHABLE` in a container | `localhost` is the container itself. Use the service's name. |
+| `GET /health` answers `no recent probe results` | No target probe has finished lately. Restart the checker and read its log. |
+
+## The tailer shows no new lines
+
+- The tailer shows only lines written after it started.
+- The log was rotated, and the program still writes to the old file. [Restart the program](/guides/rotate-logs).
+- Something [emptied the file](/learn/log-streams#rotation) instead of renaming it. Restart the tailer.

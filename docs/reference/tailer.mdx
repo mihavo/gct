@@ -1,0 +1,35 @@
+---
+title: "Tailer reference"
+description: "Every setting and variable of the tailer."
+sidebarTitle: "Tailer"
+---
+
+The tailer is `cmd/tailer`. It takes no arguments. To set one up, start with the [Tailer page](/tailer).
+
+## Environment variables
+
+### `TAILER_CONFIG_PATH`
+
+Path of the config file. Default `./configs/tailer.yml`.
+
+The tailer has no `LOG_FILE`. Its own errors always go to the terminal.
+
+## Settings
+
+The tailer ignores a setting whose name it doesn't know.
+
+### `sources`
+
+List. At least one [source](/learn/log-streams) is required.
+
+### `sources.name`
+
+Text. The name in front of each [line](/learn/log-streams), such as `[gate]`.
+
+### `sources.path`
+
+Path of the file to follow. The file must exist when the tailer starts. See [log streams](/learn/log-streams).
+
+### `out`
+
+Path of a file to append the [stream](/learn/log-streams) to. Without it, the stream goes to the terminal. The tailer creates the file, but not its directory.

@@ -1,0 +1,101 @@
+name: gct-deploy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      gate:
+        condition: service_started
+    restart: unless-stopped
+
+  gate:
+    build:
+      context: ../..
+    environment:
+      GATE_CONFIG_PATH: /etc/gct/gate.yml
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      REDIS_DB: "0"
+    volumes:
+      - ./gate.yml:/etc/gct/gate.yml:ro
+    stop_grace_period: 10s
+    depends_on:
+      redis:
+        condition: service_healthy
+      issuer:
+        condition: service_healthy
+    restart: unless-stopped
+
+  issuer:
+    build:
+      context: ../..
+      args:
+        CMD: issuer
+    command: ["serve"]
+    environment:
+      ISSUER_CONFIG_PATH: /etc/gct/issuer.yml
+      ISSUER_KEYS_DIR: /var/lib/gct/keys
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      REDIS_DB: "0"
+    volumes:
+      - ./issuer.yml:/etc/gct/issuer.yml:ro
+      - issuer-keys:/var/lib/gct/keys
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    stop_grace_period: 10s
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  apikey:
+    build:
+      context: ../..
+      args:
+        CMD: apikey
+    profiles: ["tools"]
+    environment:
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      REDIS_DB: "0"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  hello:
+    image: traefik/whoami
+    environment:
+      WHOAMI_NAME: hello
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  redis-data:
+  issuer-keys:

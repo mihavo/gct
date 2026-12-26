@@ -1,0 +1,49 @@
+---
+title: "Gate"
+description: "The program between your clients and your upstreams."
+---
+
+The gate checks each request's [token](/learn/tokens), applies the caller's [rate limit](/learn/rate-limiting) and forwards the request to the upstream of the matching [route](/learn/routing). When an upstream fails, [retries and a breaker](/learn/retries-and-breaker) limit the damage.
+
+## Run it
+
+The gate needs Redis and a running [issuer](/issuer), and it [doesn't start](/learn/failures#why-the-gate-refuses-to-start) without them.
+
+Put your routes in `configs/gate.yml`:
+
+```yaml gate.yml
+server:
+  listen_address: "localhost"
+  port: 8080
+
+limiter:
+  bucket_size: 10
+  refill_rate:
+    tokens: 1
+    per: 1s
+
+issuer_url: "http://localhost:9090"
+jwks_refresh_interval_minutes: 5
+
+routes:
+  - name: "users"
+    prefix: "/users"
+    location: "http://localhost:8081"
+```
+
+Then start it:
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/gate
+```
+
+<Warning>
+  The gate serves plain HTTP. Put a TLS proxy in front of it if clients reach it over a network you don't trust. The [setup guide](/guides/deploy) does this.
+</Warning>
+
+## Next
+
+- [Send a request as a client](/guides/authentication)
+- [Put gct in front of your services](/guides/deploy)
+- [Every setting and answer of the gate](/reference/gate)
