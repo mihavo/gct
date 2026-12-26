@@ -3,7 +3,7 @@ title: "Troubleshooting"
 description: "Find the message or status code you see, and how to fix it."
 ---
 
-Look for the status code or message you see. The gate's log has a line for each request, but it doesn't say why a request got `401` or `429`. The [`error` field](/reference/gate#answers) of the answer does, so call the gate with `curl -i` first.
+Look for the status code or message you see. The gate's log has a line for each request, but it rarely says why one got `401` or `429`. The [`error` field](/reference/gate#answers) of the answer always does, so call the gate with `curl -i` first.
 
 ## Answers from the gate
 
@@ -34,11 +34,11 @@ The gate couldn't talk to the upstream. Find the request's `upstream unreachable
 | `connection refused` | The upstream isn't running, or [`location`](/reference/gate#routes-location) has the wrong port. In a container, `localhost` is the container itself. |
 | `no such host` | The host name in `location` is wrong |
 
-If the line is `upstream request failed`, the upstream closed the connection before it answered. Look in its own log.
+If the line is `upstream request failed`, read its `err` too. With `context canceled`, the client gave up before the upstream answered. Otherwise the upstream closed the connection, so look in its own log.
 
 ### 503
 
-With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. Find the last `circuit breaker state changed` line, and fix the `502` or `504` errors before it. The breaker closes by itself. Without that header, the `503` comes from your upstream.
+With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. Find the last `circuit breaker state changed` line in the gate's log, and look at the requests to that route before it. A `502` or `504` has its own section on this page. A `503` came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works. Without that header, the `503` comes from your upstream.
 
 ### 504
 

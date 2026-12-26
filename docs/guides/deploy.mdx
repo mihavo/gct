@@ -24,10 +24,11 @@ Only Caddy can be reached from outside. It gets a TLS certificate by itself.
 
 You need Docker with Compose, `curl`, `jq` and `openssl`, and free ports 80 and 443. For a real domain, its DNS must point at the machine, and both ports must be open to the internet.
 
-Read these two limits first, because both come from having a proxy in front of the gate:
+Read these limits first:
 
 - **All clients share one rate limit.** The gate sees every request coming from Caddy. See [Behind a proxy](/learn/rate-limiting#behind-a-proxy).
 - **Many requests at the same moment get `429`,** even with tokens left. In a test, 10 at once lost about a quarter of the requests. A bigger bucket doesn't help. See [Simultaneous requests](/learn/rate-limiting#simultaneous-requests).
+- **`/token` has no rate limit.** Anyone can reach it, and every request with an API key, right or wrong, costs a Redis lookup.
 
 <Warning>
   This setup fits light traffic, with a few requests at the same moment. Try it with your own traffic before you depend on it.
@@ -50,7 +51,7 @@ Read these two limits first, because both come from having a proxy in front of t
     openssl rand -hex 32
     ```
 
-    Set `DOMAIN` to your domain. Keep `localhost` to try the setup on your own machine. Git ignores `.env`, so the password stays out of the repository.
+    Set `DOMAIN` to your domain. Keep `localhost` to try the setup on your own machine. Ports 80 and 443 are open to your network in both cases. Git ignores `.env`, so the password stays out of the repository.
   </Step>
   <Step title="Add your service">
     `compose.yaml` has a test service called `hello`. Replace it with your own, and don't give it a `ports` entry. Without one, clients can't go around the gate.
@@ -67,7 +68,7 @@ Read these two limits first, because both come from having a proxy in front of t
     Don't use `/token` as a prefix. Caddy sends that path to the issuer.
   </Step>
   <Step title="Set the rate limit">
-    [`limiter`](/reference/gate#limiter-bucket_size) in `gate.yml` allows 100 requests per second, with bursts of 200, for all clients together. Choose numbers for your total traffic, and [keep the interval short](/learn/rate-limiting#keep-the-interval-short).
+    [`limiter`](/reference/gate#limiter-bucket_size) in `gate.yml` gives all clients together 100 tokens per second, with bursts of 200. That covers about 70 requests per second, because [real traffic is uneven](/learn/rate-limiting#leave-room-for-uneven-traffic). Choose numbers for your total traffic.
   </Step>
   <Step title="Start it">
     ```bash
@@ -89,6 +90,8 @@ Read these two limits first, because both come from having a proxy in front of t
     ```
 
     Use your domain in place of `localhost`. With `localhost`, Caddy signs its own certificate, so add `-k` to both `curl` commands.
+
+    Always write `https://`. Caddy redirects `http://`, but by then the key or token has crossed the network unencrypted.
   </Step>
 </Steps>
 
@@ -104,7 +107,7 @@ Two of the [headers](/reference/gate#headers-the-upstream-receives) look differe
 | Volume | Holds | If you lose it |
 | --- | --- | --- |
 | `redis-data` | Hashes of the API keys | Every client needs a new API key |
-| `issuer-keys` | Private signing keys | Tokens in use [stop working](/learn/failures#issuer) |
+| `issuer-keys` | Private signing keys | Clients need [new tokens](/learn/failures#issuer) |
 | `caddy-data` | TLS certificates | Caddy requests new ones |
 
 `docker compose down` keeps the volumes. `docker compose down -v` deletes them.
@@ -114,11 +117,37 @@ Redis writes its data to disk about once a second, so a crash can lose the last 
 ## Later changes
 
 - **Settings:** after editing `gate.yml`, run `docker compose restart gate`. Clients can't reach the gate while it restarts.
-- **Signing key:** follow [Replace the signing key](/guides/rotate-signing-key), with these commands for the first two steps:
-
-  ```bash
-  docker compose run --rm issuer keygen
-  docker compose restart issuer
-  ```
-
 - **Problems:** read `docker compose logs gate`, then [Troubleshooting](/guides/troubleshooting).
+
+### Replace the signing key
+
+Follow [Replace the signing key](/guides/rotate-signing-key), but use the commands below. The issuer has no port on your machine, and its image has no shell.
+
+Create the key and restart the issuer:
+
+```bash
+docker compose run --rm issuer keygen && docker compose restart issuer
+```
+
+After the wait, list the IDs of the published keys:
+
+```bash
+docker compose exec redis wget -qO- http://issuer:9090/jwks | jq -r '.keys[].kid'
+```
+
+When only the new ID is left, delete the old key's file. Put its ID in place of `OLD_ID`:
+
+```bash
+docker run --rm -v gct-deploy_issuer-keys:/keys alpine rm /keys/OLD_ID.pem
+```
+
+### Revoke an API key
+
+Redis has no port on your machine either, and it needs its password:
+
+```bash
+HASH=$(printf %s "$API_KEY" | openssl dgst -sha256 -r | cut -d' ' -f1)
+docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli DEL "auth:$1"' sh "$HASH"
+```
+
+It prints `1` if the key existed. [Tokens the client already has](/learn/tokens#what-you-give-up) keep working until they expire.

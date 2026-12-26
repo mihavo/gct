@@ -153,16 +153,17 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | Message | Meaning |
 | --- | --- |
 | `Request Details:` | One per request, with its ID, method, path, status and duration |
-| `bucket state` | One per counted request, with the caller's address and remaining tokens |
+| `bucket state` | The caller's address and remaining tokens, for each request the limiter counted. `allowed=false` means that the bucket was empty and the request got a `429`. |
 | `circuit breaker state changed` | A route's breaker changed, with the old and new state |
 | `upstream unreachable` | Sent with a `502`. `err` has the cause. |
-| `upstream request failed` | Sent with a `502`. The connection broke. |
+| `upstream request failed` | Logged with a `502`. The connection broke, or the client gave up first and `err` is `context canceled`. |
 | `upstream timed out` | Sent with a `504` |
 | `rate limiter failed` | Redis didn't answer, and the request [went through](/learn/failures#redis) |
 | `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
+| `request denied, signed token has no subject` | Sent with a `401`. The token is valid but names no client. |
 | `panic while serving request` | Sent with a `500` |
 
-The log doesn't say why a `401` or `429` was given. The answer's `error` field does.
+The log doesn't explain any other `401`, or a `429` with `Too many retries for rate limiting`. The answer's `error` field does.
 
 ## Stopping
 

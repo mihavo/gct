@@ -18,7 +18,7 @@ Writes a new [signing key](/learn/tokens#signing-keys) and prints its ID and pat
 
 ### `issuer healthcheck`
 
-Asks a running issuer for its public keys. Exits with `0` if that works and `255` if it doesn't. Made for container [health checks](/learn/failures#issuer).
+Asks a running issuer for its public keys. Exits with `0` if that works, `255` if it doesn't and `1` if it can't read the config file. Made for container [health checks](/learn/failures#issuer).
 
 It connects to `server.listen_address` and `server.port`, so it must use the same config file as the server.
 

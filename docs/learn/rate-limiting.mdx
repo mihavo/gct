@@ -30,12 +30,25 @@ Tokens come back only when a whole interval has passed since the caller's last a
 
 So `100` tokens per `1s` and `1` token per `10ms` aren't the same, although both add up to 100 per second. This is what a simulated caller got in one minute, with a bucket of 200:
 
-| Steady traffic | `100` per `1s` | `1` per `10ms` |
+| Evenly spaced traffic | `100` per `1s` | `1` per `10ms` |
 | --- | --- | --- |
 | 10 requests per second | 6% refused | None refused |
 | 50 requests per second | 31% refused | None refused |
 
 Choose the smallest number of [`tokens`](/reference/gate#limiter-refill_rate-tokens) and the shortest [`per`](/reference/gate#limiter-refill_rate-per) that give the speed you want.
+
+### Leave room for uneven traffic
+
+Real requests don't arrive evenly spaced. Two that come close together earn no token between them, so the gate starts to refuse requests before traffic reaches the refill speed. This is the same simulated caller with `1` per `10ms`, sending at random moments for an hour:
+
+| Average traffic | Refused |
+| --- | --- |
+| 60 requests per second | None |
+| 70 requests per second | 1% |
+| 80 requests per second | 13% |
+| 90 requests per second | 22% |
+
+With `tokens: 1`, set the refill speed to at least one and a half times the average traffic you want to allow.
 
 ## Behind a proxy
 

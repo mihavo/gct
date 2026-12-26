@@ -14,7 +14,7 @@ The gate depends on Redis, the issuer and your upstreams. Any of them can stop. 
 
 ## Redis
 
-The gate uses Redis only to count requests for the [rate limit](/learn/rate-limiting). When Redis fails, the gate waits up to 100 ms, logs `rate limiter failed` and lets the request through. A few minutes without a limit cost less than refusing all traffic.
+The gate uses Redis only to count requests for the [rate limit](/learn/rate-limiting). When Redis fails, the gate waits up to about 200 ms, logs `rate limiter failed` and lets the request through. A few minutes without a limit cost less than refusing all traffic.
 
 The issuer can't work this way. It looks up [API keys](/learn/tokens) in Redis, and letting everyone in would defeat the point. So [`POST /token`](/reference/issuer#post-%2Ftoken) answers `500` or `503` until Redis is back. Clients whose token is still valid notice nothing for up to 10 minutes.
 
@@ -24,7 +24,10 @@ If Redis loses its data, every API key is gone and you have to create new ones. 
 
 The gate checks tokens with public keys it already has. If it can't fetch them again, it logs an error and keeps the ones it has. Clients can't get new tokens, so requests start to fail with `401` as tokens expire, within 10 minutes.
 
-If the issuer loses its [signing keys](/learn/tokens#signing-keys), it creates a new one when it starts. The gate doesn't have that key yet. It fetches the keys again when it meets one it doesn't know, but at most once every five minutes, so some requests can get `401` in between.
+If the issuer loses its [signing keys](/learn/tokens#signing-keys), it creates a new one when it starts. Clients notice this twice:
+
+- **New tokens** may not work at first. The gate fetches the keys again when it meets one it doesn't know, but at most once every five minutes. Until then, requests with a new token get `401`, and some wait up to a minute for that answer.
+- **Old tokens** stop working once the gate has fetched the new key, even if they haven't expired. Those clients get `401` and need a new token.
 
 ## Upstream
 

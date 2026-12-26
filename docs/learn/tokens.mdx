@@ -42,9 +42,9 @@ This protects you only if requests can't go around the gate. Keep your upstreams
 
 ## Signing keys
 
-The issuer signs tokens with a private key, and publishes the matching public key at [`GET /jwks`](/reference/issuer#get-%2Fjwks). The gate fetches the public keys when it starts, and again every [`jwks_refresh_interval_minutes`](/reference/gate#jwks_refresh_interval_minutes).
+The issuer signs tokens with a private key, and publishes the matching public key at [`GET /jwks`](/reference/issuer#get-%2Fjwks). The gate fetches the public keys when it starts, and again every [`jwks_refresh_interval_minutes`](/reference/gate#jwks_refresh_interval_minutes). It also fetches them when a token is signed with a key it doesn't know, but at most once every five minutes.
 
-Replacing a signing key takes care, because the gate and the issuer learn about it at different times. If the issuer signed with a new key at once, the gate would refuse those tokens until its next fetch. So a new key goes through three stages:
+Replacing a signing key takes care, because the gate and the issuer learn about it at different times. If the issuer signed with a new key at once, the gate could refuse those tokens for several minutes. So a new key goes through three stages:
 
 1. **Published.** The gate can fetch it, but the old key still signs.
 2. **Signing.** Once its file is older than [`token_expiration_delay_minutes`](/reference/issuer#token_expiration_delay_minutes), the new key signs. The old one stays published, because tokens it signed are still in use.

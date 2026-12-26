@@ -30,7 +30,7 @@ flowchart LR
     client -->|request and token| gate[Gate]
     gate -->|public keys| issuer
     gate --> upstreams[Upstreams]
-    checker[Checker] -->|probes| upstreams
+    checker[Checker] -->|target probes| upstreams
     gate -.->|log file| tailer[Tailer]
     checker -.->|log file| tailer
 ```
