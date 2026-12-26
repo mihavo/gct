@@ -4,7 +4,7 @@ services:
   caddy:
     image: caddy:2-alpine
     environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      DOMAIN: ${DOMAIN:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -22,7 +22,7 @@ services:
     environment:
       GATE_CONFIG_PATH: /etc/gct/gate.yml
       REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
       REDIS_DB: "0"
     volumes:
       - ./gate.yml:/etc/gct/gate.yml:ro
@@ -44,7 +44,7 @@ services:
       ISSUER_CONFIG_PATH: /etc/gct/issuer.yml
       ISSUER_KEYS_DIR: /var/lib/gct/keys
       REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
       REDIS_DB: "0"
     volumes:
       - ./issuer.yml:/etc/gct/issuer.yml:ro
@@ -69,7 +69,7 @@ services:
     profiles: ["tools"]
     environment:
       REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
       REDIS_DB: "0"
     depends_on:
       redis:
@@ -79,7 +79,7 @@ services:
     image: redis:7-alpine
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
     volumes:
       - redis-data:/data
     healthcheck:
