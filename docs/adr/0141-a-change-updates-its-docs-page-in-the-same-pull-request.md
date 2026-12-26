@@ -1,6 +1,6 @@
 # ADR-0141: A change updates its docs page in the same pull request
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0144](0144-a-new-feature-adds-its-documentation-in-the-same-pull-request.md) (a new feature also adds its documentation)
 - Date: 2026-12-25
 - Component: process
 - Related: [ADR-0092](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md), [ADR-0099](0099-an-adversarial-test-agent-follows-each-implementation-task.md)
