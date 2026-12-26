@@ -56,9 +56,10 @@ In every other case the request goes on to the breaker, as it does without a che
 
 So a checker that stops can't block your traffic for longer than that. One that gets stuck can, because it serves its last results until it answers `503`.
 
-You still need the breaker, for two reasons:
+You still need the breaker:
 
-- **The checker tests one URL per target.** The upstream can answer that one while others fail.
+- **The gate may have no health to go by.** Then only the breaker protects the route.
+- **The checker tests one URL per target.** The upstream can answer that one and still time out on your requests.
 - **The checker can be slower.** Under heavy traffic, the breaker may open before enough target probes have failed.
 
 <Warning>

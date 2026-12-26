@@ -350,6 +350,9 @@ func TestShippedCheckerTargetsProbeTheRouteLocations(t *testing.T) {
 					t.Errorf("more than one target is named %q", target.Name)
 				}
 				targets[target.Name] = target.URL
+				if target.ExpectedStatus != 200 {
+					t.Errorf("target %q has expected_status %d, want 200", target.Name, target.ExpectedStatus)
+				}
 			}
 
 			for _, route := range gate.Routes {
