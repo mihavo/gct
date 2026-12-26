@@ -1,8 +1,12 @@
 package config
 
 import (
+	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -270,5 +274,140 @@ func TestGateConfigLoadsTheHealthPollingKeys(t *testing.T) {
 				t.Fatalf("got checker_url %q, health_poll_interval %v, want %q, %v", got.CheckerURL, got.HealthPollInterval, tt.wantURL, tt.wantInterval)
 			}
 		})
+	}
+}
+
+func TestShippedConfigFilesTurnOnHealth(t *testing.T) {
+	tests := []struct {
+		dir            string
+		wantCheckerURL string
+		wantAddress    string
+	}{
+		{filepath.Join("..", "..", "configs"), "http://localhost:9091", "localhost"},
+		{filepath.Join("..", "..", "examples", "compose"), "http://checker:9091", "0.0.0.0"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.dir, func(t *testing.T) {
+			gate, err := LoadYAML[GateConfig](filepath.Join(tt.dir, "gate.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML(gate.yml) error = %v", err)
+			}
+			checker, err := LoadYAML[CheckerConfig](filepath.Join(tt.dir, "checker.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML(checker.yml) error = %v", err)
+			}
+
+			if gate.CheckerURL != tt.wantCheckerURL {
+				t.Errorf("CheckerURL = %q, want %q", gate.CheckerURL, tt.wantCheckerURL)
+			}
+			if gate.HealthPollInterval != 2*time.Second {
+				t.Errorf("HealthPollInterval = %v, want 2s", gate.HealthPollInterval)
+			}
+			if checker.Server.ListenAddress != tt.wantAddress {
+				t.Errorf("checker ListenAddress = %q, want %q", checker.Server.ListenAddress, tt.wantAddress)
+			}
+			if checker.Server.Port != 9091 {
+				t.Errorf("checker Port = %d, want 9091", checker.Server.Port)
+			}
+			if checker.FailureThreshold != 2 {
+				t.Errorf("FailureThreshold = %d, want 2", checker.FailureThreshold)
+			}
+			checkerURL, err := url.Parse(gate.CheckerURL)
+			if err != nil {
+				t.Fatalf("parsing checker_url: %v", err)
+			}
+			if checkerURL.Port() != strconv.Itoa(checker.Server.Port) {
+				t.Errorf("checker_url has port %q, the checker listens on %d", checkerURL.Port(), checker.Server.Port)
+			}
+		})
+	}
+}
+
+func TestShippedCheckerTargetsProbeTheRouteLocations(t *testing.T) {
+	dirs := []string{
+		filepath.Join("..", "..", "configs"),
+		filepath.Join("..", "..", "examples", "compose"),
+	}
+
+	for _, dir := range dirs {
+		t.Run(dir, func(t *testing.T) {
+			gate, err := LoadYAML[GateConfig](filepath.Join(dir, "gate.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML(gate.yml) error = %v", err)
+			}
+			checker, err := LoadYAML[CheckerConfig](filepath.Join(dir, "checker.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML(checker.yml) error = %v", err)
+			}
+			if len(gate.Routes) == 0 {
+				t.Fatal("no routes")
+			}
+
+			targets := make(map[string]string, len(checker.Targets))
+			for _, target := range checker.Targets {
+				if _, ok := targets[target.Name]; ok {
+					t.Errorf("more than one target is named %q", target.Name)
+				}
+				targets[target.Name] = target.URL
+			}
+
+			for _, route := range gate.Routes {
+				target, ok := targets[route.Name]
+				if !ok {
+					t.Errorf("route %q has no checker target of the same name", route.Name)
+					continue
+				}
+				location, err := url.Parse(route.Location)
+				if err != nil {
+					t.Errorf("route %q: parsing location: %v", route.Name, err)
+					continue
+				}
+				probe, err := url.Parse(target)
+				if err != nil {
+					t.Errorf("target %q: parsing url: %v", route.Name, err)
+					continue
+				}
+				if probe.Scheme != location.Scheme {
+					t.Errorf("target %q has scheme %q, its route's location has %q", route.Name, probe.Scheme, location.Scheme)
+				}
+				if probe.Hostname() != location.Hostname() {
+					t.Errorf("target %q has host %q, its route's location has %q", route.Name, probe.Hostname(), location.Hostname())
+				}
+				if probe.Port() != location.Port() {
+					t.Errorf("target %q has port %q, its route's location has %q", route.Name, probe.Port(), location.Port())
+				}
+			}
+		})
+	}
+}
+
+func TestComposeDoesNotPublishTheCheckerPort(t *testing.T) {
+	type composeFile struct {
+		Services map[string]struct {
+			Ports []any `yaml:"ports"`
+		} `yaml:"services"`
+	}
+
+	got, err := LoadYAML[composeFile](filepath.Join("..", "..", "examples", "compose", "compose.yaml"))
+	if err != nil {
+		t.Fatalf("LoadYAML() error = %v", err)
+	}
+	checker, ok := got.Services["checker"]
+	if !ok {
+		t.Fatal("compose.yaml has no checker service")
+	}
+	if len(got.Services["gate"].Ports) == 0 {
+		t.Fatal("the gate's ports did not load")
+	}
+	if len(checker.Ports) != 0 {
+		t.Errorf("the checker publishes ports %v, want none", checker.Ports)
+	}
+	for name, service := range got.Services {
+		for _, port := range service.Ports {
+			if strings.Contains(fmt.Sprint(port), "9091") {
+				t.Errorf("service %q publishes port 9091: %v", name, port)
+			}
+		}
 	}
 }
