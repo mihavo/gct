@@ -668,9 +668,9 @@ func TestGateAnswersFromTheLastPollWhileTheNextOneHangs(t *testing.T) {
 			checkRejectedByBreaker(t, f.get(t, "/orders/1"), gateHealthRetryAfter)
 			checkPassedThrough(t, f.get(t, "/users/1"), http.StatusOK)
 			checkHits(t, u, i+1)
-		}
-		if gaveUp.Load() {
-			t.Fatal("requests waited for the checker")
+			if gaveUp.Load() {
+				t.Fatal("requests waited for the checker")
+			}
 		}
 		if got := len(f.checker.requests()); got != 2 {
 			t.Fatalf("%d requests to the checker, want only the two polls", got)
