@@ -33,12 +33,19 @@ The gate couldn't talk to the upstream. Find the request's `upstream unreachable
 | --- | --- |
 | `connection refused` | The upstream isn't running, or [`location`](/reference/gate#routes-location) has the wrong port. In a container, `localhost` is the container itself. |
 | `no such host` | The host name in `location` is wrong |
+| `connection reset by peer` | The upstream closed the connection before it answered. Look in its own log. |
 
-If the line is `upstream request failed`, read its `err` too. With `context canceled`, the client gave up before the upstream answered. Otherwise the upstream closed the connection, so look in its own log.
+If the line is `upstream request failed`, read its `err` too:
+
+| `err` contains | Fix |
+| --- | --- |
+| `context canceled` | Nothing is wrong with the gate. The client gave up before the upstream answered. |
+| `tls:` or `x509:` | `location` starts with `https://`, but the upstream speaks plain HTTP or its certificate isn't trusted |
+| `EOF` | The upstream closed the connection before it answered. Look in its own log. |
 
 ### 503
 
-With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. Find the last `circuit breaker state changed` line in the gate's log, and look at the requests to that route before it. A `502` or `504` has its own section on this page. A `503` came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works. Without that header, the `503` comes from your upstream.
+With a `Retry-After` header and the error `service unavailable`, the route's [breaker](/learn/retries-and-breaker#the-breaker) is open. In the gate's log, find the route's last `circuit breaker state changed` line with `from=closed to=open`. The requests to that route around it are the ones that failed. A `502` or `504` has its own section on this page. A `503` right before the breaker opened came from the upstream itself, which also [counts as a failure](/learn/retries-and-breaker#the-breaker). The breaker closes by itself once the upstream works. Without that header, the `503` comes from your upstream.
 
 ### 504
 

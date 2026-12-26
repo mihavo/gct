@@ -127,7 +127,7 @@ The gate's own errors have a JSON body with one `error` field:
 | `429` | `Too many requests, try again later` | The caller's bucket is empty |
 | `429` | `Too many retries for rate limiting` | Too many requests from one caller arrived [at the same moment](/learn/rate-limiting#simultaneous-requests) |
 | `500` | `unexpected error` or `error in request: ...` | Something went wrong inside the gate |
-| `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, or the connection broke |
+| `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, the connection broke, or its TLS certificate isn't trusted |
 | `503` | `service unavailable` | The [breaker](/learn/retries-and-breaker#the-breaker) is open, or its breaker probe is still running |
 | `504` | `upstream timed out` | Connecting took too long, or the response headers didn't arrive in time |
 
@@ -156,11 +156,11 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `bucket state` | The caller's address and remaining tokens, for each request the limiter counted. `allowed=false` means that the bucket was empty and the request got a `429`. |
 | `circuit breaker state changed` | A route's breaker changed, with the old and new state |
 | `upstream unreachable` | Sent with a `502`. `err` has the cause. |
-| `upstream request failed` | Logged with a `502`. The connection broke, or the client gave up first and `err` is `context canceled`. |
+| `upstream request failed` | Logged with a `502`. The connection broke, TLS failed, or the client gave up first and `err` is `context canceled`. |
 | `upstream timed out` | Sent with a `504` |
 | `rate limiter failed` | Redis didn't answer, and the request [went through](/learn/failures#redis) |
 | `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
-| `request denied, signed token has no subject` | Sent with a `401`. The token is valid but names no client. |
+| `request denied, signed token has no subject` or `no usable subject` | Sent with a `401`. The signature is right, but the token names no client. |
 | `panic while serving request` | Sent with a `500` |
 
 The log doesn't explain any other `401`, or a `429` with `Too many retries for rate limiting`. The answer's `error` field does.

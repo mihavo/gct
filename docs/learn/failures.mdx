@@ -26,7 +26,7 @@ The gate checks tokens with public keys it already has. If it can't fetch them a
 
 If the issuer loses its [signing keys](/learn/tokens#signing-keys), it creates a new one when it starts. Clients notice this twice:
 
-- **New tokens** may not work at first. The gate fetches the keys again when it meets one it doesn't know, but at most once every five minutes. Until then, requests with a new token get `401`, and some wait up to a minute for that answer.
+- **New tokens** may not work at first. The gate fetches the keys again when it meets one it doesn't know, but at most once every five minutes. Until then, requests with a new token get `401`. One of them may wait up to a minute and then go through.
 - **Old tokens** stop working once the gate has fetched the new key, even if they haven't expired. Those clients get `401` and need a new token.
 
 ## Upstream

@@ -135,7 +135,13 @@ After the wait, list the IDs of the published keys:
 docker compose exec redis wget -qO- http://issuer:9090/jwks | jq -r '.keys[].kid'
 ```
 
-When only the new ID is left, delete the old key's file. Put its ID in place of `OLD_ID`:
+When only one ID is left, that is the new key. Don't delete its file. List the key files to find the old one:
+
+```bash
+docker run --rm -v gct-deploy_issuer-keys:/keys:ro alpine ls /keys
+```
+
+The old key is the file whose ID isn't published any more. Delete it, with its ID in place of `OLD_ID`:
 
 ```bash
 docker run --rm -v gct-deploy_issuer-keys:/keys alpine rm /keys/OLD_ID.pem
