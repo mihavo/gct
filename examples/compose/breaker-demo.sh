@@ -69,7 +69,9 @@ configured_open_duration() {
 }
 
 detached() {
+	set -m
 	"$@" </dev/null &
+	set +m
 	wait "$!"
 }
 
@@ -83,7 +85,6 @@ cleanup() {
 	if [ -n "$sleep_pid" ]; then
 		kill "$sleep_pid" >/dev/null 2>&1
 	fi
-	set -m
 	restored=""
 	if [ "$orders_stopped" -eq 1 ]; then
 		if detached docker compose start "$ROUTE" >/dev/null 2>&1; then
