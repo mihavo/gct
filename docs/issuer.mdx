@@ -1,105 +1,27 @@
 ---
 title: "Issuer"
-description: "Exchanges API keys for the signed tokens that the gate accepts."
+description: "The program that exchanges API keys for tokens."
 ---
 
-The issuer is the only program that holds the private signing keys. It looks up API keys in Redis and signs tokens, and the gate checks those tokens with the issuer's public keys.
-
-To use it as a client, see [Authentication](/authentication).
+The issuer looks up a client's API key in Redis and answers with a signed token that the gate accepts. It's the only program that holds the private signing keys. [Why clients exchange a key for a token](/learn/tokens) explains the split.
 
 ## Run it
+
+The issuer needs the same Redis server as the gate. The shipped `configs/issuer.yml` works as it is:
 
 ```bash
 REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
   go run ./cmd/issuer serve
 ```
 
-If the keys directory has no signing key, the issuer creates the first one when it starts.
-
-| Variable | Required | Meaning |
-| --- | --- | --- |
-| `REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB` | yes | The same Redis server as the gate |
-| `ISSUER_CONFIG_PATH` | no | Config file. Default `./configs/issuer.yml`. |
-| `ISSUER_KEYS_DIR` | no | Directory with the signing keys. Default `./keys`. |
-
-| Command | What it does |
-| --- | --- |
-| `issuer serve` | Starts the server |
-| `issuer keygen` | Writes a new signing key. `-dir` picks another directory. |
-| `issuer healthcheck` | Exits with `0` if a running issuer answers. Made for container health checks. |
-
-## Configure it
-
-```yaml issuer.yml
-server:
-  listen_address: "0.0.0.0"
-  port: 9090
-  health_probe_timeout: 2s
-token_expiration_delay_minutes: 60
-```
-
-| Setting | Meaning |
-| --- | --- |
-| `server.listen_address`, `server.port` | Where the issuer listens |
-| `server.health_probe_timeout` | How long `issuer healthcheck` waits for an answer. Set it if you use that command. |
-| `token_expiration_delay_minutes` | How old a signing key's file must be before the issuer signs with it. At least 1. |
+The first start creates a signing key in `./keys`. Keep that directory private and keep a copy of it.
 
 <Warning>
-  `token_expiration_delay_minutes` doesn't change how long a token lasts. That is always 10 minutes.
+  The issuer serves plain HTTP, and clients send it their API keys. Put TLS in front of it on any network you don't trust. The [setup guide](/guides/deploy) does this.
 </Warning>
 
-Like the gate, the issuer serves plain HTTP, and clients send it their API keys. Put TLS in front of it on any network you don't trust.
+## Next
 
-## Endpoints
-
-### `POST /token`
-
-Send the API key in the `X-API-Key` header. The answer is `201` with a token and its expiry as a Unix time:
-
-```json
-{
-  "token": "eyJhbGciOiJFUzI1NiIs...",
-  "expiresAt": 1798135200
-}
-```
-
-| Status | Cause |
-| --- | --- |
-| `401` | The key is missing or unknown |
-| `500` | The Redis lookup failed, or the token couldn't be signed |
-| `503` | Redis took too long to answer |
-
-### `GET /jwks`
-
-Returns the public keys as a JSON Web Key Set. It needs no key or token.
-
-## Rotate the signing key
-
-<Steps>
-  <Step title="Create a new key">
-    Run this with the same `ISSUER_KEYS_DIR` as the server:
-
-    ```bash
-    go run ./cmd/issuer keygen
-    ```
-
-    It prints the new key's ID and file path.
-  </Step>
-  <Step title="Restart the issuer">
-    Do this right after `keygen`. The issuer reads its keys only when it starts. After the restart it publishes both keys and still signs with the old one.
-
-    The wait in the next step counts from when the key file was created, not from the restart. If you restart too late, the new key signs before the gate has fetched it, and the old key can disappear while its tokens are still valid.
-  </Step>
-  <Step title="Wait">
-    Once the new key's file is older than `token_expiration_delay_minutes`, the issuer signs with it. The old key stays published for 15 more minutes, so tokens signed with it have time to expire. After that, the next `POST /token` request removes it from `/jwks`.
-  </Step>
-  <Step title="Delete the old key file">
-    The issuer never deletes files. Once the old key is gone from `/jwks`, delete its file, or it's published again after the next restart. If no client has asked for a token yet, the old key is still listed there.
-  </Step>
-</Steps>
-
-Keep `token_expiration_delay_minutes` well above the gate's `jwks_refresh_interval_minutes`. Otherwise the issuer can sign with a key that the gate hasn't fetched yet, and the gate can answer those requests with `401`.
-
-<Note>
-  The age of a key is the modification time of its file. Copying key files without keeping that time makes them look new.
-</Note>
+- [Create an API key and get a token](/guides/authentication)
+- [Replace the signing key](/guides/rotate-signing-key)
+- [Every command, setting and endpoint of the issuer](/reference/issuer)

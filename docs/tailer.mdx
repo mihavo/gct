@@ -1,33 +1,13 @@
 ---
 title: "Tailer"
-description: "Follows several log files and prints them as one stream."
+description: "The program that shows several log files as one stream."
 ---
 
-The tailer prints new lines from every source as they arrive, each with the source's name in front:
-
-```text
-[gate] 2026/12/24 19:30:01 WARN circuit breaker state changed route=orders from=closed to=open
-[checker] round at 2026-12-24 19:30:02
-```
-
-It starts at the end of each file, so you see only lines written after it started. Lines from different sources appear in the order the tailer reads them, not sorted by their timestamps.
+The tailer follows log files and prints their new lines as [one stream](/learn/log-streams). It works on its own, with any log files.
 
 ## Run it
 
-```bash
-go run ./cmd/tailer
-```
-
-Set `TAILER_CONFIG_PATH` to use another config file. The default is `./configs/tailer.yml`.
-
-Every source file must exist when the tailer starts. If the programs that write them haven't run yet, create empty files first:
-
-```bash
-mkdir -p logs
-touch logs/gate.log logs/checker.log
-```
-
-## Configure it
+List your files in `configs/tailer.yml`:
 
 ```yaml tailer.yml
 sources:
@@ -35,30 +15,22 @@ sources:
     path: "./logs/gate.log"
   - name: "checker"
     path: "./logs/checker.log"
-
-out: "./logs/all.log"
 ```
 
-| Setting | Required | Meaning |
-| --- | --- | --- |
-| `sources` | yes | The files to follow, each with a `name` and a `path` |
-| `out` | no | File to append the stream to. Without it, the stream goes to the terminal. |
+Every file must exist when the tailer starts. If the programs that write them haven't run yet, create empty ones:
 
-To give the gate and the checker a log file to follow, set their `LOG_FILE` variable.
+```bash
+mkdir -p logs
+touch logs/gate.log logs/checker.log
+```
 
-## Log rotation
+Then start it:
 
-When a log file is renamed and a new one is created at the same path, the tailer notices and reads the new file from its start.
+```bash
+go run ./cmd/tailer
+```
 
-<Warning>
-  The tailer doesn't support rotation that empties the same file, such as `copytruncate` in logrotate. After that, it can miss new lines.
-</Warning>
+## Next
 
-### Rotate the logs of the gate and the checker
-
-The gate and the checker open their `LOG_FILE` once, when they start. After a rename they keep writing to the renamed file. To rotate their logs without losing lines from the stream:
-
-1. Rename the log file, and don't create a new one yourself.
-2. Restart the program. It creates the new file, and the tailer switches to it.
-
-If something else creates the new file first, the tailer switches to it while the program still writes to the old one. Those lines don't appear in the stream until you restart the program.
+- [Rotate the logs](/guides/rotate-logs) without losing lines
+- [Every setting of the tailer](/reference/tailer)

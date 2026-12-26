@@ -1,26 +1,13 @@
 ---
 title: "Checker"
-description: "Watches a list of targets and prints how each one is doing."
+description: "The program that watches whether your services are up."
 ---
 
-The checker sends a `GET` request to every target on a fixed interval and compares the status code with the one you expect. It works on its own and needs no other program.
+The checker sends a request to each of your targets on a fixed interval and prints a table of the results. It works on its own and needs no other program.
 
 ## Run it
 
-First set your own targets in `configs/checker.yml`. The ones in the repository point at the gate, which answers `401` because the checker sends no token.
-
-```bash
-go run ./cmd/checker
-```
-
-| Variable | Meaning |
-| --- | --- |
-| `CHECKER_CONFIG_PATH` | Config file. Default `./configs/checker.yml`. |
-| `LOG_FILE` | File to append the output to, in place of the terminal |
-
-Stop it with `Ctrl+C` or `SIGTERM`.
-
-## Configure it
+Put your targets in `configs/checker.yml`. Replace the ones in the repository: they point at the gate, which answers `401` because the checker sends no token.
 
 ```yaml checker.yml
 interval: 2s
@@ -33,43 +20,35 @@ targets:
     expected_status: 200
 ```
 
-| Setting | Meaning |
-| --- | --- |
-| `interval` | Time between two rounds of target probes |
-| `timeout` | How long one target probe can take |
-| `workers` | How many target probes can run at the same time |
-| `targets` | The addresses to watch. Each one needs a unique `name`, a full `url` and an `expected_status`. |
+Then start it:
 
-There are no defaults. The checker doesn't start without a positive `interval`, `timeout` and `workers` and at least one target, or if two targets share a name.
-
-It doesn't check the other fields of a target. Without a `url` the result is always `ERROR`, and without an `expected_status` it's never `OK`.
-
-<Note>
-  Point targets at your services directly, not at the gate.
-</Note>
-
-## Read the table
-
-The checker prints a table once per interval. In a terminal it redraws the table in place and colors the rows. In a file it adds a new table each time.
-
-```text
-round at 2026-12-24 19:30:02
-TARGET   STATUS  EXPECTED  RESULT       DURATION  ERROR
-billing  -       200       UNREACHABLE  1.204ms   Get "http://localhost:8086/": dial tcp ...
-users    200     200       OK           812µs     
-2 targets, 1 ok, 1 not ok
+```bash
+go run ./cmd/checker
 ```
 
-| Result | Meaning |
-| --- | --- |
-| `OK` | The status code is the expected one |
-| `FAIL` | The target answered with another status code |
-| `TIMEOUT` | No answer within `timeout` |
-| `UNREACHABLE` | The checker couldn't connect, for example because the name doesn't resolve or the port is closed |
-| `INVALID` | The target's `url` can't be parsed |
-| `ERROR` | Any other failure, such as a `url` without `http://` or `https://` |
-| `PENDING` | No target probe has finished yet |
+You see a [table](/reference/checker#results) with a row for each target.
 
-## Slow targets
+## Serve the health of your targets
 
-A target is skipped while its last target probe is still running, so one slow target doesn't delay the others. If as many targets hang as there are workers, the rest wait until one of those target probes times out. Set `workers` higher than the number of targets you expect to hang at once.
+Add a port, and other programs can ask for each target's [health](/learn/checking#health):
+
+```yaml checker.yml
+server:
+  listen_address: "localhost"
+  port: 9091
+```
+
+```bash
+curl localhost:9091/health
+```
+
+```json
+{ "targets": [{ "name": "users", "health": "healthy" }] }
+```
+
+The gate doesn't use this answer.
+
+## Next
+
+- [How the checker copes with slow targets](/learn/checking)
+- [Every setting and result of the checker](/reference/checker)

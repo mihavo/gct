@@ -1,0 +1,42 @@
+---
+title: "Send every request through one gate"
+description: "How the gate picks a route and what happens to a request on the way."
+sidebarTitle: "Routing"
+---
+
+You run several HTTP services, and each one needs to check who is calling, limit how much they call and log what happened. Writing that into every service means writing it several times, and one service will get it wrong.
+
+The **gate** does this once, in front of all of them. Clients send every request to the gate. Your services, called **upstreams**, handle only the requests that pass.
+
+## Routes
+
+A **route** ties a path prefix to one upstream:
+
+```yaml
+routes:
+  - name: "users"
+    prefix: "/users"
+    location: "http://localhost:8081"
+```
+
+A request to `/users/42` now goes to the service on port 8081.
+
+### Matching
+
+The longest matching prefix wins, whatever the order in the file. A prefix matches whole path segments, so `/users` matches `/users/42` but not `/users-old`.
+
+The gate removes the prefix before it forwards the request. The upstream sees `/42`, not `/users/42`. If it needs the original path, for example to build links, it can read the prefix from the [`X-Forwarded-Prefix` header](/reference/gate#headers-the-upstream-receives).
+
+## The order of checks
+
+Every request goes through the same steps:
+
+1. The gate gives the request an ID and starts timing it.
+2. It checks the [token](/learn/tokens).
+3. It counts the request toward the [rate limit](/learn/rate-limiting).
+4. It finds the route.
+5. It forwards the request, unless the route's [breaker](/learn/retries-and-breaker) is open.
+
+The first step that fails [answers the request](/reference/gate#answers), and the later ones don't run. So a request with a bad token never uses up the rate limit, while a request to an unknown path does.
+
+The ID is in the gate's log and in the `X-Request-Id` header that the upstream receives. Log it in your services too, and you can follow one request through both logs.

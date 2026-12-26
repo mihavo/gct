@@ -1,0 +1,57 @@
+---
+title: "Why clients exchange a key for a token"
+description: "API keys, tokens and signing keys, and what each one protects."
+sidebarTitle: "Keys and tokens"
+---
+
+The gate has to know who sends each request. The simplest way is an API key in every request. But then every program that handles requests sees a secret that works forever, and the gate has to look the key up in Redis every time.
+
+gct splits this in two. A **client** has a long-lived API key, and exchanges it at the **issuer** for a token that lasts 10 minutes. Only the token goes to the gate.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Issuer
+    participant Gate
+    participant Upstream
+    Client->>Issuer: POST /token with the API key
+    Issuer-->>Client: token, valid for 10 minutes
+    Client->>Gate: request with the token
+    Gate->>Upstream: request with X-Client-Id
+    Upstream-->>Gate: response
+    Gate-->>Client: response
+```
+
+## What you gain
+
+- **A leaked token is worth little.** It stops working after 10 minutes. The key that made it was never in the request.
+- **The gate needs no lookup.** It checks the token's signature with a public key it already has, so [tokens keep working](/learn/failures) when Redis or the issuer is down.
+- **The gate can't make tokens.** Only the issuer has the private key. Someone who breaks into the gate can't sign a token for another client.
+
+## What you give up
+
+A token can't be taken back. If you [revoke an API key](/guides/authentication#revoke-an-api-key), the client can't get new tokens, but the ones it has work until they expire. Ten minutes is the longest that can take.
+
+Clients also have a little more to do. They must ask for a new token before the old one expires.
+
+## Who the client is
+
+The token holds the client's name. The gate passes it to the upstream in `X-Client-Id`, and replaces any value the client sent, so a client can't pretend to be another one.
+
+This protects you only if requests can't go around the gate. Keep your upstreams on a network that clients can't reach.
+
+## Signing keys
+
+The issuer signs tokens with a private key, and publishes the matching public key at [`GET /jwks`](/reference/issuer#get-%2Fjwks). The gate fetches the public keys when it starts, and again every [`jwks_refresh_interval_minutes`](/reference/gate#jwks_refresh_interval_minutes).
+
+Replacing a signing key takes care, because the gate and the issuer learn about it at different times. If the issuer signed with a new key at once, the gate would refuse those tokens until its next fetch. So a new key goes through three stages:
+
+1. **Published.** The gate can fetch it, but the old key still signs.
+2. **Signing.** Once its file is older than [`token_expiration_delay_minutes`](/reference/issuer#token_expiration_delay_minutes), the new key signs. The old one stays published, because tokens it signed are still in use.
+3. **Alone.** After 15 more minutes every old token has expired. The next `POST /token` request stops publishing the old key.
+
+To do this yourself, follow [Replace the signing key](/guides/rotate-signing-key).
+
+<Accordion title="Why did gct choose this?">
+  The decision records have the reasoning: [exchanging keys for tokens](https://github.com/mihavo/gct/blob/main/docs/adr/0062-clients-exchange-their-api-key-for-a-short-lived-signed.md), [the 10-minute lifetime](https://github.com/mihavo/gct/blob/main/docs/adr/0068-a-10-minute-token-a-missing-api-key-is-401-and-the-signing.md), [no Redis lookup in the gate](https://github.com/mihavo/gct/blob/main/docs/adr/0075-the-gate-accepts-tokens-only-with-no-redis-lookup.md) and [publishing a key before it signs](https://github.com/mihavo/gct/blob/main/docs/adr/0069-a-new-key-is-published-first-and-signs-later-and-the-issuer.md).
+</Accordion>

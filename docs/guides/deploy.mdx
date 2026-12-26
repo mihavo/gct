@@ -1,0 +1,124 @@
+---
+title: "Put gct in front of your services"
+description: "Run the gate and the issuer behind TLS with Docker Compose."
+sidebarTitle: "Set up gct with TLS"
+---
+
+At the end of this guide, clients reach your services through the gate over HTTPS. API keys and signing keys survive a restart.
+
+The files are in [`examples/deploy`](https://github.com/mihavo/gct/tree/main/examples/deploy). They run on one machine:
+
+```mermaid
+flowchart LR
+    client[Client] -->|HTTPS| caddy[Caddy]
+    caddy -->|/token| issuer[Issuer]
+    caddy -->|everything else| gate[Gate]
+    gate --> hello[Your service]
+    gate --> redis[(Redis)]
+    issuer --> redis
+```
+
+Only Caddy can be reached from outside. It gets a TLS certificate by itself.
+
+## Before you start
+
+You need Docker with Compose, `curl`, `jq` and `openssl`, and free ports 80 and 443. For a real domain, its DNS must point at the machine, and both ports must be open to the internet.
+
+Read these two limits first, because both come from having a proxy in front of the gate:
+
+- **All clients share one rate limit.** The gate sees every request coming from Caddy. See [Behind a proxy](/learn/rate-limiting#behind-a-proxy).
+- **Many requests at the same moment get `429`,** even with tokens left. A bigger bucket doesn't help. See [Simultaneous requests](/learn/rate-limiting#simultaneous-requests).
+
+<Warning>
+  This setup fits light traffic. Send your expected number of simultaneous requests through it before you depend on it.
+</Warning>
+
+## Set it up
+
+<Steps>
+  <Step title="Get the files">
+    ```bash
+    git clone https://github.com/mihavo/gct.git
+    cd gct/examples/deploy
+    cp .env.example .env
+    ```
+  </Step>
+  <Step title="Fill in .env">
+    Set `REDIS_PASSWORD` to the output of this command:
+
+    ```bash
+    openssl rand -hex 32
+    ```
+
+    Set `DOMAIN` to your domain. Keep `localhost` to try the setup on your own machine. Git ignores `.env`, so the password stays out of the repository.
+  </Step>
+  <Step title="Add your service">
+    `compose.yaml` has a test service called `hello`. Replace it with your own, and don't give it a `ports` entry. Without one, clients can't go around the gate.
+
+    Then change the [route](/learn/routing) in `gate.yml`. Use the service's name in Compose as the host:
+
+    ```yaml gate.yml
+    routes:
+      - name: "hello"
+        prefix: "/hello"
+        location: "http://hello:80"
+    ```
+
+    Don't use `/token` as a prefix. Caddy sends that path to the issuer.
+  </Step>
+  <Step title="Set the rate limit">
+    [`limiter`](/reference/gate#limiter-bucket_size) in `gate.yml` allows 100 requests per second, with bursts of 200, for all clients together. Choose numbers for your total traffic, and [keep the interval short](/learn/rate-limiting#keep-the-interval-short).
+  </Step>
+  <Step title="Start it">
+    ```bash
+    docker compose up --build -d
+    ```
+
+    Compose waits for Redis and the issuer before it starts the gate.
+  </Step>
+  <Step title="Create an API key">
+    ```bash
+    docker compose --profile tools build apikey
+    API_KEY=$(docker compose run --rm -T apikey billing-service)
+    ```
+  </Step>
+  <Step title="Send a request">
+    ```bash
+    TOKEN=$(curl -s -X POST -H "X-API-Key: $API_KEY" https://localhost/token | jq -r .token)
+    curl -H "Authorization: Bearer $TOKEN" https://localhost/hello/
+    ```
+
+    Use your domain in place of `localhost`. With `localhost`, Caddy signs its own certificate, so add `-k` to both `curl` commands.
+  </Step>
+</Steps>
+
+## What your service receives
+
+Two of the [headers](/reference/gate#headers-the-upstream-receives) look different behind a proxy:
+
+- `X-Forwarded-For` holds Caddy's address, not the client's.
+- `X-Forwarded-Proto` is `http`, although the client used HTTPS. A service that redirects `http` to `https` redirects forever. Turn that redirect off, because Caddy already does it.
+
+## Keep the data
+
+| Volume | Holds | If you lose it |
+| --- | --- | --- |
+| `redis-data` | Hashes of the API keys | Every client needs a new API key |
+| `issuer-keys` | Private signing keys | Tokens in use [stop working](/learn/failures#issuer) |
+| `caddy-data` | TLS certificates | Caddy requests new ones |
+
+`docker compose down` keeps the volumes. `docker compose down -v` deletes them.
+
+Redis writes its data to disk about once a second, so a crash can lose the last second. Anyone who can read `issuer-keys` can sign tokens as any client. Encrypt its backups, and keep the files' modification times, because the issuer [uses them](/guides/rotate-signing-key).
+
+## Later changes
+
+- **Settings:** after editing `gate.yml`, run `docker compose restart gate`. Clients can't reach the gate while it restarts.
+- **Signing key:** follow [Replace the signing key](/guides/rotate-signing-key), with these commands for the first two steps:
+
+  ```bash
+  docker compose run --rm issuer keygen
+  docker compose restart issuer
+  ```
+
+- **Problems:** read `docker compose logs gate`, then [Troubleshooting](/guides/troubleshooting).

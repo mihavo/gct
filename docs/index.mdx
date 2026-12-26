@@ -11,7 +11,7 @@ gct is a set of small Go programs that sit around your HTTP services. Each one i
     Checks each request's token, limits how often a caller can send, and forwards the request to the right upstream.
   </Card>
   <Card title="Checker" icon="heart-pulse" href="/checker">
-    Probes a list of targets on a fixed interval and prints a table of the results.
+    Watches whether your services are up and prints a table of the results.
   </Card>
   <Card title="Tailer" icon="list" href="/tailer">
     Follows several log files and prints them as one stream.
@@ -35,12 +35,11 @@ flowchart LR
     checker -.->|log file| tailer
 ```
 
-The gate and the issuer share a Redis server. It holds the hashed API keys and the rate limiter's counts.
-
-The checker and the tailer don't need the other programs. You can point the checker at any URL and the tailer at any log files.
+The gate and the issuer share a Redis server. The checker and the tailer don't need the other programs. You can point the checker at any URL and the tailer at any log files.
 
 ## Where to go next
 
 - [Run the demo](/quickstart) to see all the programs working together.
-- [Set up the gate](/gate) for your own services.
-- [Read why things work the way they do](https://github.com/mihavo/gct/tree/main/docs/adr) in the project's decision records.
+- [Learn how gct works](/learn/routing), one idea at a time.
+- [Put gct in front of your own services](/guides/deploy).
+- [Look up a setting](/reference/gate) or [fix a problem](/guides/troubleshooting).

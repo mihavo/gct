@@ -13,25 +13,63 @@
     "groups": [
       {
         "group": "Get started",
-        "pages": ["index", "quickstart"]
+        "pages": [
+          "index",
+          "quickstart"
+        ]
       },
       {
         "group": "Programs",
-        "pages": ["gate", "issuer", "checker", "tailer"]
+        "pages": [
+          "gate",
+          "issuer",
+          "checker",
+          "tailer"
+        ]
+      },
+      {
+        "group": "Learn",
+        "pages": [
+          "learn/routing",
+          "learn/tokens",
+          "learn/rate-limiting",
+          "learn/retries-and-breaker",
+          "learn/failures",
+          "learn/checking",
+          "learn/log-streams"
+        ]
       },
       {
         "group": "Guides",
-        "pages": ["authentication", "breaker-demo"]
+        "pages": [
+          "guides/authentication",
+          "guides/deploy",
+          "guides/troubleshooting",
+          "guides/rotate-signing-key",
+          "guides/rotate-logs",
+          "guides/breaker-demo"
+        ]
       },
       {
         "group": "Reference",
-        "pages": ["glossary"]
+        "pages": [
+          "reference/gate",
+          "reference/issuer",
+          "reference/checker",
+          "reference/tailer",
+          "reference/apikey",
+          "reference/glossary",
+          "reference/internals"
+        ]
       }
     ]
   },
   "navbar": {
     "links": [
-      { "type": "github", "href": "https://github.com/mihavo/gct" }
+      {
+        "type": "github",
+        "href": "https://github.com/mihavo/gct"
+      }
     ]
   }
 }

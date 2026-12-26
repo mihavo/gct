@@ -1,0 +1,55 @@
+---
+title: "How retries and the breaker work together"
+description: "Retries hide short failures. The breaker stops long ones from spreading."
+sidebarTitle: "Retries and the breaker"
+---
+
+Upstreams fail in two ways. A short failure, such as a restart, is over in a moment, and trying again fixes it. A long failure isn't, and trying again only adds load to a service that is already in trouble.
+
+The gate has a tool for each. **Retries** cover short failures, and the **breaker** covers long ones.
+
+## Retries
+
+The gate tries a request again only when it's sure that the upstream never saw it. All of these must be true:
+
+- The upstream refused the connection.
+- The method is `GET` or `HEAD`.
+- The request has no body.
+
+A timeout doesn't count, because the upstream may already be working on the request. Trying again could do the work twice.
+
+Before each retry the gate waits a random time, up to [`proxy_retry_base_delay`](/reference/gate#routes-proxy_retry_base_delay). The limit doubles each time. The random part keeps many waiting requests from hitting the upstream together when it comes back.
+
+## The breaker
+
+Each route has its own breaker, with three states:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Closed
+    Closed --> Open: too many failures in a row
+    Open --> HalfOpen: open duration is over
+    HalfOpen --> Closed: breaker probe succeeds
+    HalfOpen --> Open: breaker probe fails
+    HalfOpen: Half-open
+```
+
+- **Closed:** requests go through. After [`proxy_breaker_failure_threshold`](/reference/gate#routes-proxy_breaker_failure_threshold) failures in a row, the breaker opens.
+- **Open:** the gate answers `503` right away and leaves the upstream alone.
+- **Half-open:** after [`proxy_breaker_open_duration`](/reference/gate#routes-proxy_breaker_open_duration), the next client request goes through as the **breaker probe**. Until it finishes, other requests still get `503`.
+
+A failure is a connection error, a timeout or a `503` from the upstream. Every other answer is a success, even a `500`: the upstream is running and answered. A request that the client cancels counts as neither.
+
+## Together
+
+The breaker sits outside the retries, so it sees one result per request, however many tries that took.
+
+Take the defaults: 2 retries and a threshold of 5. An upstream stops. Each `GET` request is tried 3 times and then gets `502`. The breaker counts that as one failure. After 5 such requests in a row, 15 tries in all, the breaker opens. For the next 30 seconds clients get their `503` at once, instead of waiting for retries that can't work.
+
+If the upstream comes back before the fifth request, one success sets the count back to zero.
+
+Neither can be turned off. `0` means the default. To see all of this happen, run the [breaker demo](/guides/breaker-demo).
+
+<Accordion title="Why did gct choose this?">
+  The decision records have the reasoning: [what is tried again](https://github.com/mihavo/gct/blob/main/docs/adr/0087-retry-get-and-head-on-refused-connections-only.md), [counting failures in a row](https://github.com/mihavo/gct/blob/main/docs/adr/0089-the-breaker-trips-on-consecutive-failures.md) and [what counts as a failure](https://github.com/mihavo/gct/blob/main/docs/adr/0095-the-breaker-counts-transport-errors-and-503-as-failures.md).
+</Accordion>

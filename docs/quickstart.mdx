@@ -35,7 +35,7 @@ You need Docker with Compose, `curl` and `jq`. Ports 8080, 9090 and 6379 must be
     TOKEN=$(curl -s -X POST -H "X-API-Key: $API_KEY" localhost:9090/token | jq -r .token)
     ```
 
-    A token lasts 10 minutes. Run this step again when it expires.
+    A [token](/learn/tokens) lasts 10 minutes. Run this step again when it expires.
   </Step>
   <Step title="Send a request through the gate">
     ```bash
@@ -77,18 +77,18 @@ docker compose run --rm --entrypoint cat logs-init /logs/gate.log
     done
     ```
 
-    The first requests get `200`. Once the bucket of 10 is empty, the rest get `429`.
+    The first requests get `200`. Once the [bucket](/learn/rate-limiting#buckets) of 10 is empty, the rest get `429`.
   </Accordion>
   <Accordion title="Stop a service">
     ```bash
     docker compose stop billing
     ```
 
-    `billing` turns to `UNREACHABLE` in the checker's table. Start it again with `docker compose start billing`.
+    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table. Start it again with `docker compose start billing`.
   </Accordion>
 </AccordionGroup>
 
-To see the circuit breaker open and close, follow the [breaker demo](/breaker-demo).
+To see the circuit breaker open and close, follow the [breaker demo](/guides/breaker-demo).
 
 ## Stop the demo
 

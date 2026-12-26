@@ -1,0 +1,169 @@
+---
+title: "Gate reference"
+description: "Every setting, variable, answer and log line of the gate."
+sidebarTitle: "Gate"
+---
+
+The gate is `cmd/gate`. It takes no arguments. To set one up, start with the [Gate page](/gate).
+
+## Environment variables
+
+### `REDIS_ADDR`
+
+Required. Address of the Redis server, such as `localhost:6379`. The gate keeps [rate limit buckets](/learn/rate-limiting) there.
+
+### `REDIS_PASSWORD`
+
+Required. Password of the Redis server. Set it to an empty value if there is none.
+
+### `REDIS_DB`
+
+Required. Redis database number, such as `0`.
+
+### `GATE_CONFIG_PATH`
+
+Path of the config file. Default `./configs/gate.yml`.
+
+### `LOG_FILE`
+
+File to append the log to. Without it, the log goes to the terminal. The gate creates the file, but not its directory. See [log streams](/learn/log-streams).
+
+## Settings
+
+Write durations with a unit, such as `500ms`, `3s` or `1m`. The gate ignores a setting whose name it doesn't know, so a misspelled name has no effect and gives no error.
+
+### `server.listen_address`
+
+Text. Default: every address of the machine. The address the gate [listens on](/learn/routing).
+
+### `server.port`
+
+Whole number, 1 to 65535. The port the gate [listens on](/learn/routing). Always set it: without it, the gate picks a random free port.
+
+### `limiter.bucket_size`
+
+Whole number above 0. Required. How many tokens a caller's [bucket](/learn/rate-limiting#buckets) holds.
+
+### `limiter.refill_rate.tokens`
+
+Whole number above 0. Required. How many tokens come [back](/learn/rate-limiting#buckets) per interval.
+
+### `limiter.refill_rate.per`
+
+Duration above 0. Required. Length of the [refill interval](/learn/rate-limiting#buckets).
+
+### `issuer_url`
+
+URL. Required. Base URL of the issuer. The gate adds `/jwks` and fetches the [public keys](/learn/tokens#signing-keys) from there.
+
+### `jwks_refresh_interval_minutes`
+
+Whole number of minutes. Default `60`. How often the gate fetches the [public keys](/learn/tokens#signing-keys) again. `0` or less means the default.
+
+### `routes`
+
+List. At least one [route](/learn/routing) is required.
+
+### `routes.name`
+
+Text. Name of the [route](/learn/routing) in the log and in startup errors.
+
+### `routes.prefix`
+
+Text that starts with `/` and doesn't end with one, such as `/users`. Unique. The [path prefix](/learn/routing#matching) the route matches.
+
+The gate accepts other forms, but they behave differently:
+
+| Value | What matches |
+| --- | --- |
+| `/users` | `/users`, `/users/` and everything below it |
+| `/users/` | `/users/` and everything below it, but not `/users` |
+| `users` | Nothing |
+| `/` or empty | Every path that no longer prefix matches |
+
+### `routes.location`
+
+Absolute URL, such as `http://localhost:8081`. Required. Address of the [upstream](/learn/routing).
+
+### `routes.proxy_upstream_timeout`
+
+Duration. Default `10s`. How long each try waits for the upstream's response headers. Connecting has its own limit of 30 seconds, which you can't change.
+
+This setting and the other `proxy_` settings treat `0` as the default. A negative value stops the gate from starting. See [upstream failures](/learn/retries-and-breaker).
+
+### `routes.proxy_retry_attempts`
+
+Whole number. Default `2`. How many times the gate [tries again](/learn/retries-and-breaker#retries) after the first try.
+
+### `routes.proxy_retry_base_delay`
+
+Duration. Default `100ms`. The longest wait before the first [retry](/learn/retries-and-breaker#retries). The limit doubles with each retry.
+
+### `routes.proxy_breaker_failure_threshold`
+
+Whole number. Default `5`. How many failures in a row open the [breaker](/learn/retries-and-breaker#the-breaker).
+
+### `routes.proxy_breaker_open_duration`
+
+Duration. Default `30s`. How long the [breaker](/learn/retries-and-breaker#the-breaker) stays open.
+
+### Settings with no effect
+
+The gate reads `server.enable_ssl`, `server.health_probe_timeout`, `checker_url` and `health_poll_interval` from the file, but does nothing with them. It always serves plain HTTP.
+
+## Answers
+
+The gate's own errors have a JSON body with one `error` field:
+
+```json
+{ "error": "no auth token present" }
+```
+
+| Status | `error` | Cause |
+| --- | --- | --- |
+| `401` | `no auth token present` | There is no `Authorization: Bearer` header |
+| `401` | `invalid auth token` | The token is expired, damaged or signed with a key the gate doesn't have |
+| `404` | `Requested path ... not found` | No route matches the path |
+| `429` | `Too many requests, try again later` | The caller's bucket is empty |
+| `429` | `Too many retries for rate limiting` | Too many requests from one caller arrived [at the same moment](/learn/rate-limiting#simultaneous-requests) |
+| `500` | `unexpected error` or `error in request: ...` | Something went wrong inside the gate |
+| `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, or the connection broke |
+| `503` | `service unavailable` | The [breaker](/learn/retries-and-breaker#the-breaker) is open, or its breaker probe is still running |
+| `504` | `upstream timed out` | Connecting took too long, or the response headers didn't arrive in time |
+
+A `503` from the breaker has a `Retry-After` header with the open duration in seconds. A `429` has none.
+
+Every other answer comes from the upstream and is passed on as it is, including its own `503`.
+
+## Headers the upstream receives
+
+| Header | Value |
+| --- | --- |
+| `X-Client-Id` | Name of the [client](/learn/tokens) |
+| `X-Request-Id` | The request ID from the gate's log |
+| `X-Forwarded-Prefix` | The prefix the gate removed |
+| `X-Forwarded-For` | Address of the caller |
+| `X-Forwarded-Host` | Host the caller asked for |
+| `X-Forwarded-Proto` | Always `http`, because the gate serves plain HTTP |
+
+The gate sets these itself and replaces what the client or a proxy sent. It removes `Authorization` and `X-API-Key`.
+
+## Log lines
+
+| Message | Meaning |
+| --- | --- |
+| `Request Details:` | One per request, with its ID, method, path, status and duration |
+| `bucket state` | One per counted request, with the caller's address and remaining tokens |
+| `circuit breaker state changed` | A route's breaker changed, with the old and new state |
+| `upstream unreachable` | Sent with a `502`. `err` has the cause. |
+| `upstream request failed` | Sent with a `502`. The connection broke. |
+| `upstream timed out` | Sent with a `504` |
+| `rate limiter failed` | Redis didn't answer, and the request [went through](/learn/failures#redis) |
+| `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
+| `panic while serving request` | Sent with a `500` |
+
+The log doesn't say why a `401` or `429` was given. The answer's `error` field does.
+
+## Stopping
+
+The gate stops on `Ctrl+C` or `SIGTERM`. It takes no new requests and gives the running ones up to 8 seconds to finish.

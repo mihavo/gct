@@ -1,44 +1,19 @@
 ---
 title: "Gate"
-description: "The reverse proxy between your clients and your upstreams."
+description: "The program between your clients and your upstreams."
 ---
 
-The gate forwards each request to the upstream of the matching route. Before that, it checks the client's token and the caller's rate limit.
-
-## What happens to a request
-
-1. The gate gives the request a new ID and logs it when it's done.
-2. It checks the token in the `Authorization: Bearer` header. Without a valid one, the answer is `401`.
-3. It takes one token from the caller's rate limit bucket. If the bucket is empty, the answer is `429`.
-4. It finds the route. If no prefix matches, the answer is `404`.
-5. It forwards the request, unless the route's circuit breaker is open.
-
-Because of this order, a request to an unknown path still needs a valid token and still counts toward the rate limit.
+The gate checks each request's [token](/learn/tokens), applies the caller's [rate limit](/learn/rate-limiting) and forwards the request to the upstream of the matching [route](/learn/routing). When an upstream fails, [retries and a breaker](/learn/retries-and-breaker) limit the damage.
 
 ## Run it
 
-The gate needs Redis and a running [issuer](/issuer). It doesn't start if it can't reach both.
+The gate needs Redis and a running [issuer](/issuer), and it [doesn't start](/learn/failures#why-the-gate-refuses-to-start) without them.
 
-```bash
-REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
-  go run ./cmd/gate
-```
-
-| Variable | Required | Meaning |
-| --- | --- | --- |
-| `REDIS_ADDR` | yes | Redis address, such as `localhost:6379` |
-| `REDIS_PASSWORD` | yes | Redis password. Set it to an empty value if there is none. |
-| `REDIS_DB` | yes | Redis database number |
-| `GATE_CONFIG_PATH` | no | Config file. Default `./configs/gate.yml`. |
-| `LOG_FILE` | no | File to append the log to, in place of the terminal |
-
-The gate stops on `Ctrl+C` or `SIGTERM`. It stops taking new requests and gives the running ones up to 8 seconds to finish.
-
-## Configure it
+Put your routes in `configs/gate.yml`:
 
 ```yaml gate.yml
 server:
-  listen_address: "0.0.0.0"
+  listen_address: "localhost"
   port: 8080
 
 limiter:
@@ -54,103 +29,21 @@ routes:
   - name: "users"
     prefix: "/users"
     location: "http://localhost:8081"
-    proxy_upstream_timeout: 3s
 ```
 
-| Setting | Meaning |
-| --- | --- |
-| `server.listen_address`, `server.port` | Where the gate listens |
-| `limiter` | The [rate limit](#rate-limiting) |
-| `issuer_url` | Base URL of the issuer. The gate adds `/jwks` to fetch its public keys. |
-| `jwks_refresh_interval_minutes` | How often the gate fetches the public keys again, in whole minutes |
-| `routes` | The [routes](#routes). At least one is required. |
+Then start it:
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/gate
+```
 
 <Warning>
-  The gate serves plain HTTP. The config files have an `enable_ssl` setting, but nothing uses it yet. Put a TLS proxy in front of the gate if clients reach it over a network you don't trust.
+  The gate serves plain HTTP. Put a TLS proxy in front of it if clients reach it over a network you don't trust. The [setup guide](/guides/deploy) does this.
 </Warning>
 
-## Routes
+## Next
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `name` | | Name used in the log |
-| `prefix` | | Path prefix to match, such as `/users`. Each one must be unique. |
-| `location` | | Absolute URL of the upstream |
-| `proxy_upstream_timeout` | `10s` | How long each try waits for the upstream's response headers. Connecting has its own limit of 30 seconds, which you can't change. |
-| `proxy_retry_attempts` | `2` | How many times to try again after the first try |
-| `proxy_retry_base_delay` | `100ms` | Longest wait before the first retry |
-| `proxy_breaker_failure_threshold` | `5` | Failures in a row that open the breaker |
-| `proxy_breaker_open_duration` | `30s` | How long the breaker stays open |
-
-For the `proxy_` settings, `0` means the default, so you can't turn retries or the breaker off with it. A negative value stops the gate from starting.
-
-### Matching
-
-The longest matching prefix wins, and a prefix matches whole path segments only. `/users` matches `/users` and `/users/42`, but not `/users-old`.
-
-The gate removes the prefix before it forwards. With the route above, `/users/42` reaches the upstream as `/42`.
-
-### Headers the upstream receives
-
-| Header | Value |
-| --- | --- |
-| `X-Client-Id` | The client's name. A value sent by the client is replaced. |
-| `X-Request-Id` | The request ID from the gate's log. A value sent by the client is replaced. |
-| `X-Forwarded-Prefix` | The prefix the gate removed |
-| `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` | The caller's address, and the original host and scheme |
-
-The gate removes `Authorization` and `X-API-Key`, so upstreams never see a token or a key.
-
-## Rate limiting
-
-Each caller has a bucket of tokens. A caller is an IP address, not a client. One client on three machines gets three buckets, and clients behind one shared address share a bucket.
-
-| Setting | Meaning |
-| --- | --- |
-| `limiter.bucket_size` | The most requests a caller can send at once |
-| `limiter.refill_rate.tokens` | How many tokens come back per interval |
-| `limiter.refill_rate.per` | Length of the interval, such as `1s` |
-
-Tokens come back only for whole intervals since the caller's last allowed request. With `per: 1m`, a caller with an empty bucket waits the full minute.
-
-The buckets live in Redis, so several gates that share a Redis server also share the limit. If Redis fails while the gate is running, the gate logs an error and lets requests through.
-
-<Note>
-  Don't put a proxy that hides client addresses in front of the gate without thinking about the limit. The gate uses the address of the connection, not `X-Forwarded-For`, so everyone behind the proxy counts as one caller.
-</Note>
-
-## Retries
-
-The gate tries again only when all of these are true:
-
-- The method is `GET` or `HEAD`.
-- The request has no body.
-- The upstream refused the connection, so it never saw the request.
-
-Before each retry the gate waits a random time, up to `proxy_retry_base_delay`. That limit doubles with each retry.
-
-## Circuit breaker
-
-Each route has a breaker that stops sending requests to an upstream that keeps failing.
-
-- **Closed:** requests go through. After `proxy_breaker_failure_threshold` failures in a row, the breaker opens.
-- **Open:** the gate answers `503` without calling the upstream. The `Retry-After` header holds the open duration in seconds.
-- **Half-open:** after `proxy_breaker_open_duration`, the gate lets one client request through as the breaker probe. Until that request finishes, the others still get `503`. If it succeeds, the breaker closes. If it fails, the breaker opens again.
-
-A failure is a connection error, a timeout, or a `503` from the upstream. Any other answer counts as a success, including other `5xx` codes. All tries of one request count as one result, and a request that the client cancels doesn't count.
-
-The gate logs each change as `circuit breaker state changed`, with the route and both states.
-
-## Errors
-
-The gate's own errors have a JSON body with one `error` field.
-
-| Status | Cause |
-| --- | --- |
-| `401` | The token is missing, invalid or expired |
-| `404` | No route matches the path |
-| `429` | The caller's bucket is empty, or the caller sent too many requests at the same moment for the gate to count. There is no `Retry-After` header. |
-| `500` | Something unexpected went wrong in the gate |
-| `502` | The upstream refused the connection, its name doesn't resolve, or the connection broke |
-| `503` | The route's breaker is open, or half-open with a breaker probe still running. An upstream's own `503` is passed on as it is. |
-| `504` | Connecting to the upstream took too long, or it didn't send response headers in time |
+- [Send a request as a client](/guides/authentication)
+- [Put gct in front of your services](/guides/deploy)
+- [Every setting and answer of the gate](/reference/gate)
