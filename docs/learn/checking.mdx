@@ -42,9 +42,9 @@ The [breaker](/learn/retries-and-breaker#the-breaker) finds out that an upstream
 
 The checker sends its own requests, so no client has to fail first. The gate regularly asks it which upstreams are healthy. This happens in the background, so your requests never wait for it.
 
-<Tip>
+<Check>
   **Turn it on with [`checker_url`](/reference/gate#checker_url).** It's already on in the [demo](/quickstart) and in the repository's `configs/gate.yml`. In your own config, set `checker_url` in the gate and [`server.port`](/reference/checker#server-port) in the checker.
-</Tip>
+</Check>
 
 Each route uses the health of the target with the same name as the route. While that target is unhealthy, the gate answers the route's requests with `503` and leaves the upstream alone. These requests don't count in the breaker.
 
