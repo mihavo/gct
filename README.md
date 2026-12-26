@@ -69,4 +69,4 @@ You need the Go version in [`go.mod`](go.mod). Run the tests from the root of th
 go test -race ./...
 ```
 
-The code of each program is in its own folder in `cmd/`, and its default config file is in `configs/`.
+Each program has a small `main.go` in its own folder in `cmd/`, and a default config file in `configs/`. The rest of the code is in `internal/`.
