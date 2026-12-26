@@ -69,4 +69,4 @@ You need the Go version in [`go.mod`](go.mod). Run the tests from the root of th
 go test -race ./...
 ```
 
-Each program starts from its own folder in `cmd/` and reads its settings from a YAML file in `configs/`.
+The code of each program is in its own folder in `cmd/`, and its default config file is in `configs/`.
