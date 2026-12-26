@@ -166,8 +166,8 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `circuit breaker state changed` | A route's breaker changed, with the old and new state |
 | `route is unhealthy` | The checker reports the route's target as unhealthy. The gate answers its requests with `503`. |
 | `route is healthy` | The route's target is healthy again, or is back in the checker's answer |
-| `route health is unknown` | The checker doesn't know the target's health any more, for example after a restart. Requests go through. |
-| `checker reports no health for route` | The checker has no target with the route's name. Requests go through. |
+| `route health is unknown` | The checker doesn't know the target's health any more, for example after a restart. Health no longer stops the route's requests. |
+| `checker reports no health for route` | The checker has no target with the route's name. Health doesn't stop the route's requests. |
 | `polling the checker failed` | The gate got no usable answer from the checker. `err` has the cause. Logged once, until polling works again. |
 | `polling the checker works again` | The checker answered after a failure |
 | `upstream unreachable` | Sent with a `502`. `err` has the cause. |

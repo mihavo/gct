@@ -50,7 +50,7 @@ If the upstream comes back before the fifth request, one success sets the count 
 
 A gate that [uses a checker](/learn/checking#health-in-the-gate) can turn requests away before they reach the breaker. The breaker doesn't see those, so its state and its count stay as they were.
 
-Neither can be turned off. Zero means the default. To see a breaker open and close, run the [breaker demo](/guides/breaker-demo). It shows no retries: the name of a stopped container no longer resolves, and that isn't a refused connection.
+Neither retries nor the breaker can be turned off. Zero means the default. To see a breaker open and close, run the [breaker demo](/guides/breaker-demo). It shows no retries: the name of a stopped container no longer resolves, and that isn't a refused connection.
 
 <Accordion title="Why did gct choose this?">
   The decision records have the reasoning: [what is tried again](https://github.com/mihavo/gct/blob/main/docs/adr/0087-retry-get-and-head-on-refused-connections-only.md), [counting failures in a row](https://github.com/mihavo/gct/blob/main/docs/adr/0089-the-breaker-trips-on-consecutive-failures.md) and [what counts as a failure](https://github.com/mihavo/gct/blob/main/docs/adr/0095-the-breaker-counts-transport-errors-and-503-as-failures.md).

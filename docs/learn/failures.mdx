@@ -38,7 +38,9 @@ If the gate [uses a checker](/learn/checking#health-in-the-gate), the `503` can 
 
 ## Checker
 
-This matters only if the gate [uses the checker's health](/learn/checking#health-in-the-gate). When the checker stops, gets stuck or can't be reached, the gate logs `polling the checker failed` once and keeps the last answer for three [poll intervals](/reference/gate#health_poll_interval). After that it forwards every request, as if there were no checker. A route whose target was unhealthy gets its requests again, and its breaker takes over.
+This matters only if the gate [uses the checker's health](/learn/checking#health-in-the-gate). When the checker stops or can't be reached, the gate logs `polling the checker failed` once and [trusts the last answer a little longer](/learn/checking#health-in-the-gate). After that it works as if there were no checker. A route whose target was unhealthy gets its requests again, and its breaker takes over.
+
+A checker that runs but gets stuck takes longer to notice. It keeps serving its last results until it [answers `503`](/reference/checker#get-%2Fhealth), and only then do the gate's polls fail.
 
 A gate that starts without its checker forwards everything until the first answer arrives.
 
