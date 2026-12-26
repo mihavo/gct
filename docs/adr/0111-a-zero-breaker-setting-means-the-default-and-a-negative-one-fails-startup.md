@@ -1,6 +1,6 @@
 # ADR-0111: A zero breaker setting means the default, and a negative one fails startup
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0143](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) (a zero open duration is written `0s`)
 - Date: 2026-12-20
 - Component: gateway
 - Related: [ADR-0097](0097-the-breaker-is-set-per-route-with-a-default.md), [ADR-0098](0098-the-breaker-defaults-to-5-failures-and-30-s-open.md), [ADR-0110](0110-the-breaker-settings-are-named-proxy-breaker.md)

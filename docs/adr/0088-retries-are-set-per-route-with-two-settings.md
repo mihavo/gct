@@ -1,6 +1,6 @@
 # ADR-0088: Retries are set per route with two settings
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0143](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) (a zero delay is written `0s`)
 - Date: 2026-12-06
 - Component: gateway
 - Related: [ADR-0085](0085-a-route-without-a-timeout-gets-10-s.md), [ADR-0087](0087-retry-get-and-head-on-refused-connections-only.md)

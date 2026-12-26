@@ -1,6 +1,6 @@
 # ADR-0085: A route without a timeout gets 10 s
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0143](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) (a zero timeout is written `0s`)
 - Date: 2026-12-06
 - Component: gateway
 - Related: [ADR-0084](0084-each-route-has-its-own-transport-with-a-header-timeout.md)
