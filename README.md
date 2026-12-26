@@ -1,67 +1,72 @@
 # gct
 
-gct is three Go programs in one module that work as one system. The gate
-routes and protects traffic to your services, the checker probes them and shows
-how each one is doing, and the tailer shows what both are doing in one live log
-stream.
+gct is a set of small Go programs that protect, watch and log the HTTP services you run.
 
-## Gate
+| Program | What it does |
+| --- | --- |
+| [Gate](https://gct.mintlify.site/gate) | Checks and limits requests, then forwards them to your services |
+| [Issuer](https://gct.mintlify.site/issuer) | Exchanges a client's API key for a short-lived token |
+| [Checker](https://gct.mintlify.site/checker) | Watches whether your services are up |
+| [Tailer](https://gct.mintlify.site/tailer) | Shows several log files as one live stream |
 
-A reverse proxy in front of your services.
-
-- Routing by path prefix to upstream URLs from a config file
-- One log line per request, with a request ID, status and duration
-- Graceful shutdown that lets in-flight requests finish
-- Middleware chain with panic recovery
-- Per-caller rate limiting with a token bucket
-- Authentication with API keys and signed tokens, with background key refresh
-- Per-upstream timeouts, retries with backoff and jitter, and a circuit breaker
-- Can poll the checker and answer 503 for a route whose target is unhealthy
-
-## Checker
-
-An uptime poller for a list of targets.
-
-- Checks every target on a fixed interval, each with a timeout
-- A bounded worker pool, so one hanging target can't delay the others
-- Prints a results table, and can serve each target's health over HTTP
-
-## Tailer
-
-A live view of several log sources at once.
-
-- Follows several files as they grow and merges them into one stream
-- Prefixes each line with its source
-- Survives log rotation by rename
-
-## Running
-
-Run the gate demo with `docker compose up --build` in `examples/compose`,
-and run the tests with `go test -race ./...`.
-
-### API keys
-
-Every request to the gate needs a signed token in an
-`Authorization: Bearer` header, and a client gets that token by exchanging its
-API key at the issuer. Create a key for a client with the `apikey` service,
-which prints the key once and stores only its hash in Redis:
-
-```bash
-docker compose run --rm apikey billing-service
+```mermaid
+flowchart LR
+    client[Client] -->|API key| issuer[Issuer]
+    issuer -->|token| client
+    client -->|request and token| gate[Gate]
+    gate -->|public keys| issuer
+    gate --> upstreams[Your services]
+    checker[Checker] -->|target probes| upstreams
+    gate -.->|health, optional| checker
+    gate -.->|log file| tailer[Tailer]
+    checker -.->|log file| tailer
 ```
 
-Exchange the key for a token by sending it in the `X-API-Key` header to the
-issuer's `POST /token`. The issuer answers `201` with the token in the `token`
-field and its expiry as a Unix time in `expiresAt`. A token lasts 10 minutes,
-so the client asks for a new one when it runs out:
+The gate and the issuer work together and share a Redis server. The checker and the tailer also work on their own.
+
+To set up gct for your own services, look up a setting or fix a problem, see the [Docs](https://gct.mintlify.site).
+
+## Quick start
+
+The demo runs every program in front of six small test services. You need Docker with Compose, `curl` and `jq`, and free ports 8080, 9090 and 6379.
+
+1. Start the demo:
+
+   ```bash
+   git clone https://github.com/mihavo/gct.git
+   cd gct/examples/compose
+   docker compose up --build -d
+   ```
+
+2. Create an API key for a client called `billing-service`:
+
+   ```bash
+   docker compose --profile tools build apikey
+   API_KEY=$(docker compose run --rm -T apikey billing-service)
+   ```
+
+3. Exchange the key for a token, which lasts 10 minutes:
+
+   ```bash
+   TOKEN=$(curl -s -X POST -H "X-API-Key: $API_KEY" localhost:9090/token | jq -r .token)
+   ```
+
+4. Send a request through the gate:
+
+   ```bash
+   curl -H "Authorization: Bearer $TOKEN" localhost:8080/users/
+   ```
+
+The `users` service answers with the request it received. It includes `X-Client-Id: billing-service`, which the gate added.
+
+Run `docker compose logs -f tailer` to watch the logs, and `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
+
+## Development
+
+You need the Go version in [`go.mod`](go.mod). Run the tests from the root of the repository:
 
 ```bash
-curl -X POST -H "X-API-Key: <key>" localhost:9090/token
+go test -race ./...
 ```
 
-Then send the token with each request to the gate. The upstream receives
-the client's name in `X-Client-Id` and never sees the key or the token:
-
-```bash
-curl -H "Authorization: Bearer <token>" localhost:8080/users/
-```
+Each program starts from its own folder in `cmd/` and reads its settings from a YAML file in `configs/`.
