@@ -47,7 +47,14 @@ Set the bucket for all your traffic together in that case. Your upstreams see th
 
 The gate can also answer `429` when the bucket isn't empty. Counting a request means reading the bucket from Redis and writing it back. If another request from the same caller changes the bucket in between, the gate tries again, up to five times. After that it refuses the request with `Too many retries for rate limiting`.
 
-A few requests at a time rarely hit this. Many at once do: in a test with a bucket of 500, one caller sent 200 requests at the same moment and only 13 got through.
+It doesn't take many. In a test, one caller sent 100 requests through the [TLS setup](/guides/deploy), always with tokens left in its bucket:
+
+| Requests at the same moment | Refused |
+| --- | --- |
+| 2 | None |
+| 5 | About 5% |
+| 10 | About 25% |
+| 25 | 24% to 39% |
 
 A bigger bucket doesn't help. The only cure is fewer requests at the same moment from one address. This matters most behind a proxy, where all clients are one caller.
 

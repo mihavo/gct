@@ -27,10 +27,10 @@ You need Docker with Compose, `curl`, `jq` and `openssl`, and free ports 80 and 
 Read these two limits first, because both come from having a proxy in front of the gate:
 
 - **All clients share one rate limit.** The gate sees every request coming from Caddy. See [Behind a proxy](/learn/rate-limiting#behind-a-proxy).
-- **Many requests at the same moment get `429`,** even with tokens left. A bigger bucket doesn't help. See [Simultaneous requests](/learn/rate-limiting#simultaneous-requests).
+- **Many requests at the same moment get `429`,** even with tokens left. In a test, 10 at once lost about a quarter of the requests. A bigger bucket doesn't help. See [Simultaneous requests](/learn/rate-limiting#simultaneous-requests).
 
 <Warning>
-  This setup fits light traffic. Send your expected number of simultaneous requests through it before you depend on it.
+  This setup fits light traffic, with a few requests at the same moment. Try it with your own traffic before you depend on it.
 </Warning>
 
 ## Set it up
