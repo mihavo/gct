@@ -1,0 +1,45 @@
+---
+title: "What gct is"
+description: "Programs that protect, watch and log the HTTP services you run."
+sidebarTitle: "Overview"
+---
+
+gct is a set of small Go programs that sit around your HTTP services. Each one is a separate program with its own YAML config file.
+
+<Columns cols={2}>
+  <Card title="Gate" icon="shield" href="/gate">
+    Checks each request's token, limits how often a caller can send, and forwards the request to the right upstream.
+  </Card>
+  <Card title="Checker" icon="heart-pulse" href="/checker">
+    Watches whether your services are up and prints a table of the results.
+  </Card>
+  <Card title="Tailer" icon="list" href="/tailer">
+    Follows several log files and prints them as one stream.
+  </Card>
+  <Card title="Issuer" icon="key" href="/issuer">
+    Exchanges a client's API key for a short-lived signed token that the gate accepts.
+  </Card>
+</Columns>
+
+## How they fit together
+
+```mermaid
+flowchart LR
+    client[Client] -->|API key| issuer[Issuer]
+    issuer -->|token| client
+    client -->|request and token| gate[Gate]
+    gate -->|public keys| issuer
+    gate --> upstreams[Upstreams]
+    checker[Checker] -->|target probes| upstreams
+    gate -.->|log file| tailer[Tailer]
+    checker -.->|log file| tailer
+```
+
+The gate and the issuer share a Redis server. The checker and the tailer don't need the other programs. You can point the checker at any URL and the tailer at any log files.
+
+## Where to go next
+
+- [Run the demo](/quickstart) to see all the programs working together.
+- [Learn how gct works](/learn/routing), one idea at a time.
+- [Put gct in front of your own services](/guides/deploy).
+- [Look up a setting](/reference/gate) or [fix a problem](/guides/troubleshooting).

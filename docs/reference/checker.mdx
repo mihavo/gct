@@ -1,0 +1,114 @@
+---
+title: "Checker reference"
+description: "Every setting, variable, result and endpoint of the checker."
+sidebarTitle: "Checker"
+---
+
+The checker is `cmd/checker`. It takes no arguments. To set one up, start with the [Checker page](/checker).
+
+## Environment variables
+
+### `CHECKER_CONFIG_PATH`
+
+Path of the config file. Default `./configs/checker.yml`.
+
+### `LOG_FILE`
+
+File to append the [table](#results) and the log to. Without it, they go to the terminal. The checker creates the file, but not its directory. See [log streams](/learn/log-streams).
+
+### `TZ`
+
+Time zone of the times in the [table](#results), such as `Europe/Athens`. Without it, the checker uses the machine's.
+
+## Settings
+
+Write durations with a unit, such as `500ms` or `2s`. The checker ignores a setting whose name it doesn't know.
+
+### `interval`
+
+Duration above 0. Required. Time between two rounds of [target probes](/learn/checking), and between two tables.
+
+### `timeout`
+
+Duration above 0. Required. How long one [target probe](/learn/checking) can take.
+
+### `workers`
+
+Whole number above 0. Required. How many target probes can run [at the same time](/learn/checking#slow-targets).
+
+### `failure_threshold`
+
+Whole number, 0 or more. Default `2`. How many target probes in a row must fail before a target is [unhealthy](/learn/checking#health). `0` means the default. It changes only `GET /health`, not the table.
+
+### `targets`
+
+List. At least one [target](/learn/checking) is required.
+
+### `targets.name`
+
+Text. Unique. Name of the [target](/learn/checking) in the table and in `GET /health`.
+
+### `targets.url`
+
+Absolute URL of the [target](/learn/checking). The checker sends a `GET` request to it and follows redirects. A wrong URL doesn't stop the checker from starting. It shows up as a [result](#results).
+
+### `targets.expected_status`
+
+Whole number, such as `200`. The status code that counts as `OK`. Without it, no [target probe](/learn/checking) ever succeeds.
+
+### `server.port`
+
+Whole number, 1 to 65535. Turns on [`GET /health`](#get-%2Fhealth) on this port, which serves each target's [health](/learn/checking#health). Without it, or with `0`, the checker serves nothing.
+
+### `server.listen_address`
+
+Text. Default: every address of the machine. The address that `GET /health` listens on. See [health](/learn/checking#health).
+
+### Settings with no effect
+
+The checker reads `server.enable_ssl` and `server.health_probe_timeout`, but does nothing with them.
+
+## Results
+
+In a terminal the checker redraws the table in place and colors the rows. In a file it adds a new table each time.
+
+```text
+round at 2026-12-24 19:30:02
+TARGET   STATUS  EXPECTED  RESULT       DURATION  ERROR
+billing  -       200       UNREACHABLE  1.204ms   Get "http://localhost:8086/": dial tcp ...
+users    200     200       OK           812µs     
+2 targets, 1 ok, 1 not ok
+```
+
+| Result | Meaning |
+| --- | --- |
+| `OK` | The status code is the expected one |
+| `FAIL` | The target answered with another status code |
+| `TIMEOUT` | No answer within `timeout` |
+| `UNREACHABLE` | The checker couldn't connect, for example because the name doesn't resolve or the port is closed |
+| `INVALID` | The target's `url` can't be parsed |
+| `ERROR` | Any other failure, such as a `url` without `http://` or `https://` |
+| `PENDING` | No target probe has finished yet |
+
+## Endpoints
+
+### `GET /health`
+
+Returns the [health](/learn/checking#health) of every target, in the order of the config file:
+
+```json
+{
+  "targets": [
+    { "name": "users", "health": "healthy" },
+    { "name": "billing", "health": "unknown" }
+  ]
+}
+```
+
+`health` is `healthy`, `unhealthy` or `unknown`. The answer is `200` even when targets are unhealthy.
+
+The answer is `503` with the error `no recent probe results` when the checker hasn't finished any target probe for longer than `timeout` plus three times `interval`.
+
+<Warning>
+  The endpoint has no authentication and shows the names of your targets. Don't expose it outside your private network.
+</Warning>

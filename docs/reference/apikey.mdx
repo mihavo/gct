@@ -1,0 +1,13 @@
+---
+title: "apikey reference"
+description: "The command that creates API keys."
+sidebarTitle: "apikey"
+---
+
+### `apikey <name>`
+
+Creates an [API key](/learn/tokens) for the client `<name>`, stores its SHA-256 hash in Redis and prints the key once. The key goes to standard output and everything else to standard error, so you can capture the key in a variable.
+
+It needs the same `REDIS_ADDR`, `REDIS_PASSWORD` and `REDIS_DB` as the [gate](/reference/gate#environment-variables).
+
+Running it again with the same name adds a second key and leaves the first one working. Keys don't expire. No command lists or revokes them, but you can [delete a key's hash](/guides/authentication#revoke-an-api-key) from Redis.

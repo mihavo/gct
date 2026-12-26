@@ -1,0 +1,76 @@
+---
+title: "Keep one caller from using everything"
+description: "How the gate counts requests, and when it refuses one."
+sidebarTitle: "Rate limiting"
+---
+
+One script with a bug can send thousands of requests a second. Without a limit, your upstreams slow down for everyone.
+
+The gate limits each **caller**. A caller is an IP address, not a client. One client on three machines is three callers, and several clients behind one shared address are a single caller.
+
+## Buckets
+
+Each caller has a bucket of tokens. These have nothing to do with the [tokens clients sign in with](/learn/tokens). Every request takes one out. When the bucket is empty, the gate answers `429`.
+
+```yaml
+limiter:
+  bucket_size: 10
+  refill_rate:
+    tokens: 1
+    per: 1s
+```
+
+Here a caller can send 10 requests in a row, and then one per second. [`bucket_size`](/reference/gate#limiter-bucket_size) sets the burst, and `refill_rate` sets the steady speed.
+
+The buckets are in Redis. Several gates that use the same Redis server share one limit.
+
+### Keep the interval short
+
+Tokens come back only when a whole interval has passed since the caller's last allowed request. A caller that sends more often than that gets nothing back until its bucket is empty.
+
+So `100` tokens per `1s` and `1` token per `10ms` aren't the same, although both add up to 100 per second. This is what a simulated caller got in one minute, with a bucket of 200:
+
+| Evenly spaced traffic | `100` per `1s` | `1` per `10ms` |
+| --- | --- | --- |
+| 10 requests per second | 6% refused | None refused |
+| 50 requests per second | 31% refused | None refused |
+
+Choose the smallest number of [`tokens`](/reference/gate#limiter-refill_rate-tokens) and the shortest [`per`](/reference/gate#limiter-refill_rate-per) that give the speed you want.
+
+### Leave room for uneven traffic
+
+Real requests don't arrive evenly spaced. Two that come close together earn no token between them, so the gate starts to refuse requests before traffic reaches the refill speed. This is the same simulated caller with `1` per `10ms`, sending at random moments for an hour:
+
+| Average traffic | Refused |
+| --- | --- |
+| 60 requests per second | None |
+| 70 requests per second | 1% |
+| 80 requests per second | 13% |
+| 90 requests per second | 22% |
+
+With `tokens: 1`, set the refill speed to at least one and a half times the average traffic you want to allow.
+
+## Behind a proxy
+
+The gate uses the address of the connection and ignores `X-Forwarded-For`. If a TLS proxy or load balancer stands in front of it, every request comes from the proxy's address. **All your clients then share one bucket**, and one busy client can use it up for the rest.
+
+Set the bucket for all your traffic together in that case. Your upstreams see the proxy's address too.
+
+## Simultaneous requests
+
+The gate can also answer `429` when the bucket isn't empty. Counting a request means reading the bucket from Redis and writing it back. If another request from the same caller changes the bucket in between, the gate tries again, up to five times. After that it refuses the request with `Too many retries for rate limiting`.
+
+It doesn't take many. In a test, one caller sent 100 requests through the [TLS setup](/guides/deploy), always with tokens left in its bucket:
+
+| Requests at the same moment | Refused |
+| --- | --- |
+| 2 | None |
+| 5 | About 5% |
+| 10 | About 25% |
+| 25 | 24% to 39% |
+
+A bigger bucket doesn't help. The only cure is fewer requests at the same moment from one address. This matters most behind a proxy, where all clients are one caller.
+
+<Accordion title="Why did gct choose this?">
+  The decision records have the reasoning: [the token bucket](https://github.com/mihavo/gct/blob/main/docs/adr/0039-token-bucket-with-whole-interval-refill.md), [keeping the counts in Redis](https://github.com/mihavo/gct/blob/main/docs/adr/0040-limiter-state-lives-only-in-redis.md) and [trying again after a conflict](https://github.com/mihavo/gct/blob/main/docs/adr/0041-watch-multi-exec-from-go-instead-of-a-lua-script.md).
+</Accordion>

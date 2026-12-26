@@ -1,0 +1,24 @@
+---
+title: "See the circuit breaker work"
+description: "Stop an upstream and watch its breaker open, let a breaker probe through and close again."
+sidebarTitle: "Breaker demo"
+---
+
+A script in the demo takes the `orders` route's [circuit breaker](/learn/retries-and-breaker#the-breaker) through all of its states. It needs the [demo](/quickstart) to be running, and `curl` and `jq` on your machine.
+
+```bash
+docker compose --profile tools build apikey
+./breaker-demo.sh
+```
+
+Run both commands in `examples/compose`. You can skip the first one if you already built the `apikey` image in the quickstart. The script:
+
+1. Creates an API key for a client called `breaker-demo` and gets a token.
+2. Sends a request to `orders` to show that the breaker is closed.
+3. Stops `orders` and sends requests until the breaker opens.
+4. Waits until the open duration is over and starts `orders` again.
+5. Sends one more request, the breaker probe, which closes the breaker.
+
+At the end it prints the state changes from the gate's log, deletes its API key and leaves `orders` running.
+
+The demo uses a threshold of 3 failures and an open duration of 10 seconds, so the run is short. You can change both in `examples/compose/gate.yml`, and then restart the gate with `docker compose restart gate`. Keep the threshold below 10, because the script gives up after 10 requests.

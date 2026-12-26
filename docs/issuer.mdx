@@ -1,0 +1,27 @@
+---
+title: "Issuer"
+description: "The program that exchanges API keys for tokens."
+---
+
+The issuer looks up a client's API key in Redis and answers with a signed token that the gate accepts. It's the only program that holds the private signing keys. [Why clients exchange a key for a token](/learn/tokens) explains the split.
+
+## Run it
+
+The issuer needs the same Redis server as the gate. The shipped `configs/issuer.yml` works as it is:
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/issuer serve
+```
+
+The first start creates a signing key in `./keys`. Keep that directory private and keep a copy of it.
+
+<Warning>
+  The issuer serves plain HTTP, and clients send it their API keys. Put TLS in front of it on any network you don't trust. The [setup guide](/guides/deploy) does this.
+</Warning>
+
+## Next
+
+- [Create an API key and get a token](/guides/authentication)
+- [Replace the signing key](/guides/rotate-signing-key)
+- [Every command, setting and endpoint of the issuer](/reference/issuer)

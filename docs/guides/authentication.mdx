@@ -1,0 +1,45 @@
+---
+title: "Send requests as a client"
+description: "Create an API key, exchange it for a token and call an upstream through the gate."
+---
+
+At the end of this guide a client can call your upstreams through the gate. You need a running [gate](/gate) and [issuer](/issuer). For the reasons behind the two steps, read [why clients exchange a key for a token](/learn/tokens).
+
+## Create an API key
+
+Run [`apikey`](/reference/apikey) with the client's name, and the same Redis variables as the gate:
+
+```bash
+REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
+  go run ./cmd/apikey billing-service
+```
+
+The key is printed once, so save it right away.
+
+## Get a token
+
+```bash
+TOKEN=$(curl -s -X POST -H "X-API-Key: $API_KEY" localhost:9090/token | jq -r .token)
+```
+
+The answer also has the token's expiry in [`expiresAt`](/reference/issuer#post-%2Ftoken). There is no refresh token. Ask for a new one before the old one runs out.
+
+## Send a request
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" localhost:8080/users/
+```
+
+If the gate answers `401`, get a new token and try once more. If that fails too, see [troubleshooting](/guides/troubleshooting#401).
+
+## Revoke an API key
+
+No command does this yet. If you still have the key, delete its hash from Redis:
+
+```bash
+redis-cli DEL "auth:$(printf %s "$API_KEY" | shasum -a 256 | cut -d' ' -f1)"
+```
+
+If you don't have the key, look for the client's name in the values of the `auth:` entries in Redis.
+
+[Tokens the client already has](/learn/tokens#what-you-give-up) keep working until they expire.

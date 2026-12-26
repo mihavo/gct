@@ -1,0 +1,44 @@
+---
+title: "What keeps working when something fails"
+description: "The effect of losing Redis, the issuer or an upstream."
+sidebarTitle: "When something fails"
+---
+
+The gate depends on Redis, the issuer and your upstreams. Any of them can stop. What clients notice depends on which one, and on whether the gate was already running.
+
+| What stops | Requests with a valid token | New tokens | Starting the gate |
+| --- | --- | --- | --- |
+| Redis | Work, with no rate limit | Fail | Fails |
+| Issuer | Work | Fail | Fails |
+| One upstream | Fail on its route only | Work | Works |
+
+## Redis
+
+The gate uses Redis only to count requests for the [rate limit](/learn/rate-limiting). When Redis fails, the gate waits up to about 200 ms, logs `rate limiter failed` and lets the request through. A few minutes without a limit cost less than refusing all traffic.
+
+The issuer can't work this way. It looks up [API keys](/learn/tokens) in Redis, and letting everyone in would defeat the point. So [`POST /token`](/reference/issuer#post-%2Ftoken) answers `500` or `503` until Redis is back. Clients whose token is still valid notice nothing for up to 10 minutes.
+
+If Redis loses its data, every API key is gone and you have to create new ones. The [setup guide](/guides/deploy) uses a Redis that writes its data to disk.
+
+## Issuer
+
+The gate checks tokens with public keys it already has. If it can't fetch them again, it logs an error and keeps the ones it has. Clients can't get new tokens, so requests start to fail with `401` as tokens expire, within 10 minutes.
+
+If the issuer loses its [signing keys](/learn/tokens#signing-keys), it creates a new one when it starts. Clients notice this twice:
+
+- **New tokens** may not work at first. The gate fetches the keys again when it meets one it doesn't know, but at most once every five minutes. Until then, requests with a new token get `401`. One of them may wait up to a minute and then go through.
+- **Old tokens** stop working once the gate has fetched the new key, even if they haven't expired. Those clients get `401` and need a new token.
+
+## Upstream
+
+Only the route of that upstream is affected. Its requests get `502` or `504`, and then `503` once the [breaker](/learn/retries-and-breaker#the-breaker) opens. The other routes have their own breakers and carry on.
+
+## Why the gate refuses to start
+
+A running gate puts up with a lost Redis or issuer. A starting one doesn't, and stops with an error. Without public keys it would refuse every request, and a wrong address is easier to find when the program doesn't start than when it runs and answers `401`.
+
+Start Redis first, then the issuer, then the gate. The [setup guide](/guides/deploy) does this with Compose health checks.
+
+<Accordion title="Why did gct choose this?">
+  The decision records have the reasoning: [letting requests through without Redis](https://github.com/mihavo/gct/blob/main/docs/adr/0052-the-limiter-fails-open-bounded-by-100-ms.md) and [not starting without the issuer](https://github.com/mihavo/gct/blob/main/docs/adr/0074-the-gate-refuses-to-start-when-the-first-key-set-fetch-fails.md).
+</Accordion>

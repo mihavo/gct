@@ -1,0 +1,9 @@
+{$DOMAIN} {
+	handle /token {
+		reverse_proxy issuer:9090
+	}
+
+	handle {
+		reverse_proxy gate:8080
+	}
+}

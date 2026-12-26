@@ -1,0 +1,41 @@
+---
+title: "How the checker copes with slow targets"
+description: "Target probes, workers and health."
+sidebarTitle: "Checking targets"
+---
+
+You want to know that a service is down before your users tell you. A loop that requests each service in turn works until one of them hangs. Then the loop waits, and you learn nothing about the others.
+
+The **checker** avoids that. It watches a list of **targets**, and sends each one a **target probe** on a fixed interval: a `GET` request, whose status code it compares with the one you expect.
+
+## Slow targets
+
+Three rules keep a slow target from holding up the rest:
+
+- **Workers share the targets.** Several target probes run at the same time, up to [`workers`](/reference/checker#workers).
+- **Every target probe has a limit.** After [`timeout`](/reference/checker#timeout) it's given up as `TIMEOUT`.
+- **One target probe per target.** If the last one is still running when the next round starts, the checker skips that target. They never pile up.
+
+There is one limit. If as many targets hang as there are workers, every worker is busy, and the other targets wait until a target probe times out. Set `workers` higher than the number of targets you expect to hang at once.
+
+## The table and the round
+
+The checker prints a [table](/reference/checker#results) once per interval, with the latest result of each target. It doesn't wait for running target probes, so a slow target shows its previous result, or `PENDING` if it has none.
+
+## Health
+
+One failed target probe doesn't mean much. A network can drop a single request. The table shows it, but programs that act on the result need something steadier.
+
+So the checker also keeps each target's **health**, and can serve it at [`GET /health`](/reference/checker#get-%2Fhealth):
+
+- **Unknown:** the checker hasn't seen enough yet. Every target starts here.
+- **Healthy:** a target probe got the expected status. One is enough.
+- **Unhealthy:** [`failure_threshold`](/reference/checker#failure_threshold) target probes in a row failed, 2 by default.
+
+A target keeps its health until one of these rules changes it. A healthy target that fails once is still healthy.
+
+If the checker itself gets stuck, old answers would look like good news. So `GET /health` answers `503` when no result has come in for a while.
+
+<Accordion title="Why did gct choose this?">
+  The decision records have the reasoning: [skipping a busy target](https://github.com/mihavo/gct/blob/main/docs/adr/0030-the-scheduler-tracks-which-targets-are-in-flight-not.md), [two failures in a row](https://github.com/mihavo/gct/blob/main/docs/adr/0126-a-target-is-unhealthy-after-two-failed-probes-in-a-row.md), [starting as unknown](https://github.com/mihavo/gct/blob/main/docs/adr/0138-a-targets-health-is-unknown-until-probes-settle-it.md) and [answering 503 when results stop](https://github.com/mihavo/gct/blob/main/docs/adr/0133-the-health-endpoint-answers-503-when-probe-results-stop.md).
+</Accordion>
