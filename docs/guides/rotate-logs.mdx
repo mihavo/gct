@@ -1,0 +1,22 @@
+---
+title: "Rotate the logs of the gate and the checker"
+description: "Start a new log file without losing lines from the tailer's stream."
+sidebarTitle: "Rotate the logs"
+---
+
+At the end of this guide a program writes to a new log file, and the [tailer](/learn/log-streams) has every line of the old one and the new one.
+
+<Steps>
+  <Step title="Rename the log file">
+    ```bash
+    mv logs/checker.log logs/checker.log.1
+    ```
+
+    Don't create the new file yourself. If you do, the tailer moves to it while the program still writes to the old one.
+  </Step>
+  <Step title="Restart the program">
+    It creates a new file at the path in its [`LOG_FILE`](/reference/gate#log_file), and the tailer moves to it.
+  </Step>
+</Steps>
+
+Clients can't reach the gate while it restarts. Rotate its log at a quiet time.

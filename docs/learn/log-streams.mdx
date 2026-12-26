@@ -1,0 +1,28 @@
+---
+title: "Read several logs as one"
+description: "How the tailer follows files, and what happens when they are rotated."
+sidebarTitle: "Log streams"
+---
+
+When something breaks, you want to see what the gate and the checker did at the same time. With one terminal per log file, you have to match them up yourself.
+
+The **tailer** follows several files and prints their new lines as one stream, with the source in front of each:
+
+```text
+[gate] 2026/12/24 19:30:01 WARN circuit breaker state changed route=orders from=closed to=open
+[checker] round at 2026-12-24 19:30:02
+```
+
+It starts at the end of each file, so you see only what is written after it started. Lines appear in the order the tailer reads them, not sorted by time.
+
+The gate and the checker write to the terminal by default. Set their [`LOG_FILE`](/reference/gate#log_file) to give the tailer something to follow.
+
+## Rotation
+
+Log files grow, so people rotate them: rename the old file and start a new one. The tailer notices that the path now leads to another file, and reads the new one from its start.
+
+This works only when the program that writes the log moves to the new file too. The gate and the checker open their log file once, when they start, and keep writing to it after a rename. They need a restart. [Rotate the logs](/guides/rotate-logs) has the steps.
+
+<Warning>
+  Don't use rotation that empties the same file, such as `copytruncate` in logrotate. The tailer doesn't notice it, and can miss new lines.
+</Warning>

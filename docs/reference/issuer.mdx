@@ -1,0 +1,95 @@
+---
+title: "Issuer reference"
+description: "Every command, setting, variable and endpoint of the issuer."
+sidebarTitle: "Issuer"
+---
+
+The issuer is `cmd/issuer`. To set one up, start with the [Issuer page](/issuer).
+
+## Commands
+
+### `issuer serve`
+
+Starts the server. If the keys directory has no [signing key](/learn/tokens#signing-keys), it creates the directory and a first key.
+
+### `issuer keygen`
+
+Writes a new [signing key](/learn/tokens#signing-keys) and prints its ID and path. `-dir` picks another directory than `ISSUER_KEYS_DIR`. A running issuer doesn't see the key until it restarts.
+
+### `issuer healthcheck`
+
+Asks a running issuer for its public keys. Exits with `0` if that works, `255` if it doesn't and `1` if it can't read the config file. Made for container [health checks](/learn/failures#issuer).
+
+It connects to `server.listen_address` and `server.port`, so it must use the same config file as the server.
+
+## Environment variables
+
+### `REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB`
+
+Required by `issuer serve`. The same values as for the [gate](/reference/gate#environment-variables), because the [API keys](/learn/tokens) must be in the Redis server that the issuer reads.
+
+### `ISSUER_CONFIG_PATH`
+
+Path of the config file. Default `./configs/issuer.yml`.
+
+### `ISSUER_KEYS_DIR`
+
+Directory of the [signing keys](/learn/tokens#signing-keys). Default `./keys`. The issuer reads every `.pem` file in it. Each file holds one P-256 private key and is named after the key's ID.
+
+The issuer has no `LOG_FILE`. It always logs to the terminal.
+
+## Settings
+
+The issuer ignores a setting whose name it doesn't know.
+
+### `server.listen_address`
+
+Text. Required. The address the issuer listens on. See [tokens](/learn/tokens).
+
+### `server.port`
+
+Whole number, 1 to 65535. Required. The port the issuer listens on. See [tokens](/learn/tokens).
+
+### `server.health_probe_timeout`
+
+Duration. How long [`issuer healthcheck`](#issuer-healthcheck) waits. Without it, that command always fails.
+
+### `token_expiration_delay_minutes`
+
+Whole number of minutes, at least 1. Required. How old a signing key's file must be before the issuer [signs with it](/learn/tokens#signing-keys).
+
+<Warning>
+  Despite its name, this setting doesn't change how long a token lasts. That is always 10 minutes.
+</Warning>
+
+### Settings with no effect
+
+The issuer reads `server.enable_ssl`, but does nothing with it. It always serves plain HTTP.
+
+## Endpoints
+
+Errors have a JSON body with one `error` field.
+
+### `POST /token`
+
+Exchanges an API key for a [token](/learn/tokens). Send the key in the `X-API-Key` header. The answer is `201`:
+
+```json
+{
+  "token": "eyJhbGciOiJFUzI1NiIs...",
+  "expiresAt": 1798135200
+}
+```
+
+`expiresAt` is a Unix time in seconds.
+
+| Status | `error` | Cause |
+| --- | --- | --- |
+| `401` | `no api header present` | There is no `X-API-Key` header |
+| `401` | `invalid api key` | Redis doesn't have the key |
+| `500` | `internal server error` | The Redis lookup failed, or the token couldn't be signed |
+| `503` | `internal server error` | Redis took too long to answer |
+
+### `GET /jwks`
+
+Returns the [public keys](/learn/tokens#signing-keys) as a JSON Web Key Set. It needs no key or token, and it works without Redis.

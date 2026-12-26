@@ -1,0 +1,36 @@
+---
+title: "Tailer"
+description: "The program that shows several log files as one stream."
+---
+
+The tailer follows log files and prints their new lines as [one stream](/learn/log-streams). It works on its own, with any log files.
+
+## Run it
+
+List your files in `configs/tailer.yml`:
+
+```yaml tailer.yml
+sources:
+  - name: "gate"
+    path: "./logs/gate.log"
+  - name: "checker"
+    path: "./logs/checker.log"
+```
+
+Every file must exist when the tailer starts. If the programs that write them haven't run yet, create empty ones:
+
+```bash
+mkdir -p logs
+touch logs/gate.log logs/checker.log
+```
+
+Then start it:
+
+```bash
+go run ./cmd/tailer
+```
+
+## Next
+
+- [Rotate the logs](/guides/rotate-logs) without losing lines
+- [Every setting of the tailer](/reference/tailer)

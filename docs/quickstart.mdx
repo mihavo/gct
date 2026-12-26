@@ -1,0 +1,99 @@
+---
+title: "Run the demo"
+description: "Start every program with Docker Compose and send a request through the gate."
+sidebarTitle: "Quickstart"
+---
+
+The demo runs the gate, issuer, checker, tailer and Redis in front of six small test services: `users`, `orders`, `payments`, `search`, `inventory` and `billing`.
+
+You need Docker with Compose, `curl` and `jq`. Ports 8080, 9090 and 6379 must be free.
+
+<Steps>
+  <Step title="Get the code">
+    ```bash
+    git clone https://github.com/mihavo/gct.git
+    cd gct/examples/compose
+    ```
+  </Step>
+  <Step title="Start the demo">
+    ```bash
+    docker compose up --build -d
+    ```
+
+    The gate starts last, because it waits for Redis and the issuer to be healthy.
+  </Step>
+  <Step title="Create an API key">
+    This creates a key for a client called `billing-service` and keeps it in a shell variable. The key is shown only once, and Redis stores only its hash.
+
+    ```bash
+    docker compose --profile tools build apikey
+    API_KEY=$(docker compose run --rm -T apikey billing-service)
+    ```
+  </Step>
+  <Step title="Exchange the key for a token">
+    ```bash
+    TOKEN=$(curl -s -X POST -H "X-API-Key: $API_KEY" localhost:9090/token | jq -r .token)
+    ```
+
+    A [token](/learn/tokens) lasts 10 minutes. Run this step again when it expires.
+  </Step>
+  <Step title="Send a request through the gate">
+    ```bash
+    curl -H "Authorization: Bearer $TOKEN" localhost:8080/users/
+    ```
+
+    The `users` service answers with the request it received. Look for `X-Client-Id: billing-service`, which the gate added. The token isn't there, because the gate removes it.
+  </Step>
+</Steps>
+
+## Watch the logs
+
+The gate and the checker write to log files, and the tailer merges them into one stream:
+
+```bash
+docker compose logs -f tailer
+```
+
+Each line starts with its source, `[gate]` or `[checker]`. If the gate or the checker doesn't start, its error is in its log file too, not in `docker compose logs gate`. The tailer shows only lines written after it started, so if the error is missing from the stream, read the whole file:
+
+```bash
+docker compose run --rm --entrypoint cat logs-init /logs/gate.log
+```
+
+## Try a few things
+
+<AccordionGroup>
+  <Accordion title="Leave out the token">
+    ```bash
+    curl -i localhost:8080/users/
+    ```
+
+    The gate answers `401` and the request never reaches `users`.
+  </Accordion>
+  <Accordion title="Hit the rate limit">
+    ```bash
+    for i in $(seq 15); do
+      curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" localhost:8080/users/
+    done
+    ```
+
+    The first requests get `200`. Once the [bucket](/learn/rate-limiting#buckets) of 10 is empty, the rest get `429`.
+  </Accordion>
+  <Accordion title="Stop a service">
+    ```bash
+    docker compose stop billing
+    ```
+
+    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table. Start it again with `docker compose start billing`.
+  </Accordion>
+</AccordionGroup>
+
+To see the circuit breaker open and close, follow the [breaker demo](/guides/breaker-demo).
+
+## Stop the demo
+
+```bash
+docker compose down
+```
+
+Your API keys are gone after this, because Redis keeps nothing between runs. Add `-v` to also delete the demo's log files and signing keys.

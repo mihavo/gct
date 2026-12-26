@@ -1,0 +1,40 @@
+---
+title: "Replace the signing key"
+description: "Move the issuer to a new signing key without refusing a valid token."
+---
+
+At the end of this guide the issuer signs with a new key and the old one is gone. No client notices. [Signing keys](/learn/tokens#signing-keys) explains the stages a key goes through.
+
+Before you start, check that [`token_expiration_delay_minutes`](/reference/issuer#token_expiration_delay_minutes) is well above the gate's [`jwks_refresh_interval_minutes`](/reference/gate#jwks_refresh_interval_minutes). The gate needs that time to fetch the new key.
+
+<Steps>
+  <Step title="Create a new key">
+    Use the same [`ISSUER_KEYS_DIR`](/reference/issuer#issuer_keys_dir) as the server:
+
+    ```bash
+    go run ./cmd/issuer keygen
+    ```
+  </Step>
+  <Step title="Restart the issuer right away">
+    The issuer reads its keys only when it starts. It now publishes both keys and still signs with the old one.
+
+    Don't put this off. The waiting time counts from when the key file was created, not from the restart. If you restart too late, the new key signs before the gate has fetched it, and the old key can disappear while its tokens are still valid.
+  </Step>
+  <Step title="Wait">
+    Wait for `token_expiration_delay_minutes` plus 15 minutes. With the shipped config that is 75 minutes.
+  </Step>
+  <Step title="Check that the old key is gone">
+    ```bash
+    curl -s localhost:9090/jwks | jq '.keys[].kid'
+    ```
+
+    Only the new key's ID is left. If you still see two, no client has asked for a token yet. The next [`POST /token`](/reference/issuer#post-%2Ftoken) request removes the old one.
+  </Step>
+  <Step title="Delete the old key file">
+    The issuer never deletes files. Delete the old `.pem` file, or it's published again after the next restart.
+  </Step>
+</Steps>
+
+<Note>
+  The age of a key is the modification time of its file. If you copy key files, keep that time, for example with `cp -p`. Otherwise old keys look new.
+</Note>

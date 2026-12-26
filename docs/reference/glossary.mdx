@@ -1,0 +1,32 @@
+---
+title: "Glossary"
+description: "What the words in these docs mean."
+---
+
+## Routing
+
+**Gate:** the program that stands between clients and upstreams. It forwards each request to the upstream of the matching route, or answers it itself.
+
+**Route:** a named path prefix whose requests all go to one upstream.
+
+**Upstream:** what a route forwards its requests to. See [Routing](/learn/routing).
+
+**Breaker probe:** the single client request that a half-open breaker lets through to decide whether it closes or opens again.
+
+## Checking
+
+**Target:** a named address the checker watches. It can be an upstream, but it doesn't have to belong to any route.
+
+**Target probe:** one request the checker sends to a target to see whether it is up.
+
+**Healthy:** said of a target that a good target probe has confirmed is up, and that has not become unhealthy since.
+
+**Unhealthy:** said of a target whose latest target probes have failed enough times in a row.
+
+**Unknown:** said of a target that is not yet healthy or unhealthy. See [Health](/learn/checking#health).
+
+## Clients
+
+**Client:** the named holder of an API key, which sends requests through the gate.
+
+**Caller:** an IP address that requests come from, which the rate limiter counts. One client can be several callers, and several clients can share one.
