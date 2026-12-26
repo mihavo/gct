@@ -31,6 +31,7 @@ key_requested=0
 apikey_container="gct-demo-breaker-demo-apikey-$$"
 log_container="gct-demo-breaker-demo-log-$$"
 orders_stopped=0
+checker_stopped=0
 breaker_dirty=0
 open_duration=""
 sleep_pid=""
@@ -91,6 +92,14 @@ cleanup() {
 			restored="failed"
 		fi
 	fi
+	checker_restored=""
+	if [ "$checker_stopped" -eq 1 ]; then
+		if detached docker compose restart checker >/dev/null 2>&1; then
+			checker_restored="started"
+		else
+			checker_restored="failed"
+		fi
+	fi
 	detached docker rm -f "$log_container" >/dev/null 2>&1
 	deleted=""
 	if [ "$key_requested" -eq 1 ]; then
@@ -109,6 +118,13 @@ cleanup() {
 	started) note "==> started $ROUTE again" ;;
 	failed)
 		note "error: could not start $ROUTE again; run: docker compose start $ROUTE"
+		cleanup_failed=1
+		;;
+	esac
+	case "$checker_restored" in
+	started) note "==> started the checker again" ;;
+	failed)
+		note "error: could not start the checker again; run: docker compose start checker"
 		cleanup_failed=1
 		;;
 	esac
@@ -224,6 +240,15 @@ request() {
 	fi
 }
 
+if grep -qx checker <<<"$running"; then
+	say "stopping the checker, so that only the breaker rejects requests"
+	checker_stopped=1
+	docker compose stop checker >/dev/null 2>"$workdir/stop.err" || {
+		note "$(cat "$workdir/stop.err")"
+		fail "could not stop the checker"
+	}
+fi
+
 say "checking that the breaker is closed while $ROUTE is up"
 attempt=0
 while :; do
@@ -234,7 +259,7 @@ while :; do
 		break
 	fi
 	[ -n "$retry_after" ] || fail "expected 200 from $ROUTE_PATH while $ROUTE is up, got $status"
-	say "the breaker is still open from an earlier run; waiting ${retry_after}s"
+	say "the gate still rejects requests to $ROUTE from before this run; waiting ${retry_after}s"
 	pause $((retry_after + 1))
 done
 log_start="$(gate_log wc -l /logs/gate.log)" || gate_log_failed

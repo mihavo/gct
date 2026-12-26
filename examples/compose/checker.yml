@@ -1,6 +1,11 @@
+server:
+  listen_address: "0.0.0.0"
+  port: 9091
+
 interval: 2s
 timeout: 10s
 workers: 4
+failure_threshold: 2
 
 targets:
   - name: "users"

@@ -11,6 +11,8 @@ limiter:
 
 jwks_refresh_interval_minutes: 1
 issuer_url: "http://issuer:9090"
+checker_url: "http://checker:9091"
+health_poll_interval: 2s
 
 routes:
   - name: "users"
