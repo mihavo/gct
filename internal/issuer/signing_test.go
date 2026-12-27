@@ -1,7 +1,6 @@
 package issuer
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -84,7 +83,7 @@ func TestIssuerAppliesTheConfiguredDelayInMinutes(t *testing.T) {
 		TokenExpirationDelayMinutes: 60,
 	}
 
-	issuer, err := NewIssuer(context.Background(), redisClient(t, mr.Addr()), cfg, keys)
+	issuer, err := NewIssuer(redisClient(t, mr.Addr()), cfg, keys)
 	if err != nil {
 		t.Fatalf("NewIssuer() unexpected error: %v", err)
 	}
@@ -102,7 +101,7 @@ func TestIssuerSwitchesToTheNewKeyOncePastTheConfiguredDelay(t *testing.T) {
 		TokenExpirationDelayMinutes: 60,
 	}
 
-	issuer, err := NewIssuer(context.Background(), redisClient(t, mr.Addr()), cfg, keys)
+	issuer, err := NewIssuer(redisClient(t, mr.Addr()), cfg, keys)
 	if err != nil {
 		t.Fatalf("NewIssuer() unexpected error: %v", err)
 	}

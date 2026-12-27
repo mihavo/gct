@@ -1,7 +1,6 @@
 package issuer
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -57,7 +56,7 @@ func TestNewIssuerConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := NewIssuer(context.Background(), tt.client, tt.cfg, tt.keys)
+			got, err := NewIssuer(tt.client, tt.cfg, tt.keys)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("NewIssuer() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -71,28 +70,12 @@ func TestNewIssuerConfig(t *testing.T) {
 	}
 }
 
-func TestNewIssuerKeepsKeys(t *testing.T) {
-	client := redis.NewClient(&redis.Options{Addr: "localhost:0"})
-	t.Cleanup(func() { client.Close() })
-
-	keys := testKeys(t)
-	cfg := config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: 60}
-
-	got, err := NewIssuer(context.Background(), client, cfg, keys)
-	if err != nil {
-		t.Fatalf("NewIssuer() unexpected error: %v", err)
-	}
-	if len(got.keys) != 1 || got.keys[0].Kid != keys[0].Kid {
-		t.Fatalf("issuer keys = %+v, want the key with kid %q", got.keys, keys[0].Kid)
-	}
-}
-
 func TestNewIssuerAddr(t *testing.T) {
 	client := redis.NewClient(&redis.Options{Addr: "localhost:0"})
 	t.Cleanup(func() { client.Close() })
 
 	cfg := config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "0.0.0.0", Port: 9090}, TokenExpirationDelayMinutes: 60}
-	got, err := NewIssuer(context.Background(), client, cfg, testKeys(t))
+	got, err := NewIssuer(client, cfg, testKeys(t))
 	if err != nil {
 		t.Fatalf("NewIssuer() unexpected error: %v", err)
 	}

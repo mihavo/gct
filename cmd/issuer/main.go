@@ -76,11 +76,11 @@ func runServe() {
 	if !ok {
 		configPath = "./configs/issuer.yml"
 	}
-	config, err := config.LoadYAML[config.IssuerConfig](configPath)
+	cfg, err := config.LoadYAML[config.IssuerConfig](configPath)
 	if err != nil {
 		log.Fatalf("loading issuer config: %v", err)
 	}
-	slog.Debug("issuer config loaded: %+v", "config", config)
+	slog.Debug("issuer config loaded", "config", cfg)
 
 	keysDir := keysDirFromEnv()
 	created, err := keystore.EnsureKey(keysDir)
@@ -103,7 +103,7 @@ func runServe() {
 	}
 	defer redisClient.Close()
 
-	issuer, err := issuer.NewIssuer(ctx, redisClient, *config, keys)
+	iss, err := issuer.NewIssuer(redisClient, *cfg, keys)
 
 	if err != nil {
 		log.Fatalf("could not initialize issuer %v", err)
@@ -111,7 +111,7 @@ func runServe() {
 	notifyCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := serve.Run(notifyCtx, issuer.Server, shutdownTimeout); err != nil {
+	if err := serve.Run(notifyCtx, iss.Server, shutdownTimeout); err != nil {
 		log.Fatalf("issuer server: %v", err)
 	}
 	slog.Info("issuer server is down")
