@@ -40,7 +40,7 @@ func TestStuckHandshakeConnectionClosesWithItsProbe(t *testing.T) {
 			c.Config.Timeout = tt.timeout
 			if tt.cut {
 				stop := startSchedule(t, c)
-				<-accepted
+				awaitProbe(t, accepted)
 				stop()
 			} else {
 				startWorkers(t, c, 1)
@@ -53,8 +53,7 @@ func TestStuckHandshakeConnectionClosesWithItsProbe(t *testing.T) {
 			select {
 			case <-closed:
 			case <-time.After(2 * time.Second):
-				<-closed
-				t.Fatalf("the connection stayed open for %s after the probe ended", time.Since(ended).Round(time.Millisecond))
+				t.Fatalf("the connection is still open %s after the probe ended", time.Since(ended).Round(time.Millisecond))
 			}
 		})
 	}
