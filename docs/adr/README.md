@@ -192,6 +192,7 @@ The web app that shows what the checker knows.
 | 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted | 2026-12-27 |
 | 0155 | [The dashboard is built with Vite, React and Hono](0155-the-dashboard-is-built-with-vite-react-and-hono.md) | Accepted | 2026-12-27 |
 | 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
+| 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
 
 ## infra
 
@@ -219,6 +220,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0109 | [CI checkout keeps no token, and actions stay on major tags](0109-ci-checkout-keeps-no-token-and-actions-stay-on-major-tags.md) | Accepted | 2026-12-20 |
 | 0112 | [CI does not run when a pull request is edited](0112-ci-does-not-run-when-a-pull-request-is-edited.md) | Accepted | 2026-12-20 |
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
+| 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
 
 ## process
 
