@@ -106,7 +106,7 @@ func runServe() {
 	iss, err := issuer.NewIssuer(redisClient, *cfg, keys)
 
 	if err != nil {
-		log.Fatalf("could not initialize issuer %v", err)
+		log.Fatalf("creating issuer: %v", err)
 	}
 	notifyCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
