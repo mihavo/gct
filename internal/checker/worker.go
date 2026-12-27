@@ -52,6 +52,7 @@ func (c *Checker) Check(ctx context.Context) {
 			}
 
 			if err != nil {
+				c.client.CloseIdleConnections()
 				var netErr net.Error
 				var opErr *net.OpError
 				switch {

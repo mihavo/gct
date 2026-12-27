@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"sync/atomic"
@@ -81,10 +82,17 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		names[target.Name] = struct{}{}
 	}
 
+	transport := &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		DialContext:         (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout: 10 * time.Second,
+		DisableKeepAlives:   true,
+	}
+
 	c := &Checker{
 		Config:  config,
 		Out:     os.Stdout,
-		client:  &http.Client{},
+		client:  &http.Client{Transport: transport},
 		targets: make(chan Target),
 		results: make(chan Result),
 		busy:    make(chan string),
