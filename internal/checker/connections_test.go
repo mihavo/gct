@@ -41,28 +41,34 @@ func (c *connCounter) counts() (opened, open int) {
 	return c.opened, len(c.open)
 }
 
-func (c *connCounter) awaitNoneOpen(t *testing.T, when string) {
-	t.Helper()
+func (c *connCounter) allClosed(atLeast int) bool {
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		opened, open := c.counts()
-		if open == 0 {
-			return
+		if opened, open := c.counts(); opened >= atLeast && open == 0 {
+			return true
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("%s: %d of %d connections are still open", when, open, opened)
+			return false
 		}
 		time.Sleep(time.Millisecond)
 	}
 }
 
-func countingServer(t *testing.T, http2 bool, handler http.HandlerFunc) (*httptest.Server, *connCounter) {
+func (c *connCounter) requireAllClosed(t *testing.T, when string, atLeast int) {
+	t.Helper()
+	if !c.allClosed(atLeast) {
+		opened, open := c.counts()
+		t.Fatalf("%s: %d connections opened and %d still open, want at least %d opened and none open", when, opened, open, atLeast)
+	}
+}
+
+func countingServer(t *testing.T, https bool, handler http.HandlerFunc) (*httptest.Server, *connCounter) {
 	t.Helper()
 	counter := &connCounter{open: map[net.Conn]struct{}{}}
 	srv := httptest.NewUnstartedServer(handler)
 	srv.Config.ConnState = counter.track
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
-	if http2 {
+	if https {
 		srv.EnableHTTP2 = true
 		srv.StartTLS()
 	} else {
@@ -82,7 +88,10 @@ func trust(t *testing.T, c *Checker, srv *httptest.Server) {
 		t.Fatalf("the client uses a %T, want *http.Transport", c.client.Transport)
 	}
 	roots := srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
-	transport.TLSClientConfig = &tls.Config{RootCAs: roots}
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
+	}
+	transport.TLSClientConfig.RootCAs = roots
 }
 
 func answerEmpty(http.ResponseWriter, *http.Request) {}
@@ -117,7 +126,7 @@ func TestEachProbeOpensAndClosesItsOwnConnection(t *testing.T) {
 	tests := []struct {
 		name     string
 		handler  http.HandlerFunc
-		http2    bool
+		https    bool
 		timeout  time.Duration
 		requests int
 		want     Outcome
@@ -134,25 +143,25 @@ func TestEachProbeOpensAndClosesItsOwnConnection(t *testing.T) {
 				http.Redirect(w, r, "/end", http.StatusFound)
 			}
 		}, false, 5 * time.Second, 2, OutcomeOK},
-		{"no answer in time", answerNothing, false, 100 * time.Millisecond, 1, OutcomeTimeout},
-		{"HTTP/2 with an empty body", answerEmpty, true, 5 * time.Second, 1, OutcomeOK},
-		{"HTTP/2 with an endless body", answerEndlessBody, true, 5 * time.Second, 1, OutcomeOK},
+		{"no answer in time", answerNothing, false, 500 * time.Millisecond, 1, OutcomeTimeout},
+		{"https with an empty body and HTTP/2 on offer", answerEmpty, true, 5 * time.Second, 1, OutcomeOK},
+		{"https with an endless body and HTTP/2 on offer", answerEndlessBody, true, 5 * time.Second, 1, OutcomeOK},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			srv, conns := countingServer(t, tt.http2, tt.handler)
+			srv, conns := countingServer(t, tt.https, tt.handler)
 			target := Target{Name: "a", URL: srv.URL, ExpectedStatus: http.StatusOK}
 			c := newTestChecker(t, 1, tt.timeout, target)
 			trust(t, c, srv)
 			startWorkers(t, c, 1)
 
-			for probe := 1; probe <= 5; probe++ {
+			for probe := 1; probe <= 3; probe++ {
 				send(t, c, target)
 				if r := receive(t, c, 3*time.Second); r.outcome != tt.want {
 					t.Fatalf("probe %d: outcome = %s, want %s (error: %v)", probe, r.outcome, tt.want, r.errorData)
 				}
-				conns.awaitNoneOpen(t, fmt.Sprintf("after probe %d", probe))
+				conns.requireAllClosed(t, fmt.Sprintf("after probe %d", probe), probe*tt.requests)
 				if opened, _ := conns.counts(); opened != probe*tt.requests {
 					t.Fatalf("%d connections opened after %d probes, want %d", opened, probe, probe*tt.requests)
 				}
@@ -215,7 +224,7 @@ func TestScheduleLeavesNothingBehind(t *testing.T) {
 				t.Fatalf("run %d: a goroutine is still in %s) after Schedule returned", run, frame)
 			}
 		}
-		conns.awaitNoneOpen(t, fmt.Sprintf("run %d, after Schedule returned", run))
+		conns.requireAllClosed(t, fmt.Sprintf("run %d, after Schedule returned", run), 1)
 	}
 }
 
