@@ -46,6 +46,18 @@ _Avoid_: Down, dead, failed
 Said of a **Target** that is not yet **Healthy** or **Unhealthy**, and of a **Route** that no recent health is available for.
 _Avoid_: Pending, missing
 
+**Probe Result**:
+How one **Target Probe** ended, such as the expected answer, a wrong status or a timeout. It is not the **Target**'s health, which can take several of them to change.
+_Avoid_: Outcome, status, health
+
+**Stale**:
+Said of the checker's **Probe Results** as a whole when no new one has arrived for any **Target** for too long, so they no longer count as current.
+_Avoid_: Outdated, expired, **Unknown** (which is about one **Target** or **Route**)
+
+**Dashboard**:
+The read-only web page that shows a person the health and latest **Probe Result** of every **Target**.
+_Avoid_: Web view, frontend, UI
+
 ## Clients
 
 **Client**:

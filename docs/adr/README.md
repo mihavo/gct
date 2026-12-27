@@ -164,6 +164,9 @@ The health checker: workers, scheduling, results and output.
 | 0145 | [Each target probe opens its own connection](0145-each-target-probe-opens-its-own-connection.md) | Accepted | 2026-12-27 |
 | 0147 | [The last table goes below the earlier one](0147-the-last-table-goes-below-the-earlier-one.md) | Accepted | 2026-12-27 |
 | 0148 | [Target probes use HTTP/1.1 only](0148-target-probes-use-http-1-1-only.md) | Accepted | 2026-12-27 |
+| 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
+| 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
+| 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
 
 ## tailer
 
@@ -174,6 +177,23 @@ The log tailer.
 | 0056 | [The tailer detects a rotation at EOF by comparing the handle with the path](0056-the-tailer-detects-a-rotation-at-eof-by-comparing-the.md) | Accepted | 2026-11-19 |
 | 0057 | [One line channel and one printer, with `StreamAll` owning the shutdown order](0057-one-line-channel-and-one-printer-with-streamall-owning-the.md) | Accepted | 2026-11-19 |
 | 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
+
+## dashboard
+
+The web app that shows what the checker knows.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0149 | [The dashboard is a separate web app in its own directory](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md) | Accepted | 2026-12-27 |
+| 0150 | [The dashboard shows each target's health and latest probe result](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md) | Accepted | 2026-12-27 |
+| 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
+| 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
+| 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
+| 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted | 2026-12-27 |
+| 0155 | [The dashboard is built with Vite, React and Hono](0155-the-dashboard-is-built-with-vite-react-and-hono.md) | Accepted | 2026-12-27 |
+| 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
+| 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
+| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
 
 ## infra
 
@@ -201,6 +221,8 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0109 | [CI checkout keeps no token, and actions stay on major tags](0109-ci-checkout-keeps-no-token-and-actions-stay-on-major-tags.md) | Accepted | 2026-12-20 |
 | 0112 | [CI does not run when a pull request is edited](0112-ci-does-not-run-when-a-pull-request-is-edited.md) | Accepted | 2026-12-20 |
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
+| 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
+| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
 
 ## process
 
