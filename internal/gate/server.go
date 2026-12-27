@@ -31,7 +31,8 @@ type Handler struct {
 }
 
 type ResponseWriterWithCode struct {
-	code int
+	code        int
+	headersSent bool
 	http.ResponseWriter
 }
 
@@ -153,11 +154,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rw *ResponseWriterWithCode) WriteHeader(statusCode int) {
-	rw.code = statusCode
+	if !rw.headersSent && statusCode >= http.StatusOK {
+		rw.code = statusCode
+		rw.headersSent = true
+	}
 	rw.ResponseWriter.WriteHeader(statusCode)
 }
 
 func (rw *ResponseWriterWithCode) Flush() {
+	rw.headersSent = true
 	_ = http.NewResponseController(rw.ResponseWriter).Flush()
 }
 
