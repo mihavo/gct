@@ -44,4 +44,6 @@ The ID is in the gate's log and in the `X-Request-Id` header that the upstream r
 
 ## Live streams
 
-The gate passes live streams, such as server-sent events, on to the client as they arrive. It doesn't support WebSocket: when an upstream accepts an upgrade, the client gets `502`.
+The gate passes live streams on to the client as they arrive. This works for server-sent events (`text/event-stream`) and for any answer without a `Content-Length` header. Any other answer goes through a buffer, so parts of it can reach the client later than the upstream sends them.
+
+The gate doesn't support WebSocket: when an upstream accepts an upgrade, the client gets `502`.
