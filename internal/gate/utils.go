@@ -23,13 +23,21 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 	table := RoutingTable{
 		routes: make([]Route, 0, len(configs)),
 	}
-	seen := make(map[string]bool, len(configs))
+	seenPrefixes := make(map[string]bool, len(configs))
+	seenNames := make(map[string]bool, len(configs))
 
 	for _, rc := range configs {
-		if seen[rc.Prefix] {
+		if rc.Name == "" {
+			return RoutingTable{}, fmt.Errorf("route with prefix %q: name must not be empty", rc.Prefix)
+		}
+		if seenPrefixes[rc.Prefix] {
 			return RoutingTable{}, fmt.Errorf("route %q: duplicate prefix %q", rc.Name, rc.Prefix)
 		}
-		seen[rc.Prefix] = true
+		seenPrefixes[rc.Prefix] = true
+		if seenNames[rc.Name] {
+			return RoutingTable{}, fmt.Errorf("route with prefix %q: duplicate name %q", rc.Prefix, rc.Name)
+		}
+		seenNames[rc.Name] = true
 
 		upstream, err := url.Parse(rc.Location)
 		if err != nil {

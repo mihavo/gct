@@ -99,6 +99,8 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `must be an absolute URL such as` | Start the route's `location` with `http://` or `https://` |
 | `parsing checker_url`, or `checker_url` with `must be an absolute http or https URL` | Write [`checker_url`](/reference/gate#checker_url) with `http://` or `https://` and a host |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
+| `duplicate name` | Two routes have the same [`name`](/reference/gate#routes-name). Give each its own. |
+| `name must not be empty` | Add a [`name`](/reference/gate#routes-name) to the route with the prefix in the message |
 | `must not be negative` | Use zero for the default (`0s` for a duration), or a positive value |
 | `bucket size should be greater than zero` | Set [`limiter.bucket_size`](/reference/gate#limiter-bucket_size). The messages about `refill tokens` are about `limiter.refill_rate`. |
 | `connection refused` with the address of Redis | Start Redis, or correct `REDIS_ADDR` |
