@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/mihavo/gct/internal/config"
 	"github.com/mihavo/gct/internal/keystore"
 )
@@ -27,6 +28,7 @@ func (c *steppingClock) now() time.Time {
 }
 
 type rawToken struct {
+	signed    string
 	header    map[string]json.RawMessage
 	claims    map[string]json.RawMessage
 	expiresAt string
@@ -58,7 +60,7 @@ func issueRawToken(t *testing.T, h http.Handler) rawToken {
 	if len(parts) != 3 {
 		t.Fatalf("token has %d parts, want 3: %q", len(parts), body.Token)
 	}
-	token := rawToken{expiresAt: string(body.ExpiresAt)}
+	token := rawToken{signed: body.Token, expiresAt: string(body.ExpiresAt)}
 	for i, target := range []*map[string]json.RawMessage{&token.header, &token.claims} {
 		decoded, err := base64.RawURLEncoding.DecodeString(parts[i])
 		if err != nil {
@@ -178,7 +180,7 @@ func TestNewIssuerServesTheGivenKeysAndTheRealTime(t *testing.T) {
 }
 
 func TestKeyChoiceAndRemovalDoNotDependOnTheHandlerClock(t *testing.T) {
-	removalAge := testDelay + TokenExpirationInterval + KeyRemovalErrorMargin
+	removalAge := testDelay + 15*time.Minute
 
 	clocks := []struct {
 		name   string
@@ -212,8 +214,16 @@ func TestKeyChoiceAndRemovalDoNotDependOnTheHandlerClock(t *testing.T) {
 				handler.now = func() time.Time { return time.Now().Add(clock.offset) }
 				h := handler.Routes()
 
-				if got := signingKid(t, h); got != keys[tt.wantSigning].Kid {
-					t.Fatalf("signed with %q, want key %d %q", got, tt.wantSigning, keys[tt.wantSigning].Kid)
+				token := issueRawToken(t, h)
+				want := keys[tt.wantSigning]
+				if got := string(token.header["kid"]); got != strconv.Quote(want.Kid) {
+					t.Fatalf("kid = %s, want key %d %q", got, tt.wantSigning, want.Kid)
+				}
+				_, err := jwt.Parse(token.signed, func(*jwt.Token) (any, error) {
+					return &want.Key.PublicKey, nil
+				}, jwt.WithValidMethods([]string{"ES256"}), jwt.WithoutClaimsValidation())
+				if err != nil {
+					t.Fatalf("token does not verify against key %d, which its kid names: %v", tt.wantSigning, err)
 				}
 				wantKids(t, publishedKids(t, h), kidsAt(keys, tt.wantPublished)...)
 			})
