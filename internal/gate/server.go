@@ -157,8 +157,8 @@ func (rw *ResponseWriterWithCode) WriteHeader(statusCode int) {
 	rw.ResponseWriter.WriteHeader(statusCode)
 }
 
-func (rw *ResponseWriterWithCode) FlushError() error {
-	return http.NewResponseController(rw.ResponseWriter).Flush()
+func (rw *ResponseWriterWithCode) Flush() {
+	_ = http.NewResponseController(rw.ResponseWriter).Flush()
 }
 
 func (rt *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
