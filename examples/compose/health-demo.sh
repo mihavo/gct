@@ -364,7 +364,7 @@ start_orders
 max_age=$((3 * poll_interval))
 say "$ROUTE is up, but the gate trusts the checker's last answer until it is ${max_age}s old"
 wait_until_forwarded $((max_age + 10)) 1
-forwarded_at=$SECONDS
+forwarded_at=$sent_at
 expect_same_gate
 [ "$rejected" -gt 0 ] || fail "the checker's last answer was already too old when $ROUTE was up again, so the gate turned nothing away; run the demo again, and if it happens again, raise health_poll_interval in gate.yml"
 [ $((forwarded_at - stop_began)) -ge $((max_age - poll_interval - 1)) ] || fail "the gate forwarded $((forwarded_at - stop_began))s after the checker began to stop, before the last answer was ${max_age}s old"
