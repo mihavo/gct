@@ -63,6 +63,7 @@ cleanup() {
 	set +e
 	trap - EXIT
 	exec >/dev/null
+	printf '\n'
 	if [ -n "$sleep_pid" ]; then
 		kill "$sleep_pid" >/dev/null 2>&1
 	fi
@@ -275,14 +276,17 @@ expect_rejected() {
 wait_until_forwarded() {
 	limit=$1
 	rejected=0
+	rejected_at=0
 	deadline=$((SECONDS + limit))
 	while :; do
+		sent_at=$SECONDS
 		request
 		[ "$status" != "200" ] || return 0
 		[ "$status" = "503" ] && [ -n "$retry_after" ] || fail "expected 200 or a 503 with Retry-After from $ROUTE_PATH while $ROUTE is up, got $status"
 		rejected=$((rejected + 1))
+		rejected_at=$sent_at
 		[ "$SECONDS" -lt "$deadline" ] || fail "$ROUTE_PATH did not answer 200 within ${limit}s"
-		pause "$retry_after"
+		pause "${2:-$retry_after}"
 	done
 }
 
@@ -290,7 +294,18 @@ gate_started_at() {
 	docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q gate)" 2>/dev/null || true
 }
 
+expect_same_gate() {
+	[ "$(gate_started_at)" = "$gate_started" ] || fail "the gate restarted during the run, so it lost the health it knew; run the demo again"
+}
+
+expect_no_failed_request() {
+	copy_gate_log
+	failed="$(tail -n "+$(($1 + 1))" "$workdir/gate.log" | sed "/ route is unhealthy route=$ROUTE/q" | grep -E " Request Details: .* path=/$ROUTE(/[^ ]*)? status=5" || true)"
+	[ -z "$failed" ] || fail "another client's request to $ROUTE failed before the gate knew that $ROUTE is down; run the demo again without other requests. The log shows: $failed"
+}
+
 expect_healthy_logged() {
+	expect_same_gate
 	copy_gate_log
 	[ -n "$(route_lines "$1" "route is healthy")" ] || fail "$ROUTE_PATH answered 200, but the gate did not log that $ROUTE is healthy; check that the checker is still running"
 }
@@ -314,9 +329,11 @@ say "checking that $ROUTE answers through the gate"
 wait_until_forwarded "$WAIT_LIMIT"
 log_start="$(gate_log_lines)"
 gate_started="$(gate_started_at)"
+[ -n "$gate_started" ] || fail "could not read when the gate's container started"
 
 stop_orders
 wait_until_unhealthy "$log_start"
+expect_no_failed_request "$log_start"
 say "the gate knows that $ROUTE is down before any request failed"
 expect_rejected
 expect_breaker_closed
@@ -336,22 +353,27 @@ expect_rejected
 
 say "stopping the checker, so that the gate gets no new answer"
 checker_stopped=1
+stop_began=$SECONDS
 docker compose stop checker >/dev/null 2>"$workdir/stop.err" || {
 	note "$(cat "$workdir/stop.err")"
 	fail "could not stop the checker"
 }
+stop_ended=$SECONDS
 start_orders
 max_age=$((3 * poll_interval))
 say "$ROUTE is up, but the gate trusts the checker's last answer until it is ${max_age}s old"
-wait_until_forwarded $((max_age + 10))
-[ "$(gate_started_at)" = "$gate_started" ] || fail "the gate restarted during the run, so it forwards because it has no health yet; run the demo again"
-[ "$rejected" -gt 0 ] || fail "the checker's last answer was already too old when $ROUTE was up again, so the gate turned nothing away; run the demo again"
+wait_until_forwarded $((max_age + 10)) 1
+forwarded_at=$SECONDS
+expect_same_gate
+[ "$rejected" -gt 0 ] || fail "the checker's last answer was already too old when $ROUTE was up again, so the gate turned nothing away; run the demo again, and if it happens again, raise health_poll_interval in gate.yml"
+[ $((forwarded_at - stop_began)) -ge $((max_age - poll_interval - 1)) ] || fail "the gate forwarded $((forwarded_at - stop_began))s after the checker began to stop, before the last answer was ${max_age}s old"
+[ $((rejected_at - stop_ended)) -le $((max_age + 1)) ] || fail "the gate still rejected $((rejected_at - stop_ended))s after the checker stopped, although the last answer was more than ${max_age}s old"
 running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" || {
 	note "$(cat "$workdir/ps.err")"
 	fail "docker compose could not list the stack's services"
 }
 ! grep -qx checker <<<"$running" || fail "expected the checker to be stopped, but it is running"
-say "forwarded: the last answer is too old, so the gate works as if there were no checker"
+say "forwarded $((forwarded_at - stop_ended))s after the checker stopped: the last answer is too old, so the gate works as if there were no checker"
 
 expect_breaker_closed
 say "health changes in the gate log since $ROUTE was first stopped"

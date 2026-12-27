@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset CDPATH
 
 script="$0"
 while [ -L "$script" ]; do
@@ -46,7 +47,7 @@ note() {
 }
 
 fail() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	note "error: $*"
 	exit 1
 }
@@ -76,12 +77,13 @@ detached() {
 }
 
 cleanup() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	rc=$1
 	cleanup_failed=0
 	set +e
 	trap - EXIT
 	exec >/dev/null
+	printf '\n'
 	if [ -n "$sleep_pid" ]; then
 		kill "$sleep_pid" >/dev/null 2>&1
 	fi
@@ -159,6 +161,7 @@ cleanup() {
 trap 'cleanup $?' EXIT
 trap 'cleanup 129' HUP
 trap 'cleanup 130' INT
+trap 'cleanup 131' QUIT
 trap 'cleanup 143' TERM
 trap 'cleanup 141' PIPE
 
@@ -338,4 +341,4 @@ sequence="$(sed -n 's/.* from=\([a-z-]*\) to=\([a-z-]*\).*/\1>\2/p' "$workdir/ch
 [ "$sequence" = "closed>open open>half-open half-open>closed " ] || fail "expected the breaker to go closed>open, open>half-open, half-open>closed; the log shows: ${sequence:-nothing}"
 
 say "the breaker went closed, open, half-open and closed"
-trap '' HUP INT TERM PIPE
+trap '' HUP INT QUIT TERM PIPE
