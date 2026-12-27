@@ -38,7 +38,13 @@ If the checker itself gets stuck, old answers would look like good news. So `GET
 
 ## Health in the gate
 
-An upstream that hangs makes each client wait for a timeout until the [breaker](/learn/retries-and-breaker#the-breaker) opens. The checker often knows sooner. With [`checker_url`](/reference/gate#checker_url) set, the gate asks the checker for health in the background, and no request ever waits for the answer.
+The [breaker](/learn/retries-and-breaker#the-breaker) finds out that an upstream is down when client requests fail. To find out that it's back, it has to risk another one.
+
+The checker sends its own requests, so no client has to fail first. The gate regularly asks it which upstreams are healthy. This happens in the background, so your requests never wait for it.
+
+<Check>
+  **Turn it on with [`checker_url`](/reference/gate#checker_url).** It's already on in the [demo](/quickstart) and in the repository's `configs/gate.yml`. In your own config, set `checker_url` in the gate and [`server.port`](/reference/checker#server-port) in the checker.
+</Check>
 
 Each route uses the health of the target with the same name as the route. While that target is unhealthy, the gate answers the route's requests with `503` and leaves the upstream alone. These requests don't count in the breaker.
 
@@ -49,6 +55,12 @@ In every other case the request goes on to the breaker, as it does without a che
 - The gate has no recent answer. It trusts one for three [poll intervals](/reference/gate#health_poll_interval), which is 6 seconds by default.
 
 So a checker that stops can't block your traffic for longer than that. One that gets stuck can, because it serves its last results until it answers `503`.
+
+You still need the breaker:
+
+- **The gate may have no health to go by.** Then only the breaker protects the route.
+- **The checker tests one URL per target.** The upstream can answer that one and still time out on your requests.
+- **The checker can be slower.** Under heavy traffic, the breaker may open before enough target probes have failed.
 
 <Warning>
   Point these targets at the upstreams, never at the gate. The gate answers target probes with `401`, so every target becomes unhealthy and every route gets `503`.

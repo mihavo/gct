@@ -1,29 +1,34 @@
+server:
+  listen_address: "localhost"
+  port: 9091
+
 interval: 2s
 timeout: 1s
 workers: 4
+failure_threshold: 2
 
 targets:
   - name: "users"
-    url: "http://localhost:8080/users"
+    url: "http://localhost:8081/"
     expected_status: 200
 
   - name: "orders"
-    url: "http://localhost:8080/orders"
+    url: "http://localhost:8082/"
     expected_status: 200
 
   - name: "payments"
-    url: "http://localhost:8080/payments"
+    url: "http://localhost:8083/"
     expected_status: 200
 
   - name: "search"
-    url: "http://localhost:8080/search"
+    url: "http://localhost:8084/"
     expected_status: 200
 
   - name: "inventory"
-    url: "http://localhost:8080/inventory"
+    url: "http://localhost:8085/"
     expected_status: 200
 
   - name: "billing"
-    url: "http://localhost:8080/billing"
+    url: "http://localhost:8086/"
     expected_status: 200
 

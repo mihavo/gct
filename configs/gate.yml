@@ -11,6 +11,8 @@ limiter:
 
 jwks_refresh_interval_minutes: 5
 issuer_url: "http://localhost:9090"
+checker_url: "http://localhost:9091"
+health_poll_interval: 2s
 
 routes:
   - name: "users"

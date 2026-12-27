@@ -84,7 +84,13 @@ docker compose run --rm --entrypoint cat logs-init /logs/gate.log
     docker compose stop billing
     ```
 
-    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table. Start it again with `docker compose start billing`.
+    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table. After a few seconds the checker reports it as unhealthy, and the gate [turns its requests away](/learn/checking#health-in-the-gate) with `503`:
+
+    ```bash
+    curl -i -H "Authorization: Bearer $TOKEN" localhost:8080/billing/
+    ```
+
+    Start it again with `docker compose start billing`. The gate soon forwards requests to it again.
   </Accordion>
 </AccordionGroup>
 

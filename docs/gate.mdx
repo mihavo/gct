@@ -50,7 +50,9 @@ If you run a [checker](/checker) that serves health, give the gate its address:
 checker_url: "http://localhost:9091"
 ```
 
-The gate then answers `503` for a route while the checker reports its target as unhealthy. The target needs the same name as the route, and its `url` must point at the upstream, not at the gate. See [Health in the gate](/learn/checking#health-in-the-gate).
+The `configs/gate.yml` in the repository already has this line. If you don't run a checker, remove it. If you leave it in, the gate logs `polling the checker failed` and works without health.
+
+With a checker, the gate answers `503` for a route while the checker reports its target as unhealthy. The target needs the same name as the route, and its `url` must point at the upstream, not at the gate. See [Health in the gate](/learn/checking#health-in-the-gate).
 
 ## Next
 

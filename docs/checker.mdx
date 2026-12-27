@@ -7,7 +7,7 @@ The checker sends a request to each of your targets on a fixed interval and prin
 
 ## Run it
 
-Put your targets in `configs/checker.yml`. Replace the ones in the repository: they point at the gate, which answers `401` because the checker sends no token.
+Put your targets in `configs/checker.yml`. The ones in the repository are examples, so replace them with your own services.
 
 ```yaml checker.yml
 interval: 2s
@@ -30,7 +30,7 @@ You see a [table](/reference/checker#results) with a row for each target.
 
 ## Serve the health of your targets
 
-Add a port, and other programs can ask for each target's [health](/learn/checking#health):
+With a port set, other programs can ask for each target's [health](/learn/checking#health). The `configs/checker.yml` in the repository already has one:
 
 ```yaml checker.yml
 server:
