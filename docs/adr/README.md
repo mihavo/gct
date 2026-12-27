@@ -191,6 +191,7 @@ The web app that shows what the checker knows.
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
 | 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted | 2026-12-27 |
 | 0155 | [The dashboard is built with Vite, React and Hono](0155-the-dashboard-is-built-with-vite-react-and-hono.md) | Accepted | 2026-12-27 |
+| 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
 
 ## infra
 
