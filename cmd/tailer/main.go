@@ -22,13 +22,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("loading tailer config: %v", err)
 	}
-	slog.Debug("tailer config loaded: %+v", "config", cfg)
+	slog.Debug("tailer config loaded", "config", cfg)
 
 	notifyCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	tailer, err := tailer.NewTailer(*cfg)
 
 	if err != nil {
-		log.Fatalf("Couldn't create tailer %v", err)
+		log.Fatalf("creating tailer: %v", err)
 	}
 	defer tailer.Close()
 
