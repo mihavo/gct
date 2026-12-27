@@ -2,7 +2,7 @@
 
 - Status: Proposed | Accepted | Superseded by ADR-NNNN
 - Date: YYYY-MM-DD
-- Component: gateway | limiter | auth | issuer | checker | tailer | infra | process
+- Component: gateway | limiter | auth | issuer | checker | tailer | dashboard | infra | process
 - Related: ADR-NNNN, ADR-NNNN
 
 ## Decision

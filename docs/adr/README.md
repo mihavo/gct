@@ -175,6 +175,14 @@ The log tailer.
 | 0057 | [One line channel and one printer, with `StreamAll` owning the shutdown order](0057-one-line-channel-and-one-printer-with-streamall-owning-the.md) | Accepted | 2026-11-19 |
 | 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
 
+## dashboard
+
+The web app that shows what the checker knows.
+
+| No. | Decision | Status | Date |
+| --- | --- | --- | --- |
+| 0149 | [The dashboard is a separate web app in its own directory](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md) | Accepted | 2026-12-27 |
+
 ## infra
 
 Config loading, Docker, the compose demo and code shared by the programs.
