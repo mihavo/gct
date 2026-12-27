@@ -66,6 +66,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0140 | [The gate logs when a route's health becomes unknown](0140-the-gate-logs-when-a-routes-health-becomes-unknown.md) | Accepted | 2026-12-24 |
 | 0142 | [The gate refuses duplicate and empty route names](0142-the-gate-refuses-duplicate-and-empty-route-names.md) | Accepted | 2026-12-26 |
 | 0143 | [A zero duration in the gate config is written `0s`](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) | Accepted | 2026-12-26 |
+| 0146 | [The gate passes flushes through and refuses upgrades](0146-the-gate-passes-flushes-through-and-refuses-upgrades.md) | Accepted | 2026-12-27 |
 
 ## limiter
 
