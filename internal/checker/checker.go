@@ -87,6 +87,8 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 	}
 	transport = transport.Clone()
 	transport.DisableKeepAlives = true
+	transport.Protocols = new(http.Protocols)
+	transport.Protocols.SetHTTP1(true)
 
 	c := &Checker{
 		Config:  config,

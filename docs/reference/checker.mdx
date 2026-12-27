@@ -50,7 +50,7 @@ Text. Unique. Name of the [target](/learn/checking) in the table and in `GET /he
 
 ### `targets.url`
 
-Absolute URL of the [target](/learn/checking). The checker sends a `GET` request to it and follows redirects. Every target probe opens its own connection and closes it when it ends. A wrong URL doesn't stop the checker from starting. It shows up as a [result](#results).
+Absolute URL of the [target](/learn/checking). The checker sends a `GET` request to it and follows redirects. Every target probe opens its own connection and closes it when it ends. The checker uses HTTP/1.1 only, so a target that speaks only HTTP/2 shows `ERROR`. A wrong URL doesn't stop the checker from starting. It shows up as a [result](#results).
 
 ### `targets.expected_status`
 
