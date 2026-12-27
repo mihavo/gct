@@ -165,6 +165,7 @@ The health checker: workers, scheduling, results and output.
 | 0147 | [The last table goes below the earlier one](0147-the-last-table-goes-below-the-earlier-one.md) | Accepted | 2026-12-27 |
 | 0148 | [Target probes use HTTP/1.1 only](0148-target-probes-use-http-1-1-only.md) | Accepted | 2026-12-27 |
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
+| 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 
 ## tailer
 
@@ -185,6 +186,7 @@ The web app that shows what the checker knows.
 | 0149 | [The dashboard is a separate web app in its own directory](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md) | Accepted | 2026-12-27 |
 | 0150 | [The dashboard shows each target's health and latest probe result](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md) | Accepted | 2026-12-27 |
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
+| 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 
 ## infra
 
