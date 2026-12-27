@@ -160,6 +160,7 @@ The health checker: workers, scheduling, results and output.
 | 0133 | [The health endpoint answers 503 when probe results stop](0133-the-health-endpoint-answers-503-when-probe-results-stop.md) | Accepted | 2026-12-24 |
 | 0138 | [A target's health is unknown until its probes settle it](0138-a-targets-health-is-unknown-until-probes-settle-it.md) | Accepted | 2026-12-24 |
 | 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
+| 0145 | [Each target probe opens its own connection](0145-each-target-probe-opens-its-own-connection.md) | Accepted | 2026-12-27 |
 
 ## tailer
 
