@@ -41,3 +41,7 @@ Every request goes through the same steps:
 The first step that fails [answers the request](/reference/gate#answers), and the later ones don't run. So a request with a bad token never uses up the rate limit, while a request to an unknown path does.
 
 The ID is in the gate's log and in the `X-Request-Id` header that the upstream receives. Log it in your services too, and you can follow one request through both logs.
+
+## Live streams
+
+The gate passes live streams, such as server-sent events, on to the client as they arrive. It doesn't support WebSocket, and answers an upgrade request with `502`.
