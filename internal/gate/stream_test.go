@@ -252,6 +252,10 @@ func TestAccessLogHasTheStatusTheClientGot(t *testing.T) {
 			flush(w)
 			panic("after the flush")
 		}},
+		{name: "status then panic", want: http.StatusAccepted, handler: func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusAccepted)
+			panic("after the status")
+		}},
 	}
 
 	for _, tt := range tests {
