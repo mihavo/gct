@@ -4,6 +4,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/goccy/go-yaml"
+
+	"github.com/mihavo/gct/internal/config"
 )
 
 func TestRequireEnv(t *testing.T) {
@@ -77,6 +81,97 @@ func TestRequireEnv(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("values = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBuildRoutingTableRejectsEmptyAndDuplicateRoutes(t *testing.T) {
+	route := func(name, prefix string) config.RoutesConfig {
+		return config.RoutesConfig{Name: name, Prefix: prefix, Location: "http://127.0.0.1:9"}
+	}
+	tests := []struct {
+		name    string
+		routes  []config.RoutesConfig
+		wantErr string
+	}{
+		{
+			name:    "empty name on the first route",
+			routes:  []config.RoutesConfig{route("", "/users"), route("orders", "/orders")},
+			wantErr: `route with prefix "/users": name must not be empty`,
+		},
+		{
+			name:    "empty name on the last route",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("", "/billing")},
+			wantErr: `route with prefix "/billing": name must not be empty`,
+		},
+		{
+			name:    "duplicate name on adjacent routes",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("orders", "/orders/v2")},
+			wantErr: `route with prefix "/orders/v2": duplicate name "orders"`,
+		},
+		{
+			name:    "duplicate name on the first and last routes",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("billing", "/billing"), route("users", "/accounts")},
+			wantErr: `route with prefix "/accounts": duplicate name "users"`,
+		},
+		{
+			name:    "duplicate prefix on the first and last routes",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("accounts", "/users")},
+			wantErr: `route "accounts": duplicate prefix "/users"`,
+		},
+		{
+			name:    "duplicate name and prefix",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("users", "/users")},
+			wantErr: `route "users": duplicate prefix "/users"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			table, err := buildRoutingTable(tt.routes)
+			if err == nil {
+				t.Fatalf("buildRoutingTable() error = nil, want %q", tt.wantErr)
+			}
+			if err.Error() != tt.wantErr {
+				t.Fatalf("error = %q, want %q", err.Error(), tt.wantErr)
+			}
+			if len(table.routes) != 0 {
+				t.Errorf("table has %d routes after an error, want 0", len(table.routes))
+			}
+		})
+	}
+}
+
+func TestBuildRoutingTableRejectsARouteWithoutANameInYAML(t *testing.T) {
+	tests := []struct {
+		name string
+		key  string
+	}{
+		{name: "key missing"},
+		{name: "empty string", key: "    name: \"\"\n"},
+		{name: "no value", key: "    name:\n"},
+		{name: "null", key: "    name: null\n"},
+		{name: "tilde", key: "    name: ~\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var cfg config.GateConfig
+			doc := "routes:\n" +
+				"  - prefix: /users\n    location: http://127.0.0.1:9\n    name: users\n" +
+				"  - prefix: /orders\n    location: http://127.0.0.1:9\n" + tt.key
+			if err := yaml.Unmarshal([]byte(doc), &cfg); err != nil {
+				t.Fatalf("yaml.Unmarshal() error = %v", err)
+			}
+
+			_, err := buildRoutingTable(cfg.Routes)
+			want := `route with prefix "/orders": name must not be empty`
+			if err == nil {
+				t.Fatalf("buildRoutingTable() error = nil, want %q", want)
+			}
+			if err.Error() != want {
+				t.Fatalf("error = %q, want %q", err.Error(), want)
 			}
 		})
 	}

@@ -261,6 +261,31 @@ func TestGateRejectsOnlyTheUnhealthyRoute(t *testing.T) {
 	})
 }
 
+func TestGateRoutesWithTheSameLocationHaveTheirOwnHealthAndBreaker(t *testing.T) {
+	u := healthUpstream(t, http.StatusServiceUnavailable)
+	orders, users := healthRoute("orders", u), healthRoute("users", u)
+	orders.ProxyBreakerFailureThreshold, users.ProxyBreakerFailureThreshold = 1, 1
+	f := newHealthGate(t, orders, users)
+	f.checker.answer(healthBody("orders", true, "users", true))
+	f.run(t, func(t *testing.T) {
+		checkPassedThrough(t, f.get(t, "/orders/1"), http.StatusServiceUnavailable)
+		u.status.Store(http.StatusOK)
+		checkRejectedByBreaker(t, f.get(t, "/orders/1"), "30")
+		checkPassedThrough(t, f.get(t, "/users/1"), http.StatusOK)
+		checkHits(t, u, 2)
+		checkBreakerLogLines(t, f.log, breakerLogLine{"WARN", "orders", "closed", "open"})
+
+		f.report(t, "orders", true, "users", false)
+		checkRejectedByBreaker(t, f.get(t, "/users/1"), gateHealthRetryAfter)
+		checkRejectedByBreaker(t, f.get(t, "/orders/1"), "30")
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		checkPassedThrough(t, f.get(t, "/orders/1"), http.StatusOK)
+		checkRejectedByBreaker(t, f.get(t, "/users/1"), gateHealthRetryAfter)
+		checkHits(t, u, 3)
+	})
+}
+
 func TestGateMatchesTheTargetByTheExactRouteName(t *testing.T) {
 	near := []string{"orders", "Orders V2", "orders v2 ", " orders v2", "orders  v2", "orders v", "orders v22", "/orders", "/orders/", "orders%20v2"}
 	u := healthUpstream(t, http.StatusOK)
@@ -748,6 +773,48 @@ func TestNewGateRefusesABadHealthConfigBeforeAnyCall(t *testing.T) {
 				}
 				synctest.Wait()
 				checkHealthPollers(t, 0)
+			})
+			if got := f.redis.TotalConnectionCount(); got != 0 {
+				t.Fatalf("%d connections to redis, want none", got)
+			}
+			if *f.issuerHits != 0 {
+				t.Fatalf("%d requests to the issuer, want none", *f.issuerHits)
+			}
+		})
+	}
+}
+
+func TestNewGateRefusesEmptyAndDuplicateRoutesBeforeAnyCall(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		setup func(routes []config.RoutesConfig)
+		want  string
+	}{
+		{"empty name", func(routes []config.RoutesConfig) { routes[1].Name = "" }, `route with prefix "/orders": name must not be empty`},
+		{"duplicate name", func(routes []config.RoutesConfig) { routes[2].Name = "users" }, `route with prefix "/billing": duplicate name "users"`},
+		{"duplicate prefix", func(routes []config.RoutesConfig) { routes[2].Prefix = "/users" }, `route "billing": duplicate prefix "/users"`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			u := healthUpstream(t, http.StatusOK)
+			f := newHealthGate(t, healthRoute("users", u), healthRoute("orders", u), healthRoute("billing", u))
+			tt.setup(f.cfg.Routes)
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				g, err := NewGate(ctx, newClient(t, f.redis.Addr()), f.cfg)
+				if err == nil || g != nil {
+					t.Fatalf("NewGate() = (%v, %v), want only an error", g, err)
+				}
+				if err.Error() != tt.want {
+					t.Fatalf("error = %q, want %q", err.Error(), tt.want)
+				}
+				synctest.Wait()
+				checkHealthPollers(t, 0)
+				time.Sleep(5 * gateHealthInterval)
+				synctest.Wait()
+				if got := f.checker.requests(); len(got) != 0 {
+					t.Fatalf("checker requests %q after a failed start, want none", got)
+				}
 			})
 			if got := f.redis.TotalConnectionCount(); got != 0 {
 				t.Fatalf("%d connections to redis, want none", got)
