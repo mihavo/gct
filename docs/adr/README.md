@@ -182,6 +182,7 @@ The web app that shows what the checker knows.
 | No. | Decision | Status | Date |
 | --- | --- | --- | --- |
 | 0149 | [The dashboard is a separate web app in its own directory](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md) | Accepted | 2026-12-27 |
+| 0150 | [The dashboard shows each target's health and latest probe result](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md) | Accepted | 2026-12-27 |
 
 ## infra
 
