@@ -36,7 +36,10 @@ func (c *Checker) Schedule(ctx context.Context) {
 				select {
 				case c.targets <- c.Config.Targets[i]:
 					busy[c.Config.Targets[i].Name] = struct{}{}
-				case target := <-c.busy:
+				case target, ok := <-c.busy:
+					if !ok {
+						return
+					}
 					//got notified by gatherer that a target is unblockd, worker no longer busy
 					delete(busy, target)
 					i--
@@ -45,7 +48,10 @@ func (c *Checker) Schedule(ctx context.Context) {
 					return
 				}
 			}
-		case target := <-c.busy:
+		case target, ok := <-c.busy:
+			if !ok {
+				return
+			}
 			delete(busy, target)
 		}
 	}

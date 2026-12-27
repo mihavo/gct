@@ -12,9 +12,31 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 	failures := make(map[string]int, len(c.Config.Targets))
 	states := make(map[string]healthState, len(c.Config.Targets))
 	table := newTableWriter(c.Out)
+	present := func() {
+		rows := make([]Result, 0, len(c.Config.Targets))
+		for _, target := range c.Config.Targets {
+			row, ok := results[target.Name]
+			if !ok {
+				row = Result{
+					targetName:     target.Name,
+					expectedStatus: target.ExpectedStatus,
+					outcome:        OutcomePending,
+				}
+			}
+			rows = append(rows, row)
+		}
+
+		if err := table.render(rows); err != nil {
+			slog.Error("rendering results", "error", err)
+		}
+	}
 
 	ticker := time.NewTicker(c.Config.Interval)
 	defer ticker.Stop()
+	defer func() {
+		table.lastLines = 0
+		present()
+	}()
 	defer close(c.busy)
 
 	for {
@@ -27,8 +49,8 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 				slog.Info("Shutting down gatherer, results channel closed")
 				return
 			}
-			results[result.targetName] = result
 			if ctx.Err() == nil {
+				results[result.targetName] = result
 				if result.outcome == OutcomeOK {
 					failures[result.targetName] = 0
 					states[result.targetName] = healthHealthy
@@ -47,21 +69,8 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 				return
 			}
 		case <-ticker.C:
-			rows := make([]Result, 0, len(c.Config.Targets))
-			for _, target := range c.Config.Targets {
-				row, ok := results[target.Name]
-				if !ok {
-					row = Result{
-						targetName:     target.Name,
-						expectedStatus: target.ExpectedStatus,
-						outcome:        OutcomePending,
-					}
-				}
-				rows = append(rows, row)
-			}
-
-			if err := table.render(rows); err != nil {
-				slog.Error("rendering results", "error", err)
+			if ctx.Err() == nil {
+				present()
 			}
 		}
 	}

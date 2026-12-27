@@ -50,7 +50,7 @@ Text. Unique. Name of the [target](/learn/checking) in the table and in `GET /he
 
 ### `targets.url`
 
-Absolute URL of the [target](/learn/checking). The checker sends a `GET` request to it and follows redirects. A wrong URL doesn't stop the checker from starting. It shows up as a [result](#results).
+Absolute URL of the [target](/learn/checking). The checker sends a `GET` request to it and follows redirects. Every target probe opens its own connection and closes it when it ends. A wrong URL doesn't stop the checker from starting. It shows up as a [result](#results).
 
 ### `targets.expected_status`
 
@@ -71,6 +71,8 @@ The checker reads `server.enable_ssl` and `server.health_probe_timeout`, but doe
 ## Results
 
 In a terminal the checker redraws the table in place and colors the rows. In a file it adds a new table each time.
+
+When the checker stops, it prints one last table with the latest result of each target. In a terminal it comes below the earlier one. A target probe that the stop cuts off isn't in it, so its target shows its previous result, or `PENDING` if it has none.
 
 ```text
 round at 2026-12-24 19:30:02

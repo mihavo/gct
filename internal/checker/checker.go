@@ -81,10 +81,17 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		names[target.Name] = struct{}{}
 	}
 
+	transport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("http.DefaultTransport is %T, want *http.Transport", http.DefaultTransport)
+	}
+	transport = transport.Clone()
+	transport.DisableKeepAlives = true
+
 	c := &Checker{
 		Config:  config,
 		Out:     os.Stdout,
-		client:  &http.Client{},
+		client:  &http.Client{Transport: transport},
 		targets: make(chan Target),
 		results: make(chan Result),
 		busy:    make(chan string),
