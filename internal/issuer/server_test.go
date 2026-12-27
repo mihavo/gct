@@ -5,6 +5,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"testing"
+	"time"
 
 	"github.com/mihavo/gct/internal/config"
 	"github.com/mihavo/gct/internal/keystore"
@@ -29,6 +30,7 @@ func TestNewIssuerConfig(t *testing.T) {
 	t.Cleanup(func() { client.Close() })
 
 	keys := testKeys(t)
+	fullServer := config.ServerConfig{ListenAddress: "localhost", Port: 9090, EnableSsl: true, HealthProbeTimeout: 3 * time.Second}
 	valid := config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: 60}
 
 	tests := []struct {
@@ -36,35 +38,49 @@ func TestNewIssuerConfig(t *testing.T) {
 		client  *redis.Client
 		cfg     config.IssuerConfig
 		keys    []keystore.Key
-		wantErr bool
+		wantErr string
 	}{
-		{"valid", client, valid, keys, false},
-		{"nil redis", nil, valid, keys, true},
-		{"nil keys", client, valid, nil, true},
-		{"empty keys", client, valid, []keystore.Key{}, true},
-		{"empty listen address", client, config.IssuerConfig{Server: config.ServerConfig{Port: 9090}, TokenExpirationDelayMinutes: 60}, keys, true},
-		{"zero value config", client, config.IssuerConfig{}, keys, true},
-		{"no delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}}, keys, true},
-		{"negative delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: -5}, keys, true},
-		{"smallest delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: 1}, keys, false},
-		{"port zero", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost"}, TokenExpirationDelayMinutes: 60}, keys, true},
-		{"negative port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: -1}, TokenExpirationDelayMinutes: 60}, keys, true},
-		{"port above range", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 65536}, TokenExpirationDelayMinutes: 60}, keys, true},
-		{"lowest port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 1}, TokenExpirationDelayMinutes: 60}, keys, false},
-		{"highest port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 65535}, TokenExpirationDelayMinutes: 60}, keys, false},
+		{"valid", client, valid, keys, ""},
+		{"nil redis", nil, valid, keys, "no redis instance provided"},
+		{"nil keys", client, valid, nil, "no keys present for issuer"},
+		{"empty keys", client, valid, []keystore.Key{}, "no keys present for issuer"},
+		{"empty listen address", client, config.IssuerConfig{Server: config.ServerConfig{Port: 9090}, TokenExpirationDelayMinutes: 60}, keys, "no listen address provided"},
+		{"zero value config", client, config.IssuerConfig{}, keys, "no listen address provided"},
+		{"no delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}}, keys, "invalid token expiration delay 0: must be at least 1 minute"},
+		{"negative delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: -5}, keys, "invalid token expiration delay -5: must be at least 1 minute"},
+		{"smallest delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}, TokenExpirationDelayMinutes: 1}, keys, ""},
+		{"port zero", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost"}, TokenExpirationDelayMinutes: 60}, keys, "invalid port 0: must be between 1 and 65535"},
+		{"negative port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: -1}, TokenExpirationDelayMinutes: 60}, keys, "invalid port -1: must be between 1 and 65535"},
+		{"port above range", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 65536}, TokenExpirationDelayMinutes: 60}, keys, "invalid port 65536: must be between 1 and 65535"},
+		{"lowest port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 1}, TokenExpirationDelayMinutes: 60}, keys, ""},
+		{"highest port", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 65535}, TokenExpirationDelayMinutes: 60}, keys, ""},
+		{"every server field", client, config.IssuerConfig{Server: fullServer, TokenExpirationDelayMinutes: 60}, keys, ""},
+		{"redis is checked before the address", nil, config.IssuerConfig{}, nil, "no redis instance provided"},
+		{"address is checked before the port", client, config.IssuerConfig{Server: config.ServerConfig{Port: -1}, TokenExpirationDelayMinutes: 60}, keys, "no listen address provided"},
+		{"port is checked before the delay", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 70000}}, keys, "invalid port 70000: must be between 1 and 65535"},
+		{"delay is checked before the keys", client, config.IssuerConfig{Server: config.ServerConfig{ListenAddress: "localhost", Port: 9090}}, nil, "invalid token expiration delay 0: must be at least 1 minute"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := NewIssuer(tt.client, tt.cfg, tt.keys)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("NewIssuer() error = %v, wantErr %v", err, tt.wantErr)
+			if tt.wantErr != "" {
+				if err == nil || err.Error() != tt.wantErr {
+					t.Fatalf("NewIssuer() error = %v, want %q", err, tt.wantErr)
+				}
+				if got != nil {
+					t.Fatalf("NewIssuer() returned an issuer together with an error")
+				}
+				return
 			}
-			if tt.wantErr && got != nil {
-				t.Fatalf("NewIssuer() returned an issuer together with an error")
+			if err != nil {
+				t.Fatalf("NewIssuer() unexpected error: %v", err)
 			}
-			if !tt.wantErr && (got == nil || got.Server == nil || got.Server.Handler == nil) {
+			if got == nil || got.Server == nil || got.Server.Handler == nil {
 				t.Fatalf("NewIssuer() returned an incomplete issuer: %+v", got)
+			}
+			if got.Config != tt.cfg {
+				t.Fatalf("Config = %+v, want %+v", got.Config, tt.cfg)
 			}
 		})
 	}

@@ -114,9 +114,8 @@ func TestTokenIssuesASignedTokenForAValidKey(t *testing.T) {
 	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
 		t.Fatalf("iat or exp is missing: %+v", claims)
 	}
-	lifetime := claims.ExpiresAt.Sub(claims.IssuedAt.Time)
-	if diff := lifetime - TokenExpirationInterval; diff < -time.Second || diff > time.Second {
-		t.Fatalf("exp - iat = %v, want %v (within 1s)", lifetime, TokenExpirationInterval)
+	if lifetime := claims.ExpiresAt.Sub(claims.IssuedAt.Time); lifetime != TokenExpirationInterval {
+		t.Fatalf("exp - iat = %v, want %v", lifetime, TokenExpirationInterval)
 	}
 	if int64(body.ExpiresAt) != claims.ExpiresAt.Unix() {
 		t.Fatalf("response expiresAt = %v, but the token's exp is %d", body.ExpiresAt, claims.ExpiresAt.Unix())
