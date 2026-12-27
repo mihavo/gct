@@ -1,0 +1,26 @@
+---
+title: "See the gate follow the checker's health"
+description: "Stop an upstream and watch the gate turn requests away before any of them fails."
+sidebarTitle: "Health demo"
+---
+
+A script in the demo shows how the gate uses the [checker's health](/learn/checking#health-in-the-gate) for the `orders` route. It needs the [demo](/quickstart) to be running, including the checker, and `curl` and `jq` on your machine.
+
+```bash
+docker compose --profile tools build apikey
+./health-demo.sh
+```
+
+Run both commands in `examples/compose`. You can skip the first one if you already built the `apikey` image in the quickstart. The script:
+
+1. Creates an API key for a client called `health-demo` and gets a token.
+2. Sends a request to `orders`, which answers `200`.
+3. Stops `orders` and sends nothing. The gate's log says that the route is unhealthy, and the next request gets `503` with `Retry-After: 2`. The [breaker](/learn/retries-and-breaker#the-breaker) is still closed, because it saw no failed request.
+4. Starts `orders` again and sends requests until one gets `200`.
+5. Stops `orders` once more, and then the checker, and starts only `orders`. The gate still trusts the checker's last answer, so it turns requests away although `orders` is up. After 6 seconds that answer is too old, and requests get `200` with the checker still stopped.
+
+At the end it prints the route's health changes from the gate's log, starts the checker again and deletes its API key. A run takes about 20 seconds.
+
+The times follow from [`health_poll_interval`](/reference/gate#health_poll_interval) in `examples/compose/gate.yml`, which is 2 seconds. `Retry-After` is one interval, and the gate trusts an answer for three. If you change it, restart the gate with `docker compose restart gate`. The script waits up to 40 seconds for the gate to notice a change, so keep the interval short.
+
+To see the breaker turn requests away instead, run the [breaker demo](/guides/breaker-demo).
