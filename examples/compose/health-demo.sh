@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset CDPATH
 
 script="$0"
 while [ -L "$script" ]; do
@@ -43,7 +44,7 @@ note() {
 }
 
 fail() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	note "error: $*"
 	exit 1
 }
@@ -56,7 +57,7 @@ detached() {
 }
 
 cleanup() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	rc=$1
 	cleanup_failed=0
 	set +e
@@ -67,7 +68,7 @@ cleanup() {
 	fi
 	restored=""
 	if [ "$orders_stopped" -eq 1 ]; then
-		if detached docker compose start "$ROUTE" >/dev/null 2>&1; then
+		if detached docker compose restart "$ROUTE" >/dev/null 2>&1; then
 			restored="started"
 		else
 			restored="failed"
@@ -89,7 +90,10 @@ cleanup() {
 		done
 		detached docker rm -f "$apikey_container" >/dev/null 2>&1
 		detached docker compose exec -T redis redis-cli EVAL "$DELETE_KEYS_BY_OWNER" 0 "$CLIENT_NAME" >"$workdir/deleted" 2>/dev/null
-		deleted="$(tr -dc '0-9' <"$workdir/deleted")"
+		deleted="$(tr -d '\r\n' <"$workdir/deleted")"
+		case "$deleted" in
+		*[!0-9]*) deleted="" ;;
+		esac
 	fi
 	if [ -n "$workdir" ]; then
 		rm -rf "$workdir"
@@ -126,6 +130,7 @@ cleanup() {
 trap 'cleanup $?' EXIT
 trap 'cleanup 129' HUP
 trap 'cleanup 130' INT
+trap 'cleanup 131' QUIT
 trap 'cleanup 143' TERM
 trap 'cleanup 141' PIPE
 
@@ -255,7 +260,7 @@ wait_until_unhealthy() {
 		copy_gate_log
 		line="$(route_lines "$since" "route is unhealthy")"
 		[ -z "$line" ] || break
-		[ "$SECONDS" -lt "$deadline" ] || fail "the gate did not log that $ROUTE is unhealthy within ${WAIT_LIMIT}s; check checker_url in gate.yml and the $ROUTE target in checker.yml"
+		[ "$SECONDS" -lt "$deadline" ] || fail "the gate did not log that $ROUTE is unhealthy within ${WAIT_LIMIT}s; check that the checker is running, checker_url in gate.yml and the $ROUTE target in checker.yml"
 		pause 1
 	done
 	printf '    %s\n' "$line"
@@ -269,14 +274,25 @@ expect_rejected() {
 
 wait_until_forwarded() {
 	limit=$1
+	rejected=0
 	deadline=$((SECONDS + limit))
 	while :; do
 		request
 		[ "$status" != "200" ] || return 0
 		[ "$status" = "503" ] && [ -n "$retry_after" ] || fail "expected 200 or a 503 with Retry-After from $ROUTE_PATH while $ROUTE is up, got $status"
+		rejected=$((rejected + 1))
 		[ "$SECONDS" -lt "$deadline" ] || fail "$ROUTE_PATH did not answer 200 within ${limit}s"
 		pause "$retry_after"
 	done
+}
+
+gate_started_at() {
+	docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q gate)" 2>/dev/null || true
+}
+
+expect_healthy_logged() {
+	copy_gate_log
+	[ -n "$(route_lines "$1" "route is healthy")" ] || fail "$ROUTE_PATH answered 200, but the gate did not log that $ROUTE is healthy; check that the checker is still running"
 }
 
 expect_breaker_closed() {
@@ -297,17 +313,20 @@ done
 say "checking that $ROUTE answers through the gate"
 wait_until_forwarded "$WAIT_LIMIT"
 log_start="$(gate_log_lines)"
+gate_started="$(gate_started_at)"
 
 stop_orders
 wait_until_unhealthy "$log_start"
 say "the gate knows that $ROUTE is down before any request failed"
 expect_rejected
 expect_breaker_closed
-say "rejected for health: the breaker is still closed, because it saw no failed request"
+say "rejected for health: the breaker is still closed"
 
+first_stop="$(gate_log_lines)"
 start_orders
 say "waiting until the gate learns that $ROUTE is back"
 wait_until_forwarded "$WAIT_LIMIT"
+expect_healthy_logged "$first_stop"
 say "healthy: $ROUTE answers through the gate again"
 
 second_stop="$(gate_log_lines)"
@@ -325,6 +344,8 @@ start_orders
 max_age=$((3 * poll_interval))
 say "$ROUTE is up, but the gate trusts the checker's last answer until it is ${max_age}s old"
 wait_until_forwarded $((max_age + 10))
+[ "$(gate_started_at)" = "$gate_started" ] || fail "the gate restarted during the run, so it forwards because it has no health yet; run the demo again"
+[ "$rejected" -gt 0 ] || fail "the checker's last answer was already too old when $ROUTE was up again, so the gate turned nothing away; run the demo again"
 running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" || {
 	note "$(cat "$workdir/ps.err")"
 	fail "docker compose could not list the stack's services"
@@ -333,12 +354,12 @@ running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" |
 say "forwarded: the last answer is too old, so the gate works as if there were no checker"
 
 expect_breaker_closed
-say "gate log since the demo started"
-route_lines "$log_start" "route (is healthy|is unhealthy|health is unknown)" >"$workdir/changes"
+say "health changes in the gate log since $ROUTE was first stopped"
+route_lines "$log_start" "route (is healthy|is unhealthy|health is unknown)" | sed -n '/ route is unhealthy /,$p' >"$workdir/changes"
 sed 's/^/    /' "$workdir/changes"
 
 sequence="$(sed -n -e 's/.* route is \([a-z]*\) .*/\1/p' -e 's/.* route health is unknown .*/unknown/p' "$workdir/changes" | tr '\n' ' ')"
 [ "$sequence" = "unhealthy healthy unhealthy " ] || fail "expected $ROUTE to go unhealthy, healthy, unhealthy; the log shows: ${sequence:-nothing}"
 
 say "the gate followed the checker's health, and its breaker stayed closed"
-trap '' HUP INT TERM PIPE
+trap '' HUP INT QUIT TERM PIPE

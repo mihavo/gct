@@ -87,7 +87,7 @@ cleanup() {
 	fi
 	restored=""
 	if [ "$orders_stopped" -eq 1 ]; then
-		if detached docker compose start "$ROUTE" >/dev/null 2>&1; then
+		if detached docker compose restart "$ROUTE" >/dev/null 2>&1; then
 			restored="started"
 		else
 			restored="failed"
@@ -110,7 +110,10 @@ cleanup() {
 		done
 		detached docker rm -f "$apikey_container" >/dev/null 2>&1
 		detached docker compose exec -T redis redis-cli EVAL "$DELETE_KEYS_BY_OWNER" 0 "$CLIENT_NAME" >"$workdir/deleted" 2>/dev/null
-		deleted="$(tr -dc '0-9' <"$workdir/deleted")"
+		deleted="$(tr -d '\r\n' <"$workdir/deleted")"
+		case "$deleted" in
+		*[!0-9]*) deleted="" ;;
+		esac
 	fi
 	if [ -n "$workdir" ]; then
 		rm -rf "$workdir"
