@@ -300,7 +300,7 @@ expect_same_gate() {
 
 expect_no_failed_request() {
 	copy_gate_log
-	failed="$(tail -n "+$(($1 + 1))" "$workdir/gate.log" | sed "/ route is unhealthy route=$ROUTE/q" | grep -E " Request Details: .* path=/$ROUTE(/[^ ]*)? status=5" || true)"
+	failed="$(tail -n "+$(($1 + 1))" "$workdir/gate.log" | sed "/ route is unhealthy route=$ROUTE/q" | grep -E " Request Details: .* path=\"?/$ROUTE(/.*)?\"? status=5" || true)"
 	[ -z "$failed" ] || fail "another client's request to $ROUTE failed before the gate knew that $ROUTE is down; run the demo again without other requests. The log shows: $failed"
 }
 
