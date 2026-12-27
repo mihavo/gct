@@ -189,6 +189,7 @@ The web app that shows what the checker knows.
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
 | 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
+| 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted | 2026-12-27 |
 
 ## infra
 
