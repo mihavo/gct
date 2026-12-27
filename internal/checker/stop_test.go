@@ -20,11 +20,13 @@ import (
 )
 
 type tableRecorder struct {
+	delay  atomic.Int64
 	mu     sync.Mutex
 	tables []string
 }
 
 func (r *tableRecorder) Write(p []byte) (int, error) {
+	time.Sleep(time.Duration(r.delay.Load()))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.tables = append(r.tables, string(p))
@@ -291,65 +293,88 @@ func TestScheduleEndsWithOneTableWithoutFailuresFromTheStop(t *testing.T) {
 	answer := func(status int) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Body: http.NoBody, Header: http.Header{}}, nil
 	}
-	for range 50 {
-		synctest.Test(t, func(t *testing.T) {
-			var later atomic.Int64
-			hang := func(r *http.Request) (*http.Response, error) {
-				<-r.Context().Done()
-				return nil, r.Context().Err()
-			}
-			var targets []Target
-			for _, name := range []string{"good", "failing", "refused", "later", "hanging"} {
-				targets = append(targets, Target{Name: name, URL: "http://" + name + ".internal/", ExpectedStatus: 200})
-			}
-			c := newHealthChecker(t, 1, targets...)
-			c.Config.Interval = 2 * time.Second
-			c.Config.Timeout = time.Minute
-			c.client.Transport = scriptedTransport(func(r *http.Request) (*http.Response, error) {
-				switch r.URL.Hostname() {
-				case "good.internal":
-					return answer(200)
-				case "failing.internal":
-					return answer(500)
-				case "refused.internal":
-					return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
-				case "later.internal":
-					if later.Add(1) == 1 {
-						return answer(200)
+	tests := []struct {
+		name        string
+		probeDelay  time.Duration
+		outputDelay time.Duration
+	}{
+		{"nothing is slow", 0, 0},
+		{"probes end late", time.Second, 0},
+		{"the output is slow", 0, time.Second},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for range 20 {
+				synctest.Test(t, func(t *testing.T) {
+					var later, probing atomic.Int64
+					hang := func(r *http.Request) (*http.Response, error) {
+						probing.Add(1)
+						defer probing.Add(-1)
+						<-r.Context().Done()
+						time.Sleep(tt.probeDelay)
+						return nil, r.Context().Err()
 					}
-				}
-				return hang(r)
-			})
-			out := &tableRecorder{}
-			c.Out = out
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			done := make(chan int, 1)
-			go func() {
-				c.Schedule(ctx)
-				done <- out.count()
-			}()
+					var targets []Target
+					for _, name := range []string{"good", "failing", "refused", "later", "hanging"} {
+						targets = append(targets, Target{Name: name, URL: "http://" + name + ".internal/", ExpectedStatus: 200})
+					}
+					c := newHealthChecker(t, 1, targets...)
+					c.Config.Interval = 2 * time.Second
+					c.Config.Timeout = time.Minute
+					c.client.Transport = scriptedTransport(func(r *http.Request) (*http.Response, error) {
+						switch r.URL.Hostname() {
+						case "good.internal":
+							return answer(200)
+						case "failing.internal":
+							return answer(500)
+						case "refused.internal":
+							return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+						case "later.internal":
+							if later.Add(1) == 1 {
+								return answer(200)
+							}
+						}
+						return hang(r)
+					})
+					out := &tableRecorder{}
+					c.Out = out
+					ctx, cancel := context.WithCancel(context.Background())
+					defer cancel()
+					done := make(chan int, 1)
+					var left int64
+					go func() {
+						c.Schedule(ctx)
+						left = probing.Load()
+						done <- out.count()
+					}()
 
-			time.Sleep(5 * time.Second)
-			synctest.Wait()
-			if got := later.Load(); got != 2 {
-				t.Fatalf("%d probes of the target that hangs later, want 2", got)
-			}
-			before := out.count()
-			cancel()
-			if got := <-done; got != before+1 {
-				t.Fatalf("%d tables after Schedule returned, want one more than the %d before the cancel", got, before)
-			}
+					time.Sleep(5 * time.Second)
+					synctest.Wait()
+					if got := later.Load(); got != 2 {
+						t.Fatalf("%d probes of the target that hangs later, want 2", got)
+					}
+					before := out.count()
+					out.delay.Store(int64(tt.outputDelay))
+					cancel()
+					if got := <-done; got != before+1 {
+						t.Fatalf("%d tables after Schedule returned, want one more than the %d before the cancel", got, before)
+					}
+					if left != 0 {
+						t.Errorf("%d probes were still running when Schedule returned", left)
+					}
 
-			table, got := out.last(t)
-			want := map[string]string{"good": "OK", "failing": "FAIL", "refused": "UNREACHABLE", "later": "OK", "hanging": "PENDING"}
-			if !maps.Equal(got, want) {
-				t.Errorf("the last table shows %v, want %v", got, want)
+					table, got := out.last(t)
+					want := map[string]string{"good": "OK", "failing": "FAIL", "refused": "UNREACHABLE", "later": "OK", "hanging": "PENDING"}
+					if !maps.Equal(got, want) {
+						t.Errorf("the last table shows %v, want %v", got, want)
+					}
+					if strings.Contains(table, "context canceled") {
+						t.Errorf("the last table shows a failure caused by the stop:\n%s", table)
+					}
+					requireHealth(t, c, "after the stop", map[string]string{"good": up, "failing": down, "refused": down, "later": up, "hanging": unknown})
+				})
 			}
-			if strings.Contains(table, "context canceled") {
-				t.Errorf("the last table shows a failure caused by the stop:\n%s", table)
-			}
-			requireHealth(t, c, "after the stop", map[string]string{"good": up, "failing": down, "refused": down, "later": up, "hanging": unknown})
 		})
 	}
 }
