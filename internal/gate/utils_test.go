@@ -121,6 +121,11 @@ func TestBuildRoutingTableRejectsEmptyAndDuplicateRoutes(t *testing.T) {
 			wantErr: `route "accounts": duplicate prefix "/users"`,
 		},
 		{
+			name:    "empty name and duplicate prefix",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("", "/users")},
+			wantErr: `route with prefix "/users": name must not be empty`,
+		},
+		{
 			name:    "duplicate name and prefix",
 			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("users", "/users")},
 			wantErr: `route "users": duplicate prefix "/users"`,
