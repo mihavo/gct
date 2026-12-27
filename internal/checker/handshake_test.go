@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"context"
 	"io"
 	"net"
 	"testing"
@@ -18,7 +19,7 @@ func TestStuckHandshakeConnectionClosesWithItsProbe(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 			if err != nil {
 				t.Fatal(err)
 			}
