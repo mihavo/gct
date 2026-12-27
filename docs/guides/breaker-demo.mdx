@@ -22,4 +22,6 @@ Run both commands in `examples/compose`. You can skip the first one if you alrea
 
 At the end it prints the state changes from the gate's log and deletes its API key. It leaves `orders` running, and starts the checker again if it stopped it.
 
+Run only one demo script at a time. This one and the [health demo](/guides/health-demo) stop and start the same services, and a run deletes every API key that belongs to its client name.
+
 The demo uses a threshold of 3 failures and an open duration of 10 seconds, so the run is short. You can change both in `examples/compose/gate.yml`, and then restart the gate with `docker compose restart gate`. Keep the threshold below 10, because the script gives up after 10 requests.

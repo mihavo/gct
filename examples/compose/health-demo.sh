@@ -216,10 +216,10 @@ request() {
 	: >"$workdir/headers"
 	: >"$workdir/body"
 	status="$(curl -sS --max-time 10 -o "$workdir/body" -D "$workdir/headers" -w '%{http_code}' \
-		-H @"$workdir/auth-header" "$GATE_URL$ROUTE_PATH" 2>"$workdir/curl.err" || true)"
+		-H @"$workdir/auth-header" "$GATE_URL$ROUTE_PATH" 2>"$workdir/curl.err")" || status="000"
 	retry_after="$(grep -i '^retry-after:' "$workdir/headers" | tr -d '\r' | awk '{print $2}' || true)"
 	if [ "$status" = "000" ]; then
-		printf '    GET %s -> no answer, %s\n' "$ROUTE_PATH" "$(cat "$workdir/curl.err")"
+		printf '    GET %s -> no complete answer, %s\n' "$ROUTE_PATH" "$(cat "$workdir/curl.err")"
 	elif [ -n "$retry_after" ]; then
 		printf '    GET %s -> %s, Retry-After: %s, %s\n' "$ROUTE_PATH" "$status" "$retry_after" "$(cat "$workdir/body")"
 	elif [ "$status" = "200" ]; then
@@ -349,6 +349,7 @@ say "healthy: $ROUTE answers through the gate again"
 second_stop="$(gate_log_lines)"
 stop_orders
 wait_until_unhealthy "$second_stop"
+expect_no_failed_request "$second_stop"
 expect_rejected
 
 say "stopping the checker, so that the gate gets no new answer"

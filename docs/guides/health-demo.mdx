@@ -30,4 +30,6 @@ After a change, restart that program with `docker compose restart gate` or `dock
 
 Don't restart the gate or the checker during a run, and send no other requests through the gate. The script then stops with an error if what it sees no longer proves the point.
 
+Run only one demo script at a time. This one and the [breaker demo](/guides/breaker-demo) stop and start the same services, and a run deletes every API key that belongs to its client name.
+
 To see the breaker turn requests away instead, run the [breaker demo](/guides/breaker-demo).
