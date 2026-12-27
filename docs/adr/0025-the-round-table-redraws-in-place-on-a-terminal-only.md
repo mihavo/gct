@@ -1,6 +1,6 @@
 # ADR-0025: The round table redraws in place on a terminal only
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0147](0147-the-last-table-goes-below-the-earlier-one.md) (the last table goes below the earlier one)
 - Date: 2026-10-22
 - Component: checker
 - Related: [ADR-0024](0024-the-round-table-prints-to-stdout-not-through-slog.md), [ADR-0026](0026-local-time-in-the-container-via-embedded-tzdata.md), [ADR-0027](0027-colour-is-applied-to-whole-lines-after-the-tabwriter-flush.md), [ADR-0033](0033-the-gatherer-prints-on-a-ticker-and-shows-the-latest-result.md)

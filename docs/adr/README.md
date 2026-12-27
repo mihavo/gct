@@ -140,7 +140,7 @@ The health checker: workers, scheduling, results and output.
 | 0021 | [Classify network errors with `net`, not `syscall`](0021-classify-network-errors-with-net-not-syscall.md) | Accepted | 2026-10-22 |
 | 0022 | [A worker's send on `results` is a `select` case](0022-a-worker-s-send-on-results-is-a-select-case.md) | Accepted | 2026-10-22 |
 | 0024 | [The round table prints to stdout, not through slog](0024-the-round-table-prints-to-stdout-not-through-slog.md) | Accepted | 2026-10-22 |
-| 0025 | [The round table redraws in place on a terminal only](0025-the-round-table-redraws-in-place-on-a-terminal-only.md) | Accepted | 2026-10-22 |
+| 0025 | [The round table redraws in place on a terminal only](0025-the-round-table-redraws-in-place-on-a-terminal-only.md) | Accepted (amended) | 2026-10-22 |
 | 0026 | [Local time in the container via embedded tzdata](0026-local-time-in-the-container-via-embedded-tzdata.md) | Accepted | 2026-10-22 |
 | 0027 | [Colour is applied to whole lines after the tabwriter flush](0027-colour-is-applied-to-whole-lines-after-the-tabwriter-flush.md) | Accepted | 2026-10-22 |
 | 0028 | [The compose demo is a small stress test](0028-the-compose-demo-is-a-small-stress-test.md) | Accepted (amended) | 2026-10-22 |
@@ -162,6 +162,7 @@ The health checker: workers, scheduling, results and output.
 | 0138 | [A target's health is unknown until its probes settle it](0138-a-targets-health-is-unknown-until-probes-settle-it.md) | Accepted | 2026-12-24 |
 | 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
 | 0145 | [Each target probe opens its own connection](0145-each-target-probe-opens-its-own-connection.md) | Accepted | 2026-12-27 |
+| 0147 | [The last table goes below the earlier one](0147-the-last-table-goes-below-the-earlier-one.md) | Accepted | 2026-12-27 |
 
 ## tailer
 
