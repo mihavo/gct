@@ -163,6 +163,7 @@ The health checker: workers, scheduling, results and output.
 | 0139 | [The health answer names each target's state](0139-the-health-answer-names-each-targets-state.md) | Accepted | 2026-12-24 |
 | 0145 | [Each target probe opens its own connection](0145-each-target-probe-opens-its-own-connection.md) | Accepted | 2026-12-27 |
 | 0147 | [The last table goes below the earlier one](0147-the-last-table-goes-below-the-earlier-one.md) | Accepted | 2026-12-27 |
+| 0148 | [Target probes use HTTP/1.1 only](0148-target-probes-use-http-1-1-only.md) | Accepted | 2026-12-27 |
 
 ## tailer
 
