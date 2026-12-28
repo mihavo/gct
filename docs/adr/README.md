@@ -225,6 +225,7 @@ The web app that shows what the checker knows.
 | 0184 | [A square with a dashed outline is a target that has not been probed yet](0184-a-square-with-a-dashed-outline-is-a-target-that-has-not-been-probed-yet.md) | Accepted | 2026-12-28 |
 | 0185 | [The health filters keep their words when results are old](0185-the-health-filters-keep-their-words-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0186 | [All squares have the same clear outline when results are old](0186-all-squares-have-the-same-clear-outline-when-results-are-old.md) | Accepted | 2026-12-28 |
+| 0189 | [Each dashboard page has its own address](0189-each-dashboard-page-has-its-own-address.md) | Accepted | 2026-12-29 |
 
 ## infra
 
