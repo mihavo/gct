@@ -198,6 +198,7 @@ The log tailer.
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
+| 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -265,6 +266,7 @@ The web app that shows what the checker knows.
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
+| 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
 
 ## infra
 
@@ -297,6 +299,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 | 0188 | [Config errors give the line and the reason, not the text around them](0188-config-errors-give-the-line-and-the-reason-not-the-text-around-them.md) | Accepted | 2026-12-29 |
+| 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
 
 ## process
 
