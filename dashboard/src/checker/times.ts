@@ -27,6 +27,15 @@ export function formatAge(milliseconds: number) {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`
 }
 
+export function formatDuration(milliseconds?: number) {
+  if (milliseconds === undefined) {
+    return "-"
+  }
+  return milliseconds < 1000
+    ? `${milliseconds}ms`
+    : `${(milliseconds / 1000).toFixed(1)}s`
+}
+
 export function formatTime(time: number) {
   return new Date(time).toTimeString().slice(0, 8)
 }

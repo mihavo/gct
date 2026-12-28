@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { PageState, StateWithRows } from "@/checker/pageState"
 import { summarize } from "@/checker/summary"
+import { TargetDetails } from "@/checker/TargetDetails"
 import { TargetList } from "@/checker/TargetList"
 import {
   formatAge,
@@ -8,6 +9,7 @@ import {
   formatTime,
   useNow,
 } from "@/checker/times"
+import { useSelectedTarget } from "@/checker/useSelectedTarget"
 import { useTargets } from "@/checker/useTargets"
 import { ClockIcon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
@@ -16,6 +18,8 @@ export function CheckerPage() {
   const state = useTargets()
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
+  const targets = rows?.received.answer.targets ?? []
+  const [selected, select] = useSelectedTarget(targets)
 
   function when(time: number) {
     if (!rows || rows.old) {
@@ -53,11 +57,22 @@ export function CheckerPage() {
       {rows && (
         <div className="flex min-h-0 flex-1">
           <TargetList
-            targets={rows.received.answer.targets}
+            targets={targets}
+            selected={selected}
+            onSelect={select}
             old={rows.old}
             when={when}
           />
-          <div className="w-[400px] shrink-0 min-[1800px]:w-[480px]" />
+          <div className="w-[400px] shrink-0 overflow-y-auto min-[1800px]:w-[480px]">
+            {selected && (
+              <TargetDetails
+                target={selected}
+                threshold={rows.received.answer.failure_threshold}
+                old={rows.old}
+                when={when}
+              />
+            )}
+          </div>
         </div>
       )}
     </main>
