@@ -203,6 +203,7 @@ The log tailer.
 | 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
 | 0217 | [The tailer refuses to start when it can't open its port](0217-the-tailer-refuses-to-start-when-it-cant-open-its-port.md) | Accepted | 2026-12-29 |
 | 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
+| 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -274,6 +275,7 @@ The web app that shows what the checker knows.
 | 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
 | 0219 | [The Tailer page disconnects while it isn't shown and catches up later](0219-the-tailer-page-disconnects-while-it-isnt-shown-and-catches-up-later.md) | Accepted | 2026-12-29 |
 | 0220 | [A row on the Tailer page shows the time that is in the line](0220-a-row-on-the-tailer-page-shows-the-time-that-is-in-the-line.md) | Accepted | 2026-12-29 |
+| 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
 
 ## infra
 
