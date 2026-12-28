@@ -16,7 +16,7 @@ Run both commands in `examples/compose`. You can skip the first one if you alrea
 1. Creates an API key and gets a token. The client is called `health-demo-` and the script's process ID, so every run has its own.
 2. Sends a request to `orders`, which answers `200`.
 3. Stops `orders` and sends nothing. The gate's log says that the route is unhealthy, and the next request gets `503` with `Retry-After: 2`. The [breaker](/learn/retries-and-breaker#the-breaker) is still closed, because the script sent nothing that could fail.
-4. Checks that the tailer shows both sides of this: a row in the checker's table where the [result](/reference/checker#results) for `orders` isn't `OK`, and the gate's line `route is unhealthy route=orders`. Only what the tailer printed after `orders` was stopped in this run counts. If one of them is missing, the script stops with an error about the tailer.
+4. Checks that the tailer shows both sides of this: a row in the checker's table where the [result](/reference/checker#results) for `orders` isn't `OK`, and the gate's line `route is unhealthy route=orders`. Both have to be lines that the two programs wrote to their logs after `orders` was stopped in this run. If the tailer doesn't show one of them, the script stops with an error about the tailer.
 5. Starts `orders` again and sends requests until one gets `200`.
 6. Stops `orders` once more, and then the checker, and starts only `orders`. The gate still trusts the checker's last answer, so it turns requests away although `orders` is up. After 6 seconds that answer is too old, and requests get `200` with the checker still stopped.
 
@@ -30,7 +30,7 @@ In step 4 the script prints the lines it found. There, the same moment looks two
 [gate] 2026/12/28 17:25:33 WARN route is unhealthy route=orders
 ```
 
-The demo's checker writes Athens time, and the gate writes UTC. If [`TZ`](/reference/checker#tz) is set on your machine, the checker uses that time zone instead, and the gate stays in UTC.
+The demo's checker writes Athens time, and the gate writes UTC. If [`TZ`](/reference/checker#tz) is set on your machine when you start the demo with `docker compose up`, the checker uses that time zone instead, and the gate stays in UTC.
 
 Two settings files in `examples/compose` decide the times:
 
