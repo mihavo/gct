@@ -75,8 +75,22 @@ Said of the checker's **Probe Results** as a whole when no new one has arrived f
 _Avoid_: Outdated, expired, **Unknown** (which is about one **Target** or **Route**)
 
 **Dashboard**:
-The read-only web app that shows a person the health and latest **Probe Result** of every **Target**, and the **Request Handling** of every **Route**.
+The read-only web app that shows a person the health and latest **Probe Result** of every **Target**, the **Request Handling** of every **Route**, and the latest **Lines** of every **Source**.
 _Avoid_: Web view, frontend, UI
+
+## Logs
+
+**Source**:
+A named log file the tailer follows.
+_Avoid_: Input, stream, program
+
+**Line**:
+One line of text from a **Source**, numbered in the order the tailer read it.
+_Avoid_: Entry, event, message
+
+**Round**:
+The table of every **Target**'s latest **Probe Result** that the checker writes at each interval. In the log it is several **Lines**.
+_Avoid_: Table, cycle, batch
 
 ## Clients
 
