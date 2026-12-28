@@ -94,6 +94,7 @@ The Redis token-bucket rate limiter.
 | 0050 | [No `Retry-After` header on 429](0050-no-retry-after-header-on-429.md) | Accepted | 2026-11-01 |
 | 0051 | [The caller key is the canonical, unmapped IP](0051-the-caller-key-is-the-canonical-unmapped-ip.md) | Accepted | 2026-11-02 |
 | 0052 | [The limiter fails open, bounded by 100 ms](0052-the-limiter-fails-open-bounded-by-100-ms.md) | Accepted | 2026-11-02 |
+| 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
 
 ## auth
 
@@ -239,6 +240,7 @@ The web app that shows what the checker knows.
 | 0197 | [The Gate page says "Testing" for every half-open breaker](0197-the-gate-page-says-testing-for-every-half-open-breaker.md) | Accepted | 2026-12-29 |
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
+| 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
 
 ## infra
 
