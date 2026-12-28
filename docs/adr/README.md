@@ -207,7 +207,7 @@ The web app that shows what the checker knows.
 | 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted | 2026-12-28 |
 | 0166 | [The dashboard has no table view](0166-the-dashboard-has-no-table-view.md) | Accepted | 2026-12-28 |
 | 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Accepted | 2026-12-28 |
-| 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted | 2026-12-28 |
+| 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted (amended) | 2026-12-28 |
 | 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted (amended) | 2026-12-28 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 | 0171 | [The selected target stays selected until the user picks another](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) | Accepted (amended) | 2026-12-28 |
@@ -229,6 +229,7 @@ The web app that shows what the checker knows.
 | 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted | 2026-12-29 |
 | 0191 | [The dashboard needs only the checker's address to start](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) | Accepted | 2026-12-29 |
 | 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted | 2026-12-29 |
+| 0193 | [The Gate and Tailer pages are for desktop only](0193-the-gate-and-tailer-pages-are-for-desktop-only.md) | Accepted | 2026-12-29 |
 
 ## infra
 
