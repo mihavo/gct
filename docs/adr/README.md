@@ -221,6 +221,7 @@ The web app that shows what the checker knows.
 | 0180 | [The banner says the date with the time results stopped](0180-the-banner-says-the-date-with-the-time-results-stopped.md) | Accepted | 2026-12-28 |
 | 0181 | [Rows can look current for a moment after the computer sleeps](0181-rows-can-look-current-for-a-moment-after-the-computer-sleeps.md) | Accepted | 2026-12-28 |
 | 0183 | [The "Show in Tailer" button says "Soon"](0183-the-show-in-tailer-button-says-soon.md) | Accepted | 2026-12-28 |
+| 0184 | [A square with a dashed outline is a target that has not been probed yet](0184-a-square-with-a-dashed-outline-is-a-target-that-has-not-been-probed-yet.md) | Accepted | 2026-12-28 |
 
 ## infra
 
