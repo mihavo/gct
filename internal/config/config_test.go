@@ -507,3 +507,238 @@ func TestLoadYAMLErrorsNameTheFileOnce(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadYAMLErrorsKeepTheLinesAroundAMistakeOut(t *testing.T) {
+	const password = "probe-password"
+	secret := (&url.URL{Scheme: "http", User: url.UserPassword("probe-user", password), Host: "localhost:8081"}).String()
+	loadGate := func(path string) error { _, err := LoadYAML[GateConfig](path); return err }
+	loadIssuer := func(path string) error { _, err := LoadYAML[IssuerConfig](path); return err }
+	loadChecker := func(path string) error { _, err := LoadYAML[CheckerConfig](path); return err }
+	loadTailer := func(path string) error { _, err := LoadYAML[TailerConfig](path); return err }
+	isSyntaxError := func(err error) bool { _, ok := errors.AsType[*yaml.SyntaxError](err); return ok }
+	isTypeError := func(err error) bool { _, ok := errors.AsType[*yaml.TypeError](err); return ok }
+	isOverflowError := func(err error) bool { _, ok := errors.AsType[*yaml.OverflowError](err); return ok }
+	isNodeError := func(err error) bool { _, ok := errors.AsType[*yaml.UnexpectedNodeTypeError](err); return ok }
+
+	tests := []struct {
+		name    string
+		load    func(string) error
+		content string
+		want    string
+		wantIs  func(error) bool
+	}{
+		{
+			name:    "checker, wrong type before the URL",
+			load:    loadChecker,
+			content: "targets:\n  - name: []\n    url: \"" + secret + "\"\n",
+			want:    "[2:11] cannot unmarshal []interface {} into Go struct field CheckerConfig.Targets of type string",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "checker, wrong type after the URL",
+			load:    loadChecker,
+			content: "targets:\n  - url: " + secret + "\n    expected_status: ok\n",
+			want:    "[3:22] cannot unmarshal string into Go struct field CheckerConfig.Targets of type int",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "checker, wrong type on the URL's line",
+			load:    loadChecker,
+			content: "targets:\n  - {name: [], url: \"" + secret + "\"}\n",
+			want:    "[2:12] cannot unmarshal []interface {} into Go struct field CheckerConfig.Targets of type string",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "checker, URL without its closing quote",
+			load:    loadChecker,
+			content: "targets:\n  - url: \"" + secret + "\n    name: users\n",
+			want:    "[2:10] could not find end character of double-quoted text",
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "checker, wrong indentation after the URL",
+			load:    loadChecker,
+			content: "targets:\n  - url: " + secret + "\n   name: users\n",
+			want:    "[3:4] value is not allowed in this context",
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "checker, number too large before the URL",
+			load:    loadChecker,
+			content: "targets:\n  - expected_status: 99999999999999999999\n    url: " + secret + "\n",
+			want:    "[2:22] cannot unmarshal 99999999999999999999 into Go value of type int ( overflow )",
+			wantIs:  isOverflowError,
+		},
+		{
+			name:    "checker, number too large after the URL",
+			load:    loadChecker,
+			content: "targets:\n  - url: " + secret + "\n    expected_status: 99999999999999999999\n",
+			want:    "[3:22] cannot unmarshal 99999999999999999999 into Go value of type int ( overflow )",
+			wantIs:  isOverflowError,
+		},
+		{
+			name:    "checker, the URL's key twice",
+			load:    loadChecker,
+			content: "targets:\n  - url: " + secret + "\n    url: " + secret + "\n",
+			want:    "[3:5] mapping key \"url\" already defined at [2:5]",
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "checker, text for a map after the URL",
+			load:    loadChecker,
+			content: "targets:\n  - url: " + secret + "\nserver: users\n",
+			want:    "[3:9] string was used where mapping is expected",
+			wantIs:  isNodeError,
+		},
+		{
+			name:    "checker, the URL in place of a target",
+			load:    loadChecker,
+			content: "targets:\n  - \"" + secret + "\"\n",
+			want:    "[2:5] string was used where mapping is expected",
+			wantIs:  isNodeError,
+		},
+		{
+			name:    "gate, duration without a unit after the URL",
+			load:    loadGate,
+			content: "checker_url: " + secret + "\nhealth_poll_interval: 2\n",
+			want:    "[2:23] cannot unmarshal uint64 into Go struct field GateConfig.HealthPollInterval of type time.Duration",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "gate, a location's key twice",
+			load:    loadGate,
+			content: "routes:\n  - location: " + secret + "\n    location: " + secret + "\n",
+			want:    "[3:5] mapping key \"location\" already defined at [2:5]",
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "gate, map for a list before the URL",
+			load:    loadGate,
+			content: "routes:\n  location: " + secret + "\n",
+			want:    "[2:11] mapping was used where sequence is expected",
+			wantIs:  isNodeError,
+		},
+		{
+			name:    "issuer, text for a number after the URL",
+			load:    loadIssuer,
+			content: "server:\n  listen_address: " + secret + "\n  port: ninety\n",
+			want:    "[3:9] cannot unmarshal string into Go struct field IssuerConfig.Server of type int",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "issuer, number too large before the URL",
+			load:    loadIssuer,
+			content: "server:\n  port: 99999999999999999999\n  listen_address: " + secret + "\n",
+			want:    "[2:9] cannot unmarshal 99999999999999999999 into Go value of type int ( overflow )",
+			wantIs:  isOverflowError,
+		},
+		{
+			name:    "tailer, list for text after the URL",
+			load:    loadTailer,
+			content: "sources:\n  - path: " + secret + "\nout: []\n",
+			want:    "[3:6] cannot unmarshal []interface {} into Go struct field TailerConfig.Out of type string",
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "tailer, list without its end on the URL's line",
+			load:    loadTailer,
+			content: "sources: [\"" + secret + "\"\n",
+			want:    "[1:10] sequence end token ']' not found",
+			wantIs:  isSyntaxError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.yml")
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+
+			err := tt.load(path)
+			if err == nil {
+				t.Fatal("LoadYAML() error = nil, want an error")
+			}
+			if !tt.wantIs(err) {
+				t.Errorf("the cause cannot be unwrapped from %T: %v", err, err)
+			}
+			if cause := errors.Unwrap(err); cause == nil || !strings.Contains(cause.Error(), password) {
+				t.Errorf("the library's own error doesn't quote the password, so this case proves nothing: %v", cause)
+			}
+			if strings.Contains(err.Error(), password) {
+				t.Errorf("the error holds the URL's password: %v", err)
+			}
+			if want := "parsing " + path + ": " + tt.want; err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestLoadYAMLDurationErrorsNameOnlyTheValue(t *testing.T) {
+	secret := (&url.URL{Scheme: "http", User: url.UserPassword("probe-user", "probe-password"), Host: "localhost:8081"}).String()
+	tests := []struct{ name, value, want string }{
+		{"no number", "soon", `time: invalid duration "soon"`},
+		{"no unit", `"2"`, `time: missing unit in duration "2"`},
+		{"unknown unit", "2sec", `time: unknown unit "sec" in duration "2sec"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.yml")
+			content := "checker_url: " + secret + "\nhealth_poll_interval: " + tt.value + "\nissuer_url: " + secret + "\n"
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+
+			_, err := LoadYAML[GateConfig](path)
+			if err == nil {
+				t.Fatal("LoadYAML() error = nil, want an error")
+			}
+			if want := "parsing " + path + ": " + tt.want; err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestLoadYAMLReturnsTheReadErrorUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	for name, path := range map[string]string{
+		"missing file": filepath.Join(dir, "missing.yml"),
+		"directory":    dir,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, want := os.ReadFile(path)
+			if want == nil {
+				t.Fatal("os.ReadFile() error = nil, want an error")
+			}
+			_, err := LoadYAML[CheckerConfig](path)
+			if err == nil {
+				t.Fatal("LoadYAML() error = nil, want an error")
+			}
+			if err.Error() != want.Error() {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestShippedTailerConfigFilesLoad(t *testing.T) {
+	for _, dir := range []string{filepath.Join("..", "..", "configs"), filepath.Join("..", "..", "examples", "compose")} {
+		t.Run(dir, func(t *testing.T) {
+			got, err := LoadYAML[TailerConfig](filepath.Join(dir, "tailer.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML() error = %v", err)
+			}
+			if len(got.Sources) != 2 {
+				t.Fatalf("%d sources, want 2", len(got.Sources))
+			}
+			for i, want := range []string{"gate", "checker"} {
+				if got.Sources[i].Name != want || !strings.HasSuffix(got.Sources[i].Path, want+".log") {
+					t.Errorf("source %d = %+v, want %s and its log", i, got.Sources[i], want)
+				}
+			}
+		})
+	}
+}
