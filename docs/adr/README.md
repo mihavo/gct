@@ -256,6 +256,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted (amended) | 2026-12-27 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
+| 0188 | [Config errors give the line and the reason, not the text around them](0188-config-errors-give-the-line-and-the-reason-not-the-text-around-them.md) | Accepted | 2026-12-29 |
 
 ## process
 
