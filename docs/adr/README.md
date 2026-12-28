@@ -214,6 +214,7 @@ The web app that shows what the checker knows.
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 | 0176 | [The dashboard listens on localhost unless HOST says otherwise](0176-the-dashboard-listens-on-localhost-unless-host-says-otherwise.md) | Accepted | 2026-12-28 |
 | 0177 | [The header counts unknown targets when none is unhealthy](0177-the-header-counts-unknown-targets-when-none-is-unhealthy.md) | Accepted | 2026-12-28 |
+| 0178 | [Disabled pages say "Soon"](0178-disabled-pages-say-soon.md) | Accepted | 2026-12-28 |
 
 ## infra
 
