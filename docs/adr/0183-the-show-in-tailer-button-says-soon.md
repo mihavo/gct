@@ -1,6 +1,6 @@
 # ADR-0183: The "Show in Tailer" button says "Soon"
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0192](0192-each-page-ends-its-own-soon.md) (the button works once the Tailer page exists)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0169](0169-the-navigation-shows-gate-and-tailer-as-disabled.md), [ADR-0178](0178-disabled-pages-say-soon.md)

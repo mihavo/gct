@@ -1,6 +1,6 @@
 # ADR-0169: The navigation shows Gate and Tailer as disabled
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0192](0192-each-page-ends-its-own-soon.md) (each page is enabled by the pull request that adds it)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0149](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md), [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md)

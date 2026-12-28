@@ -1,6 +1,6 @@
 # ADR-0178: Disabled pages say "Soon"
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0192](0192-each-page-ends-its-own-soon.md) (each page loses the word by itself)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md), [ADR-0169](0169-the-navigation-shows-gate-and-tailer-as-disabled.md)

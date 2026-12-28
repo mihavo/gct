@@ -208,7 +208,7 @@ The web app that shows what the checker knows.
 | 0166 | [The dashboard has no table view](0166-the-dashboard-has-no-table-view.md) | Accepted | 2026-12-28 |
 | 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Accepted | 2026-12-28 |
 | 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted | 2026-12-28 |
-| 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted | 2026-12-28 |
+| 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted (amended) | 2026-12-28 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 | 0171 | [The selected target stays selected until the user picks another](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) | Accepted (amended) | 2026-12-28 |
 | 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted | 2026-12-28 |
@@ -217,17 +217,18 @@ The web app that shows what the checker knows.
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 | 0176 | [The dashboard listens on localhost unless HOST says otherwise](0176-the-dashboard-listens-on-localhost-unless-host-says-otherwise.md) | Accepted | 2026-12-28 |
 | 0177 | [The header counts unknown targets when none is unhealthy](0177-the-header-counts-unknown-targets-when-none-is-unhealthy.md) | Accepted | 2026-12-28 |
-| 0178 | [Disabled pages say "Soon"](0178-disabled-pages-say-soon.md) | Accepted | 2026-12-28 |
+| 0178 | [Disabled pages say "Soon"](0178-disabled-pages-say-soon.md) | Accepted (amended) | 2026-12-28 |
 | 0179 | [The list sorts names the same way in every browser](0179-the-list-sorts-names-the-same-way-in-every-browser.md) | Accepted | 2026-12-28 |
 | 0180 | [The banner says the date with the time results stopped](0180-the-banner-says-the-date-with-the-time-results-stopped.md) | Accepted | 2026-12-28 |
 | 0181 | [Rows can look current for a moment after the computer sleeps](0181-rows-can-look-current-for-a-moment-after-the-computer-sleeps.md) | Accepted | 2026-12-28 |
-| 0183 | [The "Show in Tailer" button says "Soon"](0183-the-show-in-tailer-button-says-soon.md) | Accepted | 2026-12-28 |
+| 0183 | [The "Show in Tailer" button says "Soon"](0183-the-show-in-tailer-button-says-soon.md) | Accepted (amended) | 2026-12-28 |
 | 0184 | [A square with a dashed outline is a target that has not been probed yet](0184-a-square-with-a-dashed-outline-is-a-target-that-has-not-been-probed-yet.md) | Accepted | 2026-12-28 |
 | 0185 | [The health filters keep their words when results are old](0185-the-health-filters-keep-their-words-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0186 | [All squares have the same clear outline when results are old](0186-all-squares-have-the-same-clear-outline-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0189 | [Each dashboard page has its own address](0189-each-dashboard-page-has-its-own-address.md) | Accepted | 2026-12-29 |
 | 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted | 2026-12-29 |
 | 0191 | [The dashboard needs only the checker's address to start](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) | Accepted | 2026-12-29 |
+| 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted | 2026-12-29 |
 
 ## infra
 
