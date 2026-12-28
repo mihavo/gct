@@ -169,6 +169,7 @@ The health checker: workers, scheduling, results and output.
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
+| 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 
 ## tailer
 
@@ -210,6 +211,7 @@ The web app that shows what the checker knows.
 | 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted | 2026-12-28 |
 | 0173 | [The dashboard says when no result has ever arrived](0173-the-dashboard-says-when-no-result-has-ever-arrived.md) | Accepted | 2026-12-28 |
 | 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted | 2026-12-28 |
+| 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 
 ## infra
 
