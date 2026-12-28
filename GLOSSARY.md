@@ -24,6 +24,26 @@ _Avoid_: Upstream (for a single address), node, replica
 The single **Client** request a half-open breaker lets through to decide whether it closes or opens again.
 _Avoid_: Trial request, probe (unqualified)
 
+**Request Handling**:
+What the **Gate** does with the next request for a **Route**: **Forwarded**, **Turned Away**, **Testing** or **Ready to Test**.
+_Avoid_: Outcome, route state, status
+
+**Forwarded**:
+Said of a **Route** whose requests go to its **Upstream**.
+_Avoid_: OK, passing
+
+**Turned Away**:
+Said of a **Route** whose requests the **Gate** answers itself, because the route is **Unhealthy** or its breaker is open.
+_Avoid_: Blocked, denied, rate limited
+
+**Ready to Test**:
+Said of a **Route** whose breaker has been open long enough, so that the next request becomes the **Breaker Probe**.
+_Avoid_: Waiting, half-open
+
+**Testing**:
+Said of a **Route** whose breaker is half-open.
+_Avoid_: Probing, retrying
+
 ## Health
 
 **Target**:
@@ -55,7 +75,7 @@ Said of the checker's **Probe Results** as a whole when no new one has arrived f
 _Avoid_: Outdated, expired, **Unknown** (which is about one **Target** or **Route**)
 
 **Dashboard**:
-The read-only web page that shows a person the health and latest **Probe Result** of every **Target**.
+The read-only web app that shows a person the health and latest **Probe Result** of every **Target**, and the **Request Handling** of every **Route**.
 _Avoid_: Web view, frontend, UI
 
 ## Clients
