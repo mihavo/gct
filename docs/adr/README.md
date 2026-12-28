@@ -195,7 +195,7 @@ The web app that shows what the checker knows.
 | 0155 | [The dashboard is built with Vite, React and Hono](0155-the-dashboard-is-built-with-vite-react-and-hono.md) | Accepted | 2026-12-27 |
 | 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
-| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
+| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted (amended) | 2026-12-27 |
 | 0161 | [The dashboard uses the panel layout](0161-the-dashboard-uses-the-panel-layout.md) | Accepted | 2026-12-28 |
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
@@ -205,6 +205,7 @@ The web app that shows what the checker knows.
 | 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Accepted | 2026-12-28 |
 | 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted | 2026-12-28 |
 | 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted | 2026-12-28 |
+| 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 
 ## infra
 
@@ -226,14 +227,15 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
 | 0104 | [CI runs gofmt, build, vet and race tests](0104-ci-runs-gofmt-build-vet-and-race-tests.md) | Accepted (amended) | 2026-12-19 |
 | 0105 | [CI runs on pull requests and pushes to main](0105-ci-runs-on-pull-requests-and-pushes-to-main.md) | Accepted | 2026-12-19 |
-| 0106 | [The CI check is required to merge into main](0106-the-ci-check-is-required-to-merge-into-main.md) | Accepted | 2026-12-19 |
+| 0106 | [The CI check is required to merge into main](0106-the-ci-check-is-required-to-merge-into-main.md) | Accepted (amended) | 2026-12-19 |
 | 0107 | [CI re-runs every test on every run](0107-ci-re-runs-every-test-on-every-run.md) | Accepted | 2026-12-20 |
 | 0108 | [The CI job and its required check are named ci](0108-the-ci-job-and-its-required-check-are-named-ci.md) | Accepted | 2026-12-20 |
 | 0109 | [CI checkout keeps no token, and actions stay on major tags](0109-ci-checkout-keeps-no-token-and-actions-stay-on-major-tags.md) | Accepted | 2026-12-20 |
 | 0112 | [CI does not run when a pull request is edited](0112-ci-does-not-run-when-a-pull-request-is-edited.md) | Accepted | 2026-12-20 |
 | 0130 | [The checker's health endpoint has no auth and stays on the internal network](0130-the-checker-health-endpoint-has-no-auth.md) | Accepted | 2026-12-22 |
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
-| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
+| 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted (amended) | 2026-12-27 |
+| 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 
 ## process
 

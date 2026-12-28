@@ -1,6 +1,6 @@
 # ADR-0106: The CI check is required to merge into main
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0170](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) (the dashboard's CI job is required too)
 - Date: 2026-12-19
 - Component: infra
 - Related: [ADR-0094](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md), [ADR-0104](0104-ci-runs-gofmt-build-vet-and-race-tests.md), [ADR-0105](0105-ci-runs-on-pull-requests-and-pushes-to-main.md)
