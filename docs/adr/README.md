@@ -72,6 +72,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0196 | [The gate refuses to start when it can't open its status port](0196-the-gate-refuses-to-start-when-it-cant-open-its-status-port.md) | Accepted | 2026-12-29 |
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
+| 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -244,6 +245,7 @@ The web app that shows what the checker knows.
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 | 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
 | 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
+| 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 
 ## infra
 
