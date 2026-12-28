@@ -195,6 +195,7 @@ The log tailer.
 | 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
 | 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
 | 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
+| 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -259,6 +260,7 @@ The web app that shows what the checker knows.
 | 0209 | [The Gate page treats old data like the Checker page and drops the countdown](0209-the-gate-page-treats-old-data-like-the-checker-page-and-drops-the-countdown.md) | Accepted | 2026-12-29 |
 | 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
 | 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
+| 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 
 ## infra
 
