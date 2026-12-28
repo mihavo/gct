@@ -5,6 +5,7 @@ Dockerfile
 
 examples/
 configs/
+dashboard/
 graphify-out/
 *.md
 

@@ -1,0 +1,15 @@
+.dockerignore
+Dockerfile
+*.md
+
+node_modules/
+dist/
+test/
+
+.env
+*.log
+
+.idea/
+.vscode/
+*.swp
+.DS_Store
