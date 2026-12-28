@@ -2,6 +2,8 @@ module github.com/mihavo/gct
 
 go 1.27.1
 
+ignore ./dashboard/node_modules
+
 require (
 	github.com/MicahParks/keyfunc/v3 v3.9.2
 	github.com/alicebob/miniredis/v2 v2.40.0
