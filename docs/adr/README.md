@@ -201,6 +201,7 @@ The log tailer.
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
 | 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
+| 0217 | [The tailer refuses to start when it can't open its port](0217-the-tailer-refuses-to-start-when-it-cant-open-its-port.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
