@@ -20,6 +20,8 @@ flowchart LR
 
 Only Caddy can be reached from outside. It gets a TLS certificate by itself.
 
+The [dashboard](/dashboard) isn't part of this setup, because it has no login. Anyone who could open it would see the names of your services and how they fail.
+
 ## Before you start
 
 You need Docker with Compose, `curl`, `jq` and `openssl`, and free ports 80 and 443. For a real domain, its DNS must point at the machine, and both ports must be open to the internet.

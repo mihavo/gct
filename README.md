@@ -9,6 +9,8 @@ gct is a set of small Go programs that protect, watch and log the HTTP services 
 | [Checker](https://gct.mintlify.site/checker) | Watches whether your services are up |
 | [Tailer](https://gct.mintlify.site/tailer) | Shows several log files as one live stream |
 
+The [dashboard](https://gct.mintlify.site/dashboard) is a read-only web page that shows what the checker knows about your services.
+
 ```mermaid
 flowchart LR
     client[Client] -->|API key| issuer[Issuer]
@@ -28,7 +30,7 @@ To set up gct for your own services, look up a setting or fix a problem, see the
 
 ## Quick start
 
-The demo runs every program in front of six small test services. You need Docker with Compose, `curl` and `jq`, and free ports 8080, 9090 and 6379.
+The demo runs every program in front of six small test services. You need Docker with Compose, `curl` and `jq`, and free ports 3000, 8080, 9090 and 6379.
 
 1. Start the demo:
 
@@ -59,7 +61,7 @@ The demo runs every program in front of six small test services. You need Docker
 
 The `users` service answers with the request it received. It includes `X-Client-Id: billing-service`, which the gate added.
 
-Run `docker compose logs -f tailer` to watch the logs, and `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
+Open `http://127.0.0.1:3000` to see the health of the six services on the dashboard. Run `docker compose logs -f tailer` to watch the logs, and `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
 
 ## Development
 
@@ -69,4 +71,4 @@ You need the Go version in [`go.mod`](go.mod). Run the tests from the root of th
 go test -race ./...
 ```
 
-Each program has a small `main.go` in its own folder in `cmd/`, and a default config file in `configs/`. The rest of the code is in `internal/`.
+Each program has a small `main.go` in its own folder in `cmd/`, and a default config file in `configs/`. The rest of the Go code is in `internal/`. The dashboard is a web app of its own in `dashboard/`.
