@@ -76,7 +76,10 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 	}
 
 	names := make(map[string]struct{}, len(config.Targets))
-	for _, target := range config.Targets {
+	for i, target := range config.Targets {
+		if target.Name == "" {
+			return nil, fmt.Errorf("target %d: name must not be empty", i+1)
+		}
 		if _, ok := names[target.Name]; ok {
 			return nil, fmt.Errorf("duplicate target name %q", target.Name)
 		}
