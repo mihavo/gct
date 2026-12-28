@@ -202,6 +202,7 @@ The web app that shows what the checker knows.
 | 0164 | [The dashboard says "Failed in a row" and shows the real count](0164-the-dashboard-says-failed-in-a-row-and-shows-the-real-count.md) | Accepted | 2026-12-28 |
 | 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted | 2026-12-28 |
 | 0166 | [The dashboard has no table view](0166-the-dashboard-has-no-table-view.md) | Accepted | 2026-12-28 |
+| 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Accepted | 2026-12-28 |
 
 ## infra
 
