@@ -33,9 +33,9 @@ export function TargetList({
   const list = useRef<HTMLElement>(null)
   const lostFocus = useRef<string>(undefined)
   const inOrder = groups.flatMap((group) => group.targets)
-  const line = groups
-    .flatMap((group) => [group.title, ...group.targets])
-    .findIndex((entry) => entry === selected)
+  const order = JSON.stringify(
+    groups.map(({ title, targets }) => [title, targets.map(({ name }) => name)])
+  )
 
   useLayoutEffect(() => {
     if (lostFocus.current === undefined) {
@@ -54,7 +54,7 @@ export function TargetList({
 
   useLayoutEffect(
     () => showFocus(list.current!),
-    [line, selected?.name, stateName]
+    [order, selected?.name, stateName]
   )
 
   function followKeys(event: KeyboardEvent<HTMLElement>) {
@@ -102,9 +102,8 @@ function rowsOf(list: HTMLElement) {
 }
 
 function showFocus(list: HTMLElement) {
-  list
-    .querySelector(":focus-visible")
-    ?.scrollIntoView({ block: "nearest" })
+  const options = { block: "nearest", container: "nearest" } as const
+  list.querySelector(":focus-visible")?.scrollIntoView(options)
 }
 
 function TargetGroup({

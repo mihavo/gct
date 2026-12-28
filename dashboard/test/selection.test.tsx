@@ -1,5 +1,12 @@
 import { act, fireEvent, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, test } from "vitest"
+import {
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest"
 import { advance, hideTab, openDashboard, showTab } from "./dashboard"
 import {
   expectCurrent,
@@ -568,6 +575,28 @@ describe("the focus", () => {
       expectFocusAndSelection("orders")
     }
   )
+
+  test("is scrolled to when only other rows move", async () => {
+    const auth = target("auth", "unhealthy", "FAIL")
+    const orders = target("orders", "unhealthy", "FAIL")
+    const { next } = await openTargets([auth, orders, target("users")])
+    focusSelected()
+    press("End")
+    expectFocusAndSelection("users")
+
+    const scrolledTo: Element[] = []
+    const spy = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(function (this: Element) {
+        scrolledTo.push(this)
+      })
+    onTestFinished(() => spy.mockRestore())
+    await next([auth, orders, target("users")])
+    expect(scrolledTo).toEqual([])
+    await next([target("auth"), orders, target("users")])
+    expect(names()).toEqual(["orders", "auth", "users"])
+    expect(scrolledTo).toEqual([document.activeElement])
+  })
 
   test("goes to the newly selected target when its own is gone", async () => {
     const { next } = await openTargets(mixed)

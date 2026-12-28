@@ -65,7 +65,7 @@ When the page opens, the first target in the list is selected. Click a row to se
 | --- | --- |
 | Status | The target's health and its latest [result](/reference/checker#results) |
 | Failed in a row | How many target probes have failed since the last good one. Below [`failure_threshold`](/reference/checker#failure_threshold) it is shown against the threshold, such as "1 of 2". From the threshold on it shows only the count, such as "30". |
-| Received | The status code the target answered with, or "none" if it didn't answer |
+| Received | The status code the target answered with, or "none" if there was no answer or no target probe yet |
 | Duration | How long the latest target probe took |
 | Age | How long ago it ended |
 
