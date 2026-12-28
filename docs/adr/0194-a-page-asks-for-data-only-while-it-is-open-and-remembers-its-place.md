@@ -1,6 +1,6 @@
 # ADR-0194: A page asks for data only while it is open, and remembers its place
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0219](0219-the-tailer-page-disconnects-while-it-isnt-shown-and-catches-up-later.md) (the Tailer page doesn't mark its lines as old)
 - Date: 2026-12-29
 - Component: dashboard
 - Amends: [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md), [ADR-0172](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md), [ADR-0190](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md)
