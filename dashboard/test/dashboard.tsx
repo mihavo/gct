@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { act, render } from "@testing-library/react"
-import { vi } from "vitest"
+import { onTestFinished, vi } from "vitest"
 import { App } from "@/App"
 import { createApp } from "../server/app.ts"
 
@@ -11,17 +12,47 @@ export type FakeChecker = (request: Request) => Response | Promise<Response>
 export async function openDashboard(checker: FakeChecker) {
   vi.useFakeTimers()
   const server = createApp(checkerUrl, import.meta.dirname)
+  const insideServer = new AsyncLocalStorage<boolean>()
+  const mistakes: unknown[] = []
+
+  async function askChecker(request: Request) {
+    try {
+      return await checker(request)
+    } catch (error) {
+      if (error instanceof Error && error.name === "AssertionError") {
+        mistakes.push(error)
+      }
+      throw error
+    }
+  }
 
   vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
     const { signal, ...options } = init
-    const request = new Request(new URL(input, dashboardUrl), options)
-    switch (new URL(request.url).origin) {
-      case checkerUrl.origin:
-        return answerUntilAborted(() => checker(request), signal)
-      case dashboardUrl.origin:
-        return answerUntilAborted(() => server.fetch(request), signal)
-      default:
-        throw new Error(`unexpected request to ${request.url}`)
+    const fromServer = insideServer.getStore() === true
+    const request = new Request(
+      fromServer ? input : new URL(input, dashboardUrl),
+      options
+    )
+    const expectedOrigin = fromServer ? checkerUrl.origin : dashboardUrl.origin
+    if (new URL(request.url).origin !== expectedOrigin) {
+      const mistake = new Error(
+        `the ${fromServer ? "server" : "page"} sent a request to ${request.url}`
+      )
+      mistakes.push(mistake)
+      throw mistake
+    }
+    return answerUntilAborted(
+      () =>
+        fromServer
+          ? askChecker(request)
+          : insideServer.run(true, () => server.fetch(request)),
+      signal
+    )
+  })
+
+  onTestFinished(() => {
+    if (mistakes.length > 0) {
+      throw mistakes[0]
     }
   })
 
