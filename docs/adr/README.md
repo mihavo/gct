@@ -197,6 +197,7 @@ The log tailer.
 | 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
+| 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -263,6 +264,7 @@ The web app that shows what the checker knows.
 | 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
+| 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
 
 ## infra
 
