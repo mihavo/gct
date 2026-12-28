@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { once } from "node:events"
 import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import {
+  Agent,
   createServer,
   type IncomingHttpHeaders,
   type IncomingMessage,
@@ -19,6 +20,8 @@ const unreachable = '{"error":"can\'t reach the checker"}'
 const page = "<!doctype html><title>the page</title>"
 const script = "console.log('the script')"
 const secret = "not for the browser"
+const beforeTheLimit = 5000
+const dockerKillsAfter = 10_000
 
 let copy: string
 
@@ -72,7 +75,7 @@ const giveTargets: RequestListener = (_, response) => {
 function run(env: Record<string, string | undefined>) {
   const child = spawn(process.execPath, ["server/main.ts"], {
     cwd: copy,
-    env: { ...process.env, PORT: "0", ...env },
+    env: { ...process.env, HOST: undefined, PORT: "0", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   })
   const output = { stdout: "", stderr: "" }
@@ -86,8 +89,8 @@ function run(env: Record<string, string | undefined>) {
   return { child, output, closed }
 }
 
-async function startDashboard(checkerUrl: string) {
-  const { child, output, closed } = run({ CHECKER_URL: checkerUrl })
+async function startDashboard(checkerUrl: string, host?: string) {
+  const { child, output, closed } = run({ CHECKER_URL: checkerUrl, HOST: host })
   const port = await new Promise<number>((resolve, reject) => {
     child.stdout.on("data", () => {
       const match = /:(\d+)\n/.exec(output.stdout)
@@ -104,12 +107,14 @@ type Options = {
   method?: string
   headers?: Record<string, string>
   body?: string
+  host?: string
+  agent?: Agent
 }
 
 async function ask(port: number, target: string, options: Options = {}) {
-  const { method = "GET", headers = {}, body } = options
+  const { method = "GET", headers = {}, body, host = "127.0.0.1", agent } = options
   const sent = request({
-    host: "127.0.0.1",
+    host,
     port,
     path: target,
     method,
@@ -117,7 +122,7 @@ async function ask(port: number, target: string, options: Options = {}) {
       ...headers,
       ...(body && { "Content-Length": String(Buffer.byteLength(body)) }),
     },
-    agent: false,
+    agent: agent ?? false,
   })
   sent.end(body)
   const [response] = (await once(sent, "response")) as [IncomingMessage]
@@ -149,6 +154,42 @@ function connects(host: string, port: number) {
 async function refusesConnections(port: number) {
   while (await connects("127.0.0.1", port)) {}
 }
+
+async function open(port: number, sent = "") {
+  const socket = connect({ host: "127.0.0.1", port })
+  const received = { text: "" }
+  socket.on("data", (data) => (received.text += data))
+  socket.on("error", () => {})
+  const closed = once(socket, "close")
+  onTestFinished(() => {
+    socket.destroy()
+  })
+  await once(socket, "connect")
+  socket.write(sent)
+  return { socket, received, closed }
+}
+
+async function startSilentChecker() {
+  let heard = () => {}
+  const asked = new Promise<void>((resolve) => {
+    heard = resolve
+  })
+  let answerNow = () => {}
+  const checker = await startChecker((request, response) => {
+    answerNow = () => giveTargets(request, response)
+    heard()
+  })
+  return { ...checker, asked, answer: () => answerNow() }
+}
+
+const outsideAddresses = Object.values(networkInterfaces())
+  .flatMap((addresses) => addresses ?? [])
+  .filter(({ family, internal }) => family === "IPv4" && !internal)
+  .map(({ address }) => address)
+
+const hasIPv6 = Object.values(networkInterfaces()).some((addresses) =>
+  addresses?.some(({ address }) => address === "::1")
+)
 
 function hasExited(child: ChildProcess) {
   return child.exitCode !== null || child.signalCode !== null
@@ -495,6 +536,93 @@ describe("CHECKER_URL", () => {
   })
 })
 
+describe("HOST", () => {
+  test.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["127.0.0.1", "127.0.0.1"],
+  ])("keeps the server on 127.0.0.1 when it is %s", async (_, host) => {
+    const { port, output } = await startDashboard("http://127.0.0.1:1", host)
+
+    expect(output.stdout).toBe(`dashboard listening on http://127.0.0.1:${port}\n`)
+    expect((await ask(port, "/")).body).toBe(page)
+    for (const address of ["::1", ...outsideAddresses]) {
+      expect.soft(await connects(address, port), "another address").toBe(false)
+    }
+  })
+
+  test("opens the server to every address when it is 0.0.0.0", async () => {
+    const { port, output } = await startDashboard("http://127.0.0.1:1", "0.0.0.0")
+
+    expect(output.stdout).toBe(`dashboard listening on http://0.0.0.0:${port}\n`)
+    for (const host of ["127.0.0.1", ...outsideAddresses]) {
+      expect.soft((await ask(port, "/", { host })).body).toBe(page)
+    }
+  })
+
+  test.skipIf(!hasIPv6)("can be an IPv6 address", async () => {
+    const { port, output } = await startDashboard("http://127.0.0.1:1", "::1")
+
+    expect(output.stdout).toBe(`dashboard listening on http://[::1]:${port}\n`)
+    expect((await ask(port, "/", { host: "::1" })).body).toBe(page)
+    expect(await connects("127.0.0.1", port)).toBe(false)
+  })
+
+  test.each([
+    ["blank", " "],
+    ["localhost", "localhost"],
+    ["a host name", "dashboard.test"],
+    ["every address as a star", "*"],
+    ["a URL", "http://127.0.0.1"],
+    ["with a port", "127.0.0.1:3000"],
+    ["with a space", "127.0.0.1 "],
+    ["short", "127.1"],
+    ["a number", "0"],
+    ["out of range", "127.0.0.256"],
+    ["a range", "127.0.0.0/8"],
+    ["IPv6 in brackets", "[::1]"],
+  ])("stops the server at startup when it is %s", async (_, host) => {
+    const { child, output, closed } = run({
+      CHECKER_URL: "http://127.0.0.1:1",
+      HOST: host,
+    })
+    await closed
+
+    expect(child.exitCode).toBe(1)
+    expect(output.stdout).toBe("")
+    expect(output.stderr).toBe(
+      "dashboard can't start: HOST must be an IP address, such as 127.0.0.1\n"
+    )
+  })
+
+  test("stops the server at startup when the machine doesn't have the address", async () => {
+    const { child, output, closed } = run({
+      CHECKER_URL: "http://127.0.0.1:1",
+      HOST: "192.0.2.1",
+    })
+    await closed
+
+    expect(child.exitCode).toBe(1)
+    expect(output.stdout).toBe("")
+    expect(output.stderr).toMatch(/^dashboard can't start: .*192\.0\.2\.1.*\n$/)
+  })
+})
+
+test("a port in use stops the server at startup", async () => {
+  const { port } = await startChecker(giveTargets)
+  const { child, output, closed } = run({
+    CHECKER_URL: "http://127.0.0.1:1",
+    PORT: String(port),
+  })
+  await closed
+
+  expect(child.exitCode).toBe(1)
+  expect(output.stdout).toBe("")
+  expect(output.stderr).toMatch(
+    new RegExp(`^dashboard can't start: .*127\\.0\\.0\\.1:${port}\\n$`)
+  )
+})
+
 test("other machines can't connect", async () => {
   const { port } = await startDashboard("http://127.0.0.1:1")
   const addresses = Object.values(networkInterfaces())
@@ -542,4 +670,116 @@ describe.each(["SIGTERM", "SIGINT"] as const)("%s", (signal) => {
     await closed
     expect(child.exitCode).toBe(0)
   })
+
+  test(
+    "closes a kept connection as soon as its request is answered",
+    { timeout: beforeTheLimit },
+    async () => {
+      const checker = await startSilentChecker()
+      const { child, closed, port } = await startDashboard(checker.url)
+      const agent = new Agent({ keepAlive: true })
+      onTestFinished(() => agent.destroy())
+      const inFlight = ask(port, "/api/targets", { agent })
+      await checker.asked
+
+      child.kill(signal)
+      await refusesConnections(port)
+      checker.answer()
+
+      const { status, headers, body } = await inFlight
+      expect(status).toBe(200)
+      expect(headers.connection).toBe("keep-alive")
+      expect(body).toBe(targets)
+      await closed
+      expect(child.exitCode).toBe(0)
+    }
+  )
+
+  test(
+    "doesn't wait for connections without a request",
+    { timeout: beforeTheLimit },
+    async () => {
+      const checker = await startChecker(giveTargets)
+      const { child, closed, port } = await startDashboard(checker.url)
+      const silent = await open(port)
+      const answered = await open(port, "GET / HTTP/1.1\r\nHost: dashboard\r\n\r\n")
+      while (!answered.received.text.includes(page)) {
+        await once(answered.socket, "data")
+      }
+      await ask(port, "/")
+
+      child.kill(signal)
+
+      await Promise.all([silent.closed, answered.closed, closed])
+      expect(child.exitCode).toBe(0)
+    }
+  )
+
+  test(
+    "answers a request that was only half sent",
+    { timeout: beforeTheLimit },
+    async () => {
+      const checker = await startChecker(giveTargets)
+      const { child, closed, port } = await startDashboard(checker.url)
+      const half = await open(port, "GET /api/targets HTTP/1.1\r\nHost: dashboard\r\n")
+      await ask(port, "/")
+
+      child.kill(signal)
+      await refusesConnections(port)
+      expect(hasExited(child)).toBe(false)
+      half.socket.write("\r\n")
+
+      await half.closed
+      expect(half.received.text).toMatch(/^HTTP\/1\.1 200 OK\r\n/)
+      expect(half.received.text).toContain(targets)
+      await closed
+      expect(child.exitCode).toBe(0)
+    }
+  )
+
+  test(
+    "kills the server at once when it comes a second time",
+    { timeout: beforeTheLimit },
+    async () => {
+      const checker = await startSilentChecker()
+      const { child, closed, port } = await startDashboard(checker.url)
+      const inFlight = expect(ask(port, "/api/targets")).rejects.toThrow()
+      await checker.asked
+      child.kill(signal)
+      await refusesConnections(port)
+      expect(hasExited(child)).toBe(false)
+
+      child.kill(signal)
+
+      await closed
+      expect(child.signalCode).toBe(signal)
+      await inFlight
+    }
+  )
 })
+
+test(
+  "a stop waits for a checker that never answers, and for nobody longer than Docker does",
+  { timeout: 20_000 },
+  async () => {
+    const checker = await startSilentChecker()
+    const waiting = await startDashboard(checker.url)
+    const abandoned = await startDashboard(checker.url)
+    const inFlight = ask(waiting.port, "/api/targets")
+    await checker.asked
+    await open(abandoned.port, "GET / HTTP/1.1\r\nHost: dashboard\r\n")
+    await ask(abandoned.port, "/")
+
+    const stopped = performance.now()
+    waiting.child.kill("SIGTERM")
+    abandoned.child.kill("SIGTERM")
+
+    const { status, body } = await inFlight
+    expect(status).toBe(502)
+    expect(body).toBe(unreachable)
+    await Promise.all([waiting.closed, abandoned.closed])
+    expect(performance.now() - stopped).toBeLessThan(dockerKillsAfter)
+    expect(waiting.child.exitCode).toBe(0)
+    expect(abandoned.child.exitCode).toBe(0)
+  }
+)
