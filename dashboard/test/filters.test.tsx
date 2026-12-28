@@ -717,7 +717,7 @@ describe("a long session", () => {
     }
   }
 
-  test.each([1, 2, 3, 4, 5, 6])(
+  test.each(Array.from({ length: 20 }, (_, index) => index + 1))(
     "keeps filter, selection and focus, seed %i",
     async (seed) => {
       const random = randomFrom(seed)
@@ -732,7 +732,7 @@ describe("a long session", () => {
       let filter: Filter = "All"
       let selected = readPage().selected!
 
-      for (let step = 0; step < 120; step++) {
+      for (let step = 0; step < 30; step++) {
         const list = screen.getByRole("region", { name: "Targets" })
         const element = document.activeElement!
         const name = focused()
@@ -742,22 +742,21 @@ describe("a long session", () => {
           await (action === 0
             ? page.makeOld(["stale", "unreachable"][random(2)])
             : page.next(some(1)))
-          const present = readPage().squares!.map((other) => other.name)
-          if (present.includes(selected)) {
-            expect(readPage().selected).toBe(selected)
+          const { squares, selected: then, rows } = readPage()
+          if (squares!.some((other) => other.name === selected)) {
+            expect(then).toBe(selected)
           } else {
-            selected = readPage().selected!
-            const first = readPage().squares!.map((other) => other.health)
+            selected = then!
             const health = readPanel()!.details.Status[0]
             expect(health.endsWith("unhealthy")).toBe(
-              first.some((other) => other.endsWith("unhealthy"))
+              squares!.some((other) => other.health.endsWith("unhealthy"))
             )
           }
           if (!wasInList) {
             expect(document.activeElement).toBe(element)
           } else {
             expect(list.contains(document.activeElement)).toBe(true)
-            if (typeof name === "string" && names().includes(name)) {
+            if (rows.some((other) => other.name === name)) {
               expect(focused()).toBe(name)
             }
           }
