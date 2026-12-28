@@ -25,6 +25,10 @@ description: "What the words in these docs mean."
 
 **Unknown:** said of a target that is not yet healthy or unhealthy, and of a route that the gate has no recent health for. See [Health](/learn/checking#health).
 
+**Probe result:** how one target probe ended, such as the expected answer, a wrong status or a timeout. It is not the target's health, which can take several of them to change.
+
+**Stale:** said of the checker's probe results as a whole when no new one has arrived for any target for too long, so they no longer count as current.
+
 ## Clients
 
 **Client:** the named holder of an API key, which sends requests through the gate.

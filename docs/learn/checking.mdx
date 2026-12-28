@@ -36,6 +36,8 @@ A target keeps its health until one of these rules changes it. A healthy target 
 
 If the checker itself gets stuck, old answers would look like good news. So `GET /health` answers `503` when no result has come in for a while.
 
+To see why a target is unhealthy, ask [`GET /targets`](/reference/checker#get-%2Ftargets). It adds each target's latest probe result. When results stop, it keeps the last ones and marks them as stale.
+
 ## Health in the gate
 
 The [breaker](/learn/retries-and-breaker#the-breaker) finds out that an upstream is down when client requests fail. To find out that it's back, it has to risk another one.
