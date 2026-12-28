@@ -75,6 +75,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
+| 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -183,6 +184,7 @@ The health checker: workers, scheduling, results and output.
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 | 0187 | [The checker refuses a target without a name](0187-the-checker-refuses-a-target-without-a-name.md) | Accepted | 2026-12-29 |
+| 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted | 2026-12-29 |
 
 ## tailer
 
