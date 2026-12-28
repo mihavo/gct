@@ -216,6 +216,7 @@ The web app that shows what the checker knows.
 | 0177 | [The header counts unknown targets when none is unhealthy](0177-the-header-counts-unknown-targets-when-none-is-unhealthy.md) | Accepted | 2026-12-28 |
 | 0178 | [Disabled pages say "Soon"](0178-disabled-pages-say-soon.md) | Accepted | 2026-12-28 |
 | 0179 | [The list sorts names the same way in every browser](0179-the-list-sorts-names-the-same-way-in-every-browser.md) | Accepted | 2026-12-28 |
+| 0180 | [The banner says the date with the time results stopped](0180-the-banner-says-the-date-with-the-time-results-stopped.md) | Accepted | 2026-12-28 |
 
 ## infra
 
