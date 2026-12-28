@@ -35,7 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("loading gate config: %v", err)
 	}
-	slog.Debug("gate config loaded: %+v", "config", gateConfig)
+	slog.Debug("gate config loaded", "config", gateConfig)
 
 	redisClient, err := gate.NewRedisClient()
 	if err != nil {

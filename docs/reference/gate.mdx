@@ -177,6 +177,7 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
 | `request denied, signed token has no subject` or `no usable subject` | Sent with a `401`. The signature is right, but the token names no client. |
 | `panic while serving request` | Sent with a `500` |
+| `writing response failed` | The gate couldn't send its own answer in full, usually because the client had left. `err` has the cause. |
 
 The log doesn't explain any other `401`, or a `429` with `Too many retries for rate limiting`. The answer's `error` field does.
 

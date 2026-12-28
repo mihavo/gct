@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -412,5 +413,97 @@ func TestComposeDoesNotPublishTheCheckerPort(t *testing.T) {
 				t.Errorf("service %q publishes port 9091: %v", name, port)
 			}
 		}
+	}
+}
+
+func TestLoadYAMLErrorsNameTheFileOnce(t *testing.T) {
+	const base = "broken-settings.yml"
+	isSyntaxError := func(err error) bool {
+		_, ok := errors.AsType[*yaml.SyntaxError](err)
+		return ok
+	}
+	isTypeError := func(err error) bool {
+		_, ok := errors.AsType[*yaml.TypeError](err)
+		return ok
+	}
+	writeContent := func(content string) func(*testing.T, string) {
+		return func(t *testing.T, path string) {
+			t.Helper()
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+		}
+	}
+	tests := []struct {
+		name    string
+		prepare func(*testing.T, string)
+		wantIs  func(error) bool
+	}{
+		{
+			name:    "missing file",
+			prepare: func(*testing.T, string) {},
+			wantIs:  func(err error) bool { return errors.Is(err, os.ErrNotExist) },
+		},
+		{
+			name: "directory",
+			prepare: func(t *testing.T, path string) {
+				if err := os.Mkdir(path, 0o700); err != nil {
+					t.Fatalf("creating directory: %v", err)
+				}
+			},
+			wantIs: func(err error) bool {
+				_, ok := errors.AsType[*os.PathError](err)
+				return ok && !errors.Is(err, os.ErrNotExist)
+			},
+		},
+		{
+			name:    "malformed YAML",
+			prepare: writeContent("server: [1, 2\n"),
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "malformed YAML after valid keys",
+			prepare: writeContent("interval: 5s\nserver:\n  port: 8080\n  listen_address: \"open\n"),
+			wantIs:  isSyntaxError,
+		},
+		{
+			name:    "text for a number",
+			prepare: writeContent("server:\n  port: eighty\n"),
+			wantIs:  isTypeError,
+		},
+		{
+			name:    "map for a list",
+			prepare: writeContent("targets:\n  name: users\n"),
+			wantIs:  func(err error) bool { _, ok := errors.AsType[yaml.Error](err); return ok },
+		},
+		{
+			name:    "text for a duration",
+			prepare: writeContent("interval: soon\n"),
+			wantIs:  func(err error) bool { return errors.Unwrap(err) != nil },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), base)
+			tt.prepare(t, path)
+
+			got, err := LoadYAML[CheckerConfig](path)
+			if err == nil {
+				t.Fatal("LoadYAML() error = nil, want an error")
+			}
+			if got != nil {
+				t.Errorf("LoadYAML() = %+v, want nil with an error", got)
+			}
+			if n := strings.Count(err.Error(), path); n != 1 {
+				t.Errorf("error names the path %d times, want once: %v", n, err)
+			}
+			if n := strings.Count(err.Error(), base); n != 1 {
+				t.Errorf("error names the file %d times, want once: %v", n, err)
+			}
+			if !tt.wantIs(err) {
+				t.Errorf("the cause cannot be unwrapped from %T: %v", err, err)
+			}
+		})
 	}
 }

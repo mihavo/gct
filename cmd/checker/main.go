@@ -33,16 +33,16 @@ func main() {
 	}
 	checkerConfig, err := config.LoadYAML[config.CheckerConfig](configPath)
 	if err != nil {
-		log.Fatalf("loading gate config: %v", err)
+		log.Fatalf("loading checker config: %v", err)
 	}
-	slog.Debug("gate config loaded: %+v", "config", checkerConfig)
+	slog.Debug("checker config loaded", "config", checkerConfig)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	chck, err := checker.NewChecker(*checkerConfig)
 
 	if err != nil {
-		log.Fatalf("Could not instantiate checker %v", err)
+		log.Fatalf("creating checker: %v", err)
 	}
 	chck.Out = logOut
 	if err := run(ctx, chck); err != nil {
