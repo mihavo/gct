@@ -30,3 +30,11 @@ export function formatAge(milliseconds: number) {
 export function formatTime(time: number) {
   return new Date(time).toTimeString().slice(0, 8)
 }
+
+export function formatDateAndTime(time: number) {
+  const date = new Date(time).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  })
+  return `${date}, ${formatTime(time)}`
+}

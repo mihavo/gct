@@ -2,7 +2,12 @@ import type { ReactNode } from "react"
 import type { PageState, StateWithRows } from "@/checker/pageState"
 import { summarize } from "@/checker/summary"
 import { TargetList } from "@/checker/TargetList"
-import { formatAge, formatTime, useNow } from "@/checker/times"
+import {
+  formatAge,
+  formatDateAndTime,
+  formatTime,
+  useNow,
+} from "@/checker/times"
 import { useTargets } from "@/checker/useTargets"
 import { ClockIcon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
@@ -105,7 +110,7 @@ function Banner({ state }: { state: PageState }) {
       return (
         <BannerStrip>
           <strong className="font-semibold">
-            No new results since {formatTime(state.latest)}
+            No new results since {formatDateAndTime(state.latest)}
           </strong>
         </BannerStrip>
       )
@@ -114,7 +119,7 @@ function Banner({ state }: { state: PageState }) {
         <BannerStrip>
           <strong className="font-semibold">Can't reach the checker</strong>
           {state.latest !== undefined && (
-            <span> Last results from {formatTime(state.latest)}</span>
+            <span> Last results from {formatDateAndTime(state.latest)}</span>
           )}
         </BannerStrip>
       )
