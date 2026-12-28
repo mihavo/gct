@@ -1,6 +1,6 @@
 # ADR-0171: The selected target stays selected until the user picks another
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0190](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) (a link can name the target to select when the page opens)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md), [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md), [ADR-0165](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md)

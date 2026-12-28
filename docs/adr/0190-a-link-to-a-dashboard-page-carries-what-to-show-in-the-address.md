@@ -1,0 +1,24 @@
+# ADR-0190: A link to a dashboard page carries what to show in the address
+
+- Status: Accepted
+- Date: 2026-12-29
+- Component: dashboard
+- Amends: [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md)
+- Related: [ADR-0183](0183-the-show-in-tailer-button-says-soon.md), [ADR-0189](0189-each-dashboard-page-has-its-own-address.md)
+
+## Decision
+
+A link from one dashboard page to another puts the name to show in the address, such as `/tailer?text=orders`, `/checker?target=orders` or `/gate?route=orders`. The page reads it when it opens. Selecting a row or typing a filter afterwards doesn't change the address.
+
+## Rationale
+
+The back button goes to the previous page, not through every row that was selected.
+
+## Alternatives rejected
+
+- An address that always follows the selection and the filter. A reload would keep them, but the address has to be kept in step with the page.
+- Keeping the name only in memory. A reload loses it, and the link can't be opened in a new tab.
+
+## Notes
+
+After a click on another row, a reload selects the one from the address again. Without a name in the address, a page opens as [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) says.
