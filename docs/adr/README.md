@@ -68,6 +68,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0143 | [A zero duration in the gate config is written `0s`](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) | Accepted | 2026-12-26 |
 | 0146 | [The gate passes flushes through and refuses upgrades](0146-the-gate-passes-flushes-through-and-refuses-upgrades.md) | Accepted | 2026-12-27 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
+| 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -231,6 +232,7 @@ The web app that shows what the checker knows.
 | 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted | 2026-12-29 |
 | 0193 | [The Gate and Tailer pages are for desktop only](0193-the-gate-and-tailer-pages-are-for-desktop-only.md) | Accepted | 2026-12-29 |
 | 0194 | [A page asks for data only while it is open, and remembers its place](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) | Accepted | 2026-12-29 |
+| 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
 
 ## infra
 
