@@ -291,7 +291,8 @@ wait_until_forwarded() {
 		rejected_at=$sent_at
 		[ "$answered_at" -lt "$deadline" ] || fail "$ROUTE_PATH did not answer 200 within ${limit}s"
 		delay="${2:-$retry_after}"
-		[ "$delay" -le $((deadline - answered_at)) ] || delay=$((deadline - answered_at))
+		remaining=$((deadline - answered_at))
+		[ "$delay" -lt "$remaining" ] || delay=$((remaining > 1 ? remaining - 1 : 1))
 		pause "$delay"
 	done
 }

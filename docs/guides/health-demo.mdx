@@ -26,7 +26,9 @@ Two settings files in `examples/compose` decide the times:
 - **`gate.yml`:** [`health_poll_interval`](/reference/gate#health_poll_interval) is 2 seconds. `Retry-After` is one interval, rounded up to whole seconds, and the gate trusts an answer for three.
 - **`checker.yml`:** [`interval`](/reference/checker#interval) and [`failure_threshold`](/reference/checker#failure_threshold) decide how soon the checker reports `orders` as unhealthy.
 
-After a change, restart that program with `docker compose restart gate` or `docker compose restart checker`. Set `health_poll_interval` to whole seconds, and to at least 2. With less, the checker's last answer can be too old before `orders` is up again. Don't make the times much longer either, because the script waits at most 40 seconds for `orders` to become unhealthy or healthy.
+After a change, restart that program with `docker compose restart gate` or `docker compose restart checker`. Set `health_poll_interval` to whole seconds, and to at least 2. With less, the checker's last answer can be too old before `orders` is up again. Don't make the times much longer either, because the script gives up when `orders` takes longer than about 40 seconds to become unhealthy or healthy.
+
+After a run, the gate needs a little more than one interval to see that `orders` is healthy again. If you made the interval longer, wait that long before the next run. Otherwise the script can stop with an error.
 
 Don't restart the gate or the checker during a run, and send no other requests through the gate. The script then stops with an error if what it sees no longer proves the point.
 
