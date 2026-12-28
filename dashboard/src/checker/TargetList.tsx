@@ -80,7 +80,7 @@ export function TargetList({
 
   useLayoutEffect(
     () => showFocus(list.current!),
-    [order, selected?.name, stateName]
+    [order, targets.length, selected?.name, stateName]
   )
 
   function pick(name: string) {

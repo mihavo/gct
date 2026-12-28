@@ -645,6 +645,27 @@ describe("the focus", () => {
     expect(events.length).toBeGreaterThan(0)
     expect(events.at(-1)).toEqual([row("stock"), 0])
   })
+
+  test("scrolls to the focused row when hidden targets make the toolbar taller", async () => {
+    const healthy = Array.from({ length: 39 }, (_, index) => target(`t-${index}`))
+    const broken = target("zz", "unhealthy", "FAIL")
+    const { next } = await openTargets([...healthy, broken])
+    filterBy("healthy")
+    act(() => row("t-38").focus())
+
+    const scrolledTo: Element[] = []
+    const spy = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(function (this: Element) {
+        scrolledTo.push(this)
+      })
+    onTestFinished(() => spy.mockRestore())
+    await next([...healthy, broken])
+    expect(scrolledTo).toEqual([])
+    await next([...healthy, broken, target("zzz", "unhealthy", "FAIL")])
+    expect(document.activeElement).toBe(row("t-38"))
+    expect(scrolledTo).toEqual([row("t-38")])
+  })
 })
 
 describe("the keys", () => {

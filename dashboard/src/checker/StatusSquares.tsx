@@ -61,9 +61,7 @@ function look(target: Target, old: boolean) {
     return "border border-dashed border-control"
   }
   if (old) {
-    return health === "healthy"
-      ? "border"
-      : "border border-control text-muted-foreground"
+    return "border border-control text-muted-foreground"
   }
   switch (health) {
     case "unhealthy":

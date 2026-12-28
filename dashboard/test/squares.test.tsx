@@ -497,6 +497,41 @@ describe("the look of the page", () => {
     }
   )
 
+  function contrast(...colors: string[]) {
+    const [dark, light] = colors
+      .map((color) => {
+        const [red, green, blue] = color
+          .match(/[\d.]+/g)!
+          .map((part) => Number(part) / 255)
+          .map((part) =>
+            part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+          )
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      })
+      .toSorted((a, b) => a - b)
+    return (light + 0.05) / (dark + 0.05)
+  }
+
+  test.each(looks.filter(([how]) => how !== "current"))(
+    "has the same clear outline on every square when %s in %s",
+    async (how, theme) => {
+      use(theme)
+      const page = await openTargets(everyKind)
+      await page.makeOld(how)
+      const outlines = squareButtons().map((button) => {
+        const { borderTopWidth, borderTopColor } = getComputedStyle(button)
+        return `${borderTopWidth} ${borderTopColor}`
+      })
+      expect(new Set(outlines).size).toBe(1)
+      const { borderTopWidth, borderTopColor } = getComputedStyle(square("e"))
+      expect(borderTopWidth).toBe("1px")
+      const { backgroundColor } = getComputedStyle(
+        document.querySelector("main")!
+      )
+      expect(contrast(borderTopColor, backgroundColor)).toBeGreaterThan(3)
+    }
+  )
+
   test.each(themes)(
     "has no color in the text for no match, in %s",
     async (theme) => {
