@@ -31,7 +31,7 @@ The server listens only on `127.0.0.1`, because the dashboard has no login. Othe
 
 ## Read the page
 
-The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result.
+The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy.
 
 Below it, each target has a row with a shape for its health, its name, its latest [result](/reference/checker#results) with the status code if the target answered, and the duration of that target probe. The most urgent targets come first:
 
