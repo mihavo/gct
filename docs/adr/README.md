@@ -248,6 +248,7 @@ The web app that shows what the checker knows.
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 | 0203 | [The Gate page has squares and filters, but no search and no divider](0203-the-gate-page-has-squares-and-filters-but-no-search-and-no-divider.md) | Accepted | 2026-12-29 |
 | 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted | 2026-12-29 |
+| 0205 | [The Gate page draws the request path in five steps](0205-the-gate-page-draws-the-request-path-in-five-steps.md) | Accepted | 2026-12-29 |
 
 ## infra
 
