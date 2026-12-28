@@ -207,7 +207,7 @@ The log tailer.
 
 ## dashboard
 
-The web app that shows what the checker knows.
+The web app that shows what the checker, the gate and the tailer know.
 
 | No. | Decision | Status | Date |
 | --- | --- | --- | --- |
