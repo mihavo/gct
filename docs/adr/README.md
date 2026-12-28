@@ -242,3 +242,4 @@ How the project is tracked and the code conventions.
 | 0141 | [A change updates its docs page in the same pull request](0141-a-change-updates-its-docs-page-in-the-same-pull-request.md) | Accepted (amended) | 2026-12-25 |
 | 0144 | [A new feature adds its documentation in the same pull request](0144-a-new-feature-adds-its-documentation-in-the-same-pull-request.md) | Accepted | 2026-12-26 |
 | 0159 | [The health demo also checks the tailer's output](0159-the-health-demo-also-checks-the-tailers-output.md) | Accepted | 2026-12-28 |
+| 0160 | [Each demo run has its own client name](0160-each-demo-run-has-its-own-client-name.md) | Accepted | 2026-12-28 |
