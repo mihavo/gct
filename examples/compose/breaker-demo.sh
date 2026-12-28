@@ -17,7 +17,7 @@ GATE_URL="http://localhost:8080"
 ISSUER_URL="http://localhost:9090"
 ROUTE="orders"
 ROUTE_PATH="/orders/"
-CLIENT_NAME="breaker-demo"
+CLIENT_NAME="breaker-demo-$$"
 MAX_ATTEMPTS=10
 DELETE_KEYS_BY_OWNER="local n = 0
 for _, k in ipairs(redis.call('KEYS', 'auth:*')) do

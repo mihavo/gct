@@ -17,7 +17,7 @@ GATE_URL="http://localhost:8080"
 ISSUER_URL="http://localhost:9090"
 ROUTE="orders"
 ROUTE_PATH="/orders/"
-CLIENT_NAME="health-demo"
+CLIENT_NAME="health-demo-$$"
 WAIT_LIMIT=40
 DELETE_KEYS_BY_OWNER="local n = 0
 for _, k in ipairs(redis.call('KEYS', 'auth:*')) do
@@ -281,12 +281,18 @@ wait_until_forwarded() {
 	while :; do
 		sent_at=$SECONDS
 		request
-		[ "$status" != "200" ] || return 0
+		answered_at=$SECONDS
+		if [ "$status" = "200" ]; then
+			[ "$answered_at" -le "$deadline" ] || fail "$ROUTE_PATH answered 200, but only after the limit of ${limit}s"
+			return 0
+		fi
 		[ "$status" = "503" ] && [ -n "$retry_after" ] || fail "expected 200 or a 503 with Retry-After from $ROUTE_PATH while $ROUTE is up, got $status"
 		rejected=$((rejected + 1))
 		rejected_at=$sent_at
-		[ "$SECONDS" -lt "$deadline" ] || fail "$ROUTE_PATH did not answer 200 within ${limit}s"
-		pause "${2:-$retry_after}"
+		[ "$answered_at" -lt "$deadline" ] || fail "$ROUTE_PATH did not answer 200 within ${limit}s"
+		delay="${2:-$retry_after}"
+		[ "$delay" -le $((deadline - answered_at)) ] || delay=$((deadline - answered_at))
+		pause "$delay"
 	done
 }
 
