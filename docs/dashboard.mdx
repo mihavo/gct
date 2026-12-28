@@ -3,7 +3,7 @@ title: "Dashboard"
 description: "The read-only web page that shows the health of your targets."
 ---
 
-The dashboard lists the checker's targets and the [health](/learn/checking#health) of each one in your browser. Nothing on the page can change your targets or the checker.
+The dashboard lists the checker's targets in your browser, with the [health](/learn/checking#health) and the latest probe result of each one. Nothing on the page can change your targets or the checker.
 
 It is a web app of its own in `dashboard/`. A small Node server sends the page and asks the checker for the data, so your browser never talks to the checker.
 
@@ -25,9 +25,33 @@ Then start the server with the checker's address:
 CHECKER_URL=http://localhost:9091 pnpm start
 ```
 
-Open `http://127.0.0.1:3000`. You see the name and the health of each target. The page loads them once, so reload it to see the latest.
+Open `http://127.0.0.1:3000`. The page loads the targets once, so reload it to see the latest.
 
 The server listens only on `127.0.0.1`, because the dashboard has no login. Other machines can't open it.
+
+## Read the page
+
+The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy.
+
+Below it, each target has a row with a shape for its health, its name, its latest [result](/reference/checker#results) with the status code if the target answered, and the duration of that target probe. The most urgent targets come first:
+
+| Group | Targets in it |
+| --- | --- |
+| Needs attention | Unhealthy ones, then unknown ones |
+| Not probed yet | Unknown ones without a result |
+| Healthy | Healthy ones whose latest target probe failed, then the rest |
+
+Inside each part, the order is by name, and `api-2` comes before `api-10`. A group without targets isn't shown.
+
+| Shape | Health |
+| --- | --- |
+| Square with a cross | Unhealthy |
+| Ring with a dash | Unknown |
+| Filled circle | Healthy |
+
+A healthy target can show a `FAIL`. One failed target probe doesn't make it unhealthy unless [`failure_threshold`](/reference/checker#failure_threshold) is 1.
+
+Gate and Tailer are in the navigation, but their pages don't exist yet, so you can't open them. The colors follow your system's light or dark theme. The page is made for a desktop window, and a narrow one scrolls sideways.
 
 ## Environment variables
 

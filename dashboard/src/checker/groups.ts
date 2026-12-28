@@ -1,0 +1,35 @@
+import type { Target } from "@/targets"
+
+const titles = ["Needs attention", "Not probed yet", "Healthy"] as const
+
+type Title = (typeof titles)[number]
+
+const byName = new Intl.Collator("en", { numeric: true })
+
+export function groupTargets(targets: Target[]) {
+  const sorted = targets.toSorted(
+    (a, b) => urgency(a) - urgency(b) || byName.compare(a.name, b.name)
+  )
+  return titles
+    .map((title) => ({
+      title,
+      targets: sorted.filter((target) => groupOf(target) === title),
+    }))
+    .filter((group) => group.targets.length > 0)
+}
+
+function groupOf({ health, result }: Target): Title {
+  if (health === "healthy") {
+    return "Healthy"
+  }
+  return health === "unknown" && result === "PENDING"
+    ? "Not probed yet"
+    : "Needs attention"
+}
+
+function urgency({ health, result }: Target) {
+  if (health === "healthy") {
+    return result === "OK" ? 3 : 2
+  }
+  return health === "unhealthy" ? 0 : 1
+}

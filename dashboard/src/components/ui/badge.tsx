@@ -1,0 +1,51 @@
+import { mergeProps } from "@base-ui/react/merge-props"
+import { useRender } from "@base-ui/react/use-render"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "cn"
+
+const badgeVariants = cva("inline-flex w-fit shrink-0 items-center whitespace-nowrap", {
+  variants: {
+    variant: {
+      secondary: "bg-secondary text-secondary-foreground",
+      destructive: "bg-destructive text-white",
+      outline: "text-muted-foreground inset-ring inset-ring-border",
+      ghost: "text-muted-foreground",
+    },
+    size: {
+      pill: "h-[22px] rounded-full px-2.5 text-sm",
+      tag: "h-5 rounded-[5px] px-1.5 text-xs font-medium",
+    },
+  },
+  compoundVariants: [
+    { variant: "ghost", size: "tag", className: "px-0 font-normal" },
+  ],
+  defaultVariants: {
+    variant: "secondary",
+    size: "tag",
+  },
+})
+
+function Badge({
+  className,
+  variant,
+  size,
+  render,
+  ...props
+}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+  return useRender({
+    defaultTagName: "span",
+    props: mergeProps<"span">(
+      {
+        className: cn(badgeVariants({ variant, size }), className),
+      },
+      props
+    ),
+    render,
+    state: {
+      slot: "badge",
+      variant,
+    },
+  })
+}
+
+export { Badge, badgeVariants }
