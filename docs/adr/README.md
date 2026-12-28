@@ -194,6 +194,7 @@ The web app that shows what the checker knows.
 | 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
 | 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
+| 0161 | [The dashboard uses the panel layout](0161-the-dashboard-uses-the-panel-layout.md) | Accepted | 2026-12-28 |
 
 ## infra
 
