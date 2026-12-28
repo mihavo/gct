@@ -282,6 +282,7 @@ The web app that shows what the checker knows.
 | 0225 | [Long lines on the Tailer page scroll sideways](0225-long-lines-on-the-tailer-page-scroll-sideways.md) | Accepted | 2026-12-29 |
 | 0226 | [Nothing moves on the Tailer page while someone has scrolled up](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) | Accepted | 2026-12-29 |
 | 0227 | [With a text filter, a round shows the target that matches](0227-with-a-text-filter-a-round-shows-the-target-that-matches.md) | Accepted | 2026-12-29 |
+| 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
 
 ## infra
 
@@ -335,3 +336,4 @@ How the project is tracked and the code conventions.
 | 0144 | [A new feature adds its documentation in the same pull request](0144-a-new-feature-adds-its-documentation-in-the-same-pull-request.md) | Accepted | 2026-12-26 |
 | 0159 | [The health demo also checks the tailer's output](0159-the-health-demo-also-checks-the-tailers-output.md) | Accepted | 2026-12-28 |
 | 0160 | [Each demo run has its own client name](0160-each-demo-run-has-its-own-client-name.md) | Accepted | 2026-12-28 |
+| 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
