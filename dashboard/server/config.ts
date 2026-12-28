@@ -1,3 +1,5 @@
+import { isIP } from "node:net"
+
 export function parseCheckerUrl(value: string | undefined): URL {
   if (!value) {
     throw new Error("CHECKER_URL is not set")
@@ -13,4 +15,12 @@ export function parseCheckerUrl(value: string | undefined): URL {
     )
   }
   return url
+}
+
+export function parseHost(value: string | undefined): string {
+  const host = value || "127.0.0.1"
+  if (!isIP(host)) {
+    throw new Error("HOST must be an IP address, such as 127.0.0.1")
+  }
+  return host
 }

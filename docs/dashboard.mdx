@@ -9,7 +9,9 @@ It is a web app of its own in `dashboard/`. A small Node server sends the page a
 
 ## Run it
 
-You need a running [checker](/checker) with a [port](/reference/checker#server-port) set that answers `GET /targets`. You also need the Node and pnpm versions in `dashboard/package.json`.
+The [demo](/quickstart) already runs the dashboard. Start the demo and open `http://127.0.0.1:3000`.
+
+To run it for your own checker, you need a running [checker](/checker) with a [port](/reference/checker#server-port) set that answers `GET /targets`. You also need the Node and pnpm versions in `dashboard/package.json`.
 
 Build the page:
 
@@ -27,7 +29,7 @@ CHECKER_URL=http://localhost:9091 pnpm start
 
 Open `http://127.0.0.1:3000`. The page asks for new data every two seconds, and not at all while its tab is hidden.
 
-The server listens only on `127.0.0.1`, because the dashboard has no login. Other machines can't open it.
+The dashboard has no login, so by default the server listens only on `127.0.0.1` and other machines can't open it. [`HOST`](#host) changes that.
 
 ## Read the page
 
@@ -96,6 +98,16 @@ A target stays selected when it moves to another place in the list, also when an
 ### `CHECKER_URL`
 
 Required. Address of the checker, with `http://` or `https://` and without a path. The server doesn't start without it, or when it isn't such an address.
+
+### `HOST`
+
+IP address the server listens on. Default `127.0.0.1`. The server doesn't start when it isn't an IP address, or not one of the machine's own.
+
+<Warning>
+  The dashboard has no login. With any other address, everyone who can reach the port sees the names of your targets and how they fail.
+</Warning>
+
+Only the dashboard's image sets it, to `0.0.0.0`, because Docker can't reach a server that listens on `127.0.0.1` inside a container. When you run the image, publish its port on `127.0.0.1` only, as [`compose.yaml`](https://github.com/mihavo/gct/blob/main/examples/compose/compose.yaml) of the demo does.
 
 ### `PORT`
 

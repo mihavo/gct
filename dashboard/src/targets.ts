@@ -22,7 +22,10 @@ export type Answer = {
 }
 
 export async function fetchTargets(signal: AbortSignal): Promise<Answer> {
-  const response = await fetch("/api/targets", { signal })
+  const response = await fetch("/api/targets", {
+    signal,
+    cache: "no-store",
+  })
   if (!response.ok) {
     throw new Error(`the dashboard server answered ${response.status}`)
   }

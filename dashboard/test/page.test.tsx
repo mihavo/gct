@@ -273,6 +273,22 @@ describe("a Node server that gives no usable answer", () => {
   )
 })
 
+test("the browser's cache never holds back a request for the targets", async () => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(async () => Response.json(answer))
+  vi.stubGlobal("fetch", fetch)
+  render(<App />)
+  await advance(2000)
+
+  expect(fetch).toHaveBeenCalledTimes(2)
+  for (const call of fetch.mock.calls) {
+    expect(call).toEqual([
+      "/api/targets",
+      expect.objectContaining({ cache: "no-store" }),
+    ])
+  }
+})
+
 test("index.html starts the page with the targets", async () => {
   vi.useFakeTimers()
   vi.stubGlobal("fetch", async () => Response.json(answer))

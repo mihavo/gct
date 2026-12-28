@@ -4,9 +4,9 @@ description: "Start every program with Docker Compose and send a request through
 sidebarTitle: "Quickstart"
 ---
 
-The demo runs the gate, issuer, checker, tailer and Redis in front of six small test services: `users`, `orders`, `payments`, `search`, `inventory` and `billing`.
+The demo runs the gate, issuer, checker, tailer, [dashboard](/dashboard) and Redis in front of six small test services: `users`, `orders`, `payments`, `search`, `inventory` and `billing`.
 
-You need Docker with Compose, `curl` and `jq`. Ports 8080, 9090 and 6379 must be free.
+You need Docker with Compose, `curl` and `jq`. Ports 3000, 8080, 9090 and 6379 must be free.
 
 <Steps>
   <Step title="Get the code">
@@ -46,6 +46,10 @@ You need Docker with Compose, `curl` and `jq`. Ports 8080, 9090 and 6379 must be
   </Step>
 </Steps>
 
+## Open the dashboard
+
+Open `http://127.0.0.1:3000` in your browser. The [dashboard](/dashboard) shows the health and the latest probe result of the six services. Only your own machine can open it.
+
 ## Watch the logs
 
 The gate and the checker write to log files, and the tailer merges them into one stream:
@@ -84,7 +88,7 @@ docker compose run --rm --entrypoint cat logs-init /logs/gate.log
     docker compose stop billing
     ```
 
-    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table. After a few seconds the checker reports it as unhealthy, and the gate [turns its requests away](/learn/checking#health-in-the-gate) with `503`:
+    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table and on the dashboard. After a few seconds the checker reports it as unhealthy, and the gate [turns its requests away](/learn/checking#health-in-the-gate) with `503`:
 
     ```bash
     curl -i -H "Authorization: Bearer $TOKEN" localhost:8080/billing/

@@ -51,6 +51,15 @@ services:
     tty: true
     stop_grace_period: 10s
 
+  dashboard:
+    build:
+      context: ../../dashboard
+    environment:
+      CHECKER_URL: http://checker:9091
+    ports:
+      - "127.0.0.1:3000:3000"
+    stop_grace_period: 10s
+
   apikey:
     build:
       context: ../..
