@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react"
 import { groupTargets } from "@/checker/groups"
+import type { StateWithRows } from "@/checker/pageState"
 import { ResultBadge } from "@/checker/ResultBadge"
 import { formatDuration } from "@/checker/times"
 import { HealthShape } from "@/components/icons"
@@ -14,42 +15,53 @@ import type { Target } from "@/targets"
 type RowProps = {
   selected?: Target
   onSelect: (name: string) => void
-  lostFocus: RefObject<boolean>
+  lostFocus: RefObject<string | undefined>
   old: boolean
   when: (time: number) => string
 }
 
 export function TargetList({
   targets,
+  stateName,
   ...props
-}: { targets: Target[] } & Omit<RowProps, "lostFocus">) {
+}: {
+  targets: Target[]
+  stateName: StateWithRows["name"]
+} & Omit<RowProps, "lostFocus">) {
   const { selected, onSelect, old } = props
   const groups = groupTargets(targets)
   const list = useRef<HTMLElement>(null)
-  const lostFocus = useRef(false)
+  const lostFocus = useRef<string>(undefined)
+  const inOrder = groups.flatMap((group) => group.targets)
   const line = groups
     .flatMap((group) => [group.title, ...group.targets])
     .findIndex((entry) => entry === selected)
 
   useLayoutEffect(() => {
-    if (lostFocus.current) {
-      lostFocus.current = false
-      selectedRow(list.current)?.focus({ preventScroll: true })
+    if (lostFocus.current === undefined) {
+      return
+    }
+    const lost = inOrder.find((target) => target.name === lostFocus.current)
+    const target = lost ?? selected
+    lostFocus.current = undefined
+    if (target) {
+      rowsOf(list.current!)[inOrder.indexOf(target)].focus({
+        preventScroll: true,
+      })
+      showFocus(list.current!)
     }
   })
 
-  useLayoutEffect(() => {
-    const row = selectedRow(list.current)
-    if (row?.matches(":focus-visible")) {
-      row.scrollIntoView({ block: "nearest" })
-    }
-  }, [line, selected?.name, old])
+  useLayoutEffect(
+    () => showFocus(list.current!),
+    [line, selected?.name, stateName]
+  )
 
   function followKeys(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return
     }
-    const rows = Array.from(event.currentTarget.querySelectorAll("button"))
+    const rows = rowsOf(event.currentTarget)
     const from = rows.findIndex((row) => row === event.target)
     const to = {
       ArrowDown: Math.min(from + 1, rows.length - 1),
@@ -62,7 +74,7 @@ export function TargetList({
     }
     event.preventDefault()
     rows[to].focus({ preventScroll: true })
-    onSelect(groups.flatMap((group) => group.targets)[to].name)
+    onSelect(inOrder[to].name)
   }
 
   return (
@@ -85,8 +97,14 @@ export function TargetList({
   )
 }
 
-function selectedRow(list: HTMLElement | null) {
-  return list?.querySelector<HTMLElement>("[aria-current]")
+function rowsOf(list: HTMLElement) {
+  return Array.from(list.querySelectorAll("button"))
+}
+
+function showFocus(list: HTMLElement) {
+  list
+    .querySelector(":focus-visible")
+    ?.scrollIntoView({ block: "nearest" })
 }
 
 function TargetGroup({
@@ -129,10 +147,10 @@ function TargetRow({
     const row = button.current
     return () => {
       if (document.activeElement === row) {
-        lostFocus.current = true
+        lostFocus.current = name
       }
     }
-  }, [lostFocus])
+  }, [lostFocus, name])
 
   return (
     <li

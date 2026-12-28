@@ -58,6 +58,7 @@ export function CheckerPage() {
         <div className="flex min-h-0 flex-1">
           <TargetList
             targets={targets}
+            stateName={rows.name}
             selected={selected}
             onSelect={select}
             old={rows.old}
