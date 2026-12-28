@@ -1,6 +1,6 @@
 # ADR-0211: The tailer keeps its latest 2,000 lines and sends them first
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0226](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) (while someone has scrolled up, the page keeps up to 2,000 waiting lines as well)
 - Date: 2026-12-29
 - Component: tailer, dashboard
 - Related: [ADR-0190](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md), [ADR-0210](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md)

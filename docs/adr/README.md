@@ -196,7 +196,7 @@ The log tailer.
 | 0057 | [One line channel and one printer, with `StreamAll` owning the shutdown order](0057-one-line-channel-and-one-printer-with-streamall-owning-the.md) | Accepted | 2026-11-19 |
 | 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
 | 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
-| 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
+| 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted (amended) | 2026-12-29 |
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
@@ -267,7 +267,7 @@ The web app that shows what the checker knows.
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
 | 0209 | [The Gate page treats old data like the Checker page and drops the countdown](0209-the-gate-page-treats-old-data-like-the-checker-page-and-drops-the-countdown.md) | Accepted | 2026-12-29 |
 | 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
-| 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted | 2026-12-29 |
+| 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted (amended) | 2026-12-29 |
 | 0212 | [A page that reconnects gets the lines it missed](0212-a-page-that-reconnects-gets-the-lines-it-missed.md) | Accepted | 2026-12-29 |
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
@@ -280,6 +280,7 @@ The web app that shows what the checker knows.
 | 0223 | [The Tailer page doesn't fold bursts of equal lines](0223-the-tailer-page-doesnt-fold-bursts-of-equal-lines.md) | Accepted | 2026-12-29 |
 | 0224 | [The Tailer page has filters, but no pause, no details and no clear](0224-the-tailer-page-has-filters-but-no-pause-no-details-and-no-clear.md) | Accepted | 2026-12-29 |
 | 0225 | [Long lines on the Tailer page scroll sideways](0225-long-lines-on-the-tailer-page-scroll-sideways.md) | Accepted | 2026-12-29 |
+| 0226 | [Nothing moves on the Tailer page while someone has scrolled up](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) | Accepted | 2026-12-29 |
 
 ## infra
 
