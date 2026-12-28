@@ -27,8 +27,8 @@ export function afterFailure({ received }: Known): Known {
 }
 
 export function afterHiding(known: Known): Known {
-  const looksCurrent =
-    known.contact === "answered" && !known.received?.answer.stale
+  const state = pageState(known)
+  const looksCurrent = "old" in state && !state.old
   return looksCurrent ? { ...known, contact: "waiting" } : known
 }
 

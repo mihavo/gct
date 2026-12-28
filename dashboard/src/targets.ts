@@ -1,4 +1,6 @@
 const healths = ["healthy", "unhealthy", "unknown"] as const
+const resultsWithStatus: unknown[] = ["OK", "FAIL"]
+const utcTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
 export type Health = (typeof healths)[number]
 
@@ -49,7 +51,9 @@ function isTarget(value: unknown): value is Target {
     healths.some((health) => health === value.health) &&
     typeof value.result === "string" &&
     typeof value.failed_in_a_row === "number" &&
-    (value.status === undefined || typeof value.status === "number") &&
+    (typeof value.status === "number" ||
+      (value.status === undefined &&
+        !resultsWithStatus.includes(value.result))) &&
     ((value.result === "PENDING" &&
       value.duration_ms === undefined &&
       value.probed_at === undefined) ||
@@ -62,5 +66,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isTime(value: unknown) {
-  return typeof value === "string" && !Number.isNaN(Date.parse(value))
+  return (
+    typeof value === "string" &&
+    utcTime.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  )
 }

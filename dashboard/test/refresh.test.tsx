@@ -500,16 +500,19 @@ describe("a hidden tab", () => {
     expectCurrent()
   })
 
-  test("has rows without a result marked as old too", async () => {
-    const checker = fakeAnswers()
-    checker.answer = () => reply({ targets: [search] })
-    await openDashboard(checker.ask)
-    expect(readPage().rows[0].health).toBe("unknown")
-    await hideTab()
-    checker.answer = never
-    await showTab()
-    expectOld()
-  })
+  test.each([false, true])(
+    "has rows without a result marked as old too, with stale %s",
+    async (stale) => {
+      const checker = fakeAnswers()
+      checker.answer = () => reply({ stale, targets: [search] })
+      await openDashboard(checker.ask)
+      expect(readPage().rows[0].health).toBe("unknown")
+      await hideTab()
+      checker.answer = never
+      await showTab()
+      expectOld()
+    }
+  )
 
   test.each(["stale", "failed"])(
     "that was %s says so until an answer comes",

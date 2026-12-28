@@ -84,6 +84,18 @@ describe("an answer that isn't valid", () => {
     ...billing,
     probed_at: "14:02:07",
   })
+  for (const time of ["1", "2026-12-28", "2026-12-28T14:02:07"]) {
+    wrong[`has a target with ${time} as probed_at`] = withTarget({
+      ...billing,
+      probed_at: time,
+    })
+  }
+  for (const result of ["OK", "FAIL"]) {
+    wrong[`has a target with ${result} but no status`] = withTarget({
+      ...without(billing, "status"),
+      result,
+    })
+  }
   wrong["has an unprobed target without failed_in_a_row"] = withTarget(
     without(search, "failed_in_a_row")
   )
