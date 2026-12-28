@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -98,6 +100,23 @@ func TestNewCheckerValidation(t *testing.T) {
 		{"negative interval", func(c *config.CheckerConfig) { c.Interval = -time.Second }, "interval"},
 		{"zero timeout", func(c *config.CheckerConfig) { c.Timeout = 0 }, "timeout"},
 		{"duplicate names", func(c *config.CheckerConfig) { c.Targets[1].Name = "a" }, "duplicate"},
+		{"duplicate names after a unique one", func(c *config.CheckerConfig) {
+			c.Targets = append(c.Targets, Target{Name: "b", URL: "http://localhost/c", ExpectedStatus: 200})
+		}, `duplicate target name "b"`},
+		{"same URL twice", func(c *config.CheckerConfig) { c.Targets[1].URL = c.Targets[0].URL }, ""},
+		{"first target without a name", func(c *config.CheckerConfig) { c.Targets[0].Name = "" }, "target 1: name must not be empty"},
+		{"middle target without a name", func(c *config.CheckerConfig) {
+			c.Targets = append(c.Targets, Target{Name: "c", URL: "http://localhost/c", ExpectedStatus: 200})
+			c.Targets[1].Name = ""
+		}, "target 2: name must not be empty"},
+		{"last target without a name", func(c *config.CheckerConfig) {
+			c.Targets = append(c.Targets, Target{URL: "http://localhost/c", ExpectedStatus: 200})
+		}, "target 3: name must not be empty"},
+		{"only target without a name", func(c *config.CheckerConfig) { c.Targets = []Target{{URL: "http://localhost/a"}} }, "target 1: name must not be empty"},
+		{"two targets without a name", func(c *config.CheckerConfig) {
+			c.Targets[0].Name = ""
+			c.Targets[1].Name = ""
+		}, "target 1: name must not be empty"},
 	}
 
 	for _, tt := range tests {
@@ -118,6 +137,92 @@ func TestNewCheckerValidation(t *testing.T) {
 			}
 			if !strings.Contains(strings.ToLower(err.Error()), tt.wantErr) {
 				t.Fatalf("error %q does not mention %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestMissingNameErrorKeepsTheURLOut(t *testing.T) {
+	secret := url.URL{
+		Scheme: "http",
+		User:   url.UserPassword("probe-user", "probe-password"),
+		Host:   "private-host:8081",
+		Path:   "/private-path",
+	}
+	_, err := NewChecker(config.CheckerConfig{
+		Interval: time.Second,
+		Timeout:  time.Second,
+		Workers:  1,
+		Targets: []Target{
+			{Name: "a", URL: "http://localhost/a", ExpectedStatus: 200},
+			{URL: secret.String(), ExpectedStatus: 200},
+		},
+	})
+	if err == nil {
+		t.Fatal("want an error, got none")
+	}
+	for _, part := range []string{"probe-user", "probe-password", "private-host", "8081", "private-path", "http"} {
+		if strings.Contains(err.Error(), part) {
+			t.Errorf("error %q contains %q from the target's URL", err, part)
+		}
+	}
+}
+
+func TestNamesFromAConfigFile(t *testing.T) {
+	const missing = "target 2: name must not be empty"
+	tests := []struct {
+		name    string
+		target  string
+		wantErr string
+	}{
+		{"key missing", "{url: 'http://localhost/b'}", missing},
+		{"empty text", "{name: \"\", url: 'http://localhost/b'}", missing},
+		{"nothing after the key", "\n    name:\n    url: 'http://localhost/b'", missing},
+		{"tilde", "\n    name: ~\n    url: 'http://localhost/b'", missing},
+		{"null", "\n    name: null\n    url: 'http://localhost/b'", missing},
+		{"empty block text", "\n    name: |\n    url: 'http://localhost/b'", missing},
+		{"key in capitals", "{NAME: b, url: 'http://localhost/b'}", missing},
+		{"empty list item", "", missing},
+		{"tilde in quotes", "{name: \"~\", url: 'http://localhost/b'}", ""},
+		{"zero", "{name: 0, url: 'http://localhost/b'}", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "checker.yml")
+			content := "interval: 1s\ntimeout: 1s\nworkers: 1\ntargets:\n  - {name: a, url: 'http://localhost/a'}\n  - " + tt.target + "\n"
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+			cfg, err := config.LoadYAML[config.CheckerConfig](path)
+			if err != nil {
+				t.Fatalf("LoadYAML: %v", err)
+			}
+			if len(cfg.Targets) != 2 {
+				t.Fatalf("loaded %d targets, want 2", len(cfg.Targets))
+			}
+
+			_, err = NewChecker(*cfg)
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != tt.wantErr {
+				t.Errorf("error = %q, want %q", got, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestShippedConfigsAreAccepted(t *testing.T) {
+	for _, dir := range []string{"configs", filepath.Join("examples", "compose")} {
+		t.Run(dir, func(t *testing.T) {
+			cfg, err := config.LoadYAML[config.CheckerConfig](filepath.Join("..", "..", dir, "checker.yml"))
+			if err != nil {
+				t.Fatalf("LoadYAML: %v", err)
+			}
+			if _, err := NewChecker(*cfg); err != nil {
+				t.Errorf("NewChecker: %v", err)
 			}
 		})
 	}

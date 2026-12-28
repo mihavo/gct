@@ -150,3 +150,44 @@ targets:
 		})
 	}
 }
+
+func TestStartupStopsOnATargetWithoutAName(t *testing.T) {
+	target, hits := countingServer(t)
+	port := freePort(t)
+	path := filepath.Join(t.TempDir(), "settings.yml")
+	content := fmt.Sprintf(`server:
+  listen_address: "127.0.0.1"
+  port: %d
+interval: 10ms
+timeout: 1s
+workers: 2
+targets:
+  - name: users
+    url: "%[2]s/"
+    expected_status: 200
+  - url: "%[2]s/"
+    expected_status: 200
+`, port, target.URL)
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	code, output := runStartup(t, "CHECKER_CONFIG_PATH="+path)
+
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	var lines []string
+	for line := range strings.Lines(output) {
+		if !strings.Contains(line, "DEBUG checker config loaded config=") {
+			lines = append(lines, strings.TrimSpace(line))
+		}
+	}
+	const want = "creating checker: target 2: name must not be empty"
+	if len(lines) != 1 || !strings.HasSuffix(lines[0], want) {
+		t.Errorf("output is %q, want one line that ends with %q", lines, want)
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("the checker sent %d target probes, want none", n)
+	}
+}
