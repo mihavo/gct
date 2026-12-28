@@ -74,7 +74,9 @@ List. At least one [route](/learn/routing) is required.
 
 ### `routes.name`
 
-Text. Name of the [route](/learn/routing) in the log and in startup errors. With [`checker_url`](#checker_url), it's also the name of the target whose [health](/learn/checking#health-in-the-gate) the route uses.
+Text. Required and unique. Name of the [route](/learn/routing) in the log and in startup errors. With [`checker_url`](#checker_url), it's also the name of the target whose [health](/learn/checking#health-in-the-gate) the route uses.
+
+Two routes can have the same `location`, but each needs its own name. To give both of them health, add two targets with the same URL to the checker, one for each name.
 
 ### `routes.prefix`
 
