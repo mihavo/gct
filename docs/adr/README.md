@@ -202,6 +202,7 @@ The log tailer.
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
 | 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
 | 0217 | [The tailer refuses to start when it can't open its port](0217-the-tailer-refuses-to-start-when-it-cant-open-its-port.md) | Accepted | 2026-12-29 |
+| 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -232,7 +233,7 @@ The web app that shows what the checker knows.
 | 0171 | [The selected target stays selected until the user picks another](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) | Accepted (amended) | 2026-12-28 |
 | 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted (amended) | 2026-12-28 |
 | 0173 | [The dashboard says when no result has ever arrived](0173-the-dashboard-says-when-no-result-has-ever-arrived.md) | Accepted | 2026-12-28 |
-| 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted | 2026-12-28 |
+| 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted (amended) | 2026-12-28 |
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 | 0176 | [The dashboard listens on localhost unless HOST says otherwise](0176-the-dashboard-listens-on-localhost-unless-host-says-otherwise.md) | Accepted | 2026-12-28 |
 | 0177 | [The header counts unknown targets when none is unhealthy](0177-the-header-counts-unknown-targets-when-none-is-unhealthy.md) | Accepted | 2026-12-28 |
@@ -270,6 +271,7 @@ The web app that shows what the checker knows.
 | 0213 | [A slow page skips lines and says so](0213-a-slow-page-skips-lines-and-says-so.md) | Accepted | 2026-12-29 |
 | 0214 | [A blocked output also holds back the Tailer page](0214-a-blocked-output-also-holds-back-the-tailer-page.md) | Accepted | 2026-12-29 |
 | 0215 | [The tailer serves log lines without a login on an unpublished port](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md) | Accepted | 2026-12-29 |
+| 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
 
 ## infra
 
