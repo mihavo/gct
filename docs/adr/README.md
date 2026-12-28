@@ -200,6 +200,7 @@ The web app that shows what the checker knows.
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 | 0164 | [The dashboard says "Failed in a row" and shows the real count](0164-the-dashboard-says-failed-in-a-row-and-shows-the-real-count.md) | Accepted | 2026-12-28 |
+| 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted | 2026-12-28 |
 
 ## infra
 
