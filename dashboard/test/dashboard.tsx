@@ -9,7 +9,7 @@ const dashboardUrl = new URL("http://dashboard.test")
 
 export type FakeChecker = (request: Request) => Response | Promise<Response>
 
-export async function openDashboard(checker: FakeChecker) {
+export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
   vi.useFakeTimers()
   const server = createApp(checkerUrl, import.meta.dirname)
   const insideServer = new AsyncLocalStorage<boolean>()
@@ -49,7 +49,12 @@ export async function openDashboard(checker: FakeChecker) {
       () =>
         fromServer
           ? askChecker(request)
-          : insideServer.run(true, () => server.fetch(request)),
+          : insideServer.run(true, async () => {
+              if (serverDelay > 0) {
+                await new Promise((resolve) => setTimeout(resolve, serverDelay))
+              }
+              return server.fetch(request)
+            }),
       signal
     )
   })
@@ -69,6 +74,9 @@ export async function openDashboard(checker: FakeChecker) {
     },
     startServer: () => {
       running = true
+    },
+    slowServerBy: (milliseconds: number) => {
+      serverDelay = milliseconds
     },
   }
 }
