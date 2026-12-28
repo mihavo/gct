@@ -34,6 +34,7 @@ type Result struct {
 	errorData      error
 	expectedStatus int
 	outcome        Outcome
+	endedAt        time.Time
 }
 
 type Outcome int
@@ -98,7 +99,7 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		busy:    make(chan string),
 		now:     time.Now,
 	}
-	c.health.Store(newHealthSnapshot(config, nil, c.now()))
+	c.health.Store(newHealthSnapshot(config, nil, nil, nil, c.now()))
 
 	if config.Server.Port != 0 {
 		c.Server = c.newServer()

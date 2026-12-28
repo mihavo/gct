@@ -33,6 +33,7 @@ func (c *Checker) Check(ctx context.Context) {
 					expectedStatus: target.ExpectedStatus,
 					errorData:      err,
 					outcome:        OutcomeInvalid,
+					endedAt:        c.now(),
 				}:
 					continue
 				case <-ctx.Done():
@@ -43,12 +44,14 @@ func (c *Checker) Check(ctx context.Context) {
 			response, err := c.client.Do(request)
 			cancel()
 			elapsed := time.Since(start)
+			endedAt := c.now()
 
 			result := Result{
 				duration:       elapsed,
 				targetName:     target.Name,
 				expectedStatus: target.ExpectedStatus,
 				outcome:        OutcomePending,
+				endedAt:        endedAt,
 			}
 
 			if err != nil {

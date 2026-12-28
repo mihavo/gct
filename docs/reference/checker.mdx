@@ -38,7 +38,7 @@ Whole number above 0. Required. How many target probes can run [at the same time
 
 ### `failure_threshold`
 
-Whole number, 0 or more. Default `2`. How many target probes in a row must fail before a target is [unhealthy](/learn/checking#health). `0` means the default. It changes only `GET /health`, not the table.
+Whole number, 0 or more. Default `2`. How many target probes in a row must fail before a target is [unhealthy](/learn/checking#health). `0` means the default. It changes only the [endpoints](#endpoints), not the table.
 
 ### `targets`
 
@@ -46,7 +46,7 @@ List. At least one [target](/learn/checking) is required.
 
 ### `targets.name`
 
-Text. Unique. Name of the [target](/learn/checking) in the table and in `GET /health`.
+Text. Unique. Name of the [target](/learn/checking) in the table and in the answers of the [endpoints](#endpoints).
 
 ### `targets.url`
 
@@ -58,11 +58,11 @@ Whole number, such as `200`. The status code that counts as `OK`. Without it, no
 
 ### `server.port`
 
-Whole number, 1 to 65535. Turns on [`GET /health`](#get-%2Fhealth) on this port, which serves each target's [health](/learn/checking#health). Without it, or with `0`, the checker serves nothing.
+Whole number, 1 to 65535. Turns on the [endpoints](#endpoints) on this port, which serve each target's [health](/learn/checking#health) and latest probe result. Without it, or with `0`, the checker serves nothing.
 
 ### `server.listen_address`
 
-Text. Default: every address of the machine. The address that `GET /health` listens on. See [health](/learn/checking#health).
+Text. Default: every address of the machine. The address that the [endpoints](#endpoints) listen on. See [health](/learn/checking#health).
 
 ### Settings with no effect
 
@@ -111,6 +111,41 @@ Returns the [health](/learn/checking#health) of every target, in the order of th
 
 The answer is `503` with the error `no recent probe results` when the checker hasn't finished any target probe for longer than `timeout` plus three times `interval`.
 
+### `GET /targets`
+
+Returns the [health](/learn/checking#health) and the latest [probe result](/reference/glossary#checking) of every target, in the order of the config file:
+
+```json
+{
+  "now": "2026-12-28T14:02:09Z",
+  "stale": false,
+  "failure_threshold": 2,
+  "targets": [
+    { "name": "inventory", "health": "healthy", "result": "FAIL", "status": 503, "duration_ms": 5, "failed_in_a_row": 1, "probed_at": "2026-12-28T14:02:08Z" },
+    { "name": "search", "health": "unknown", "result": "PENDING", "failed_in_a_row": 0 }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `now` | The checker's time when it answered |
+| `stale` | `true` when `GET /health` would answer `503`, because no target probe has finished lately |
+| `failure_threshold` | The [`failure_threshold`](#failure_threshold) the checker uses |
+| `name` | Name of the target |
+| `health` | `healthy`, `unhealthy` or `unknown`, the same as in `GET /health` |
+| `result` | One of the [results](#results) in the table |
+| `status` | The status code. Left out when the target didn't answer. |
+| `duration_ms` | How long the target probe took, in whole milliseconds, rounded up |
+| `failed_in_a_row` | How many target probes have failed since the last good one. It keeps counting after the target is unhealthy. |
+| `probed_at` | When the target probe ended |
+
+A target that hasn't been probed yet has no `status`, `duration_ms` or `probed_at`. Times are in UTC and can have fractions of a second. To get the age of a result, subtract `probed_at` from `now`.
+
+The answer is always `200`. When results stop, it keeps the last ones and `stale` is `true` until the next result arrives.
+
+The answer has no target URLs and no error texts. Those are only in the [table](#results).
+
 <Warning>
-  The endpoint has no authentication and shows the names of your targets. Don't expose it outside your private network.
+  The endpoints have no authentication and show the names of your targets. Don't expose them outside your private network.
 </Warning>

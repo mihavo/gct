@@ -36,25 +36,35 @@ type healthResponse struct {
 
 type healthSnapshot struct {
 	response healthResponse
+	targets  []targetStatus
 	resultAt time.Time
 }
 
-func newHealthSnapshot(cfg config.CheckerConfig, states map[string]healthState, resultAt time.Time) *healthSnapshot {
+func newHealthSnapshot(cfg config.CheckerConfig, states map[string]healthState, results map[string]Result, failures map[string]int, resultAt time.Time) *healthSnapshot {
 	targets := make([]targetHealth, 0, len(cfg.Targets))
+	statuses := make([]targetStatus, 0, len(cfg.Targets))
 	for _, target := range cfg.Targets {
 		state, ok := states[target.Name]
 		if !ok {
 			state = healthUnknown
 		}
-		targets = append(targets, targetHealth{Name: target.Name, Health: state})
+		health := targetHealth{Name: target.Name, Health: state}
+		targets = append(targets, health)
+
+		result, probed := results[target.Name]
+		statuses = append(statuses, newTargetStatus(health, result, probed, failures[target.Name]))
 	}
-	return &healthSnapshot{response: healthResponse{Targets: targets}, resultAt: resultAt}
+	return &healthSnapshot{response: healthResponse{Targets: targets}, targets: statuses, resultAt: resultAt}
+}
+
+func (c *Checker) isStale(snapshot *healthSnapshot, now time.Time) bool {
+	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
+	return now.Sub(snapshot.resultAt) > maxAge
 }
 
 func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {
 	snapshot := c.health.Load()
-	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
-	if c.now().Sub(snapshot.resultAt) > maxAge {
+	if c.isStale(snapshot, c.now()) {
 		appjson.WriteError(w, "no recent probe results", http.StatusServiceUnavailable)
 		return
 	}
@@ -64,6 +74,7 @@ func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {
 func (c *Checker) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", c.handleHealth)
+	mux.HandleFunc("GET /targets", c.handleTargets)
 	return &http.Server{
 		Addr:         net.JoinHostPort(c.Config.Server.ListenAddress, strconv.Itoa(c.Config.Server.Port)),
 		Handler:      mux,
