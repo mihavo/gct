@@ -1,6 +1,6 @@
 # ADR-0154: The dashboard has its own Node server in front of the checker
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0191](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) (the Node server also reads the addresses of the gate and the tailer)
 - Date: 2026-12-27
 - Component: dashboard
 - Related: [ADR-0130](0130-the-checker-health-endpoint-has-no-auth.md), [ADR-0149](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md), [ADR-0151](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md)

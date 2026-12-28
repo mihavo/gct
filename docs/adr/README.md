@@ -195,7 +195,7 @@ The web app that shows what the checker knows.
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted (amended) | 2026-12-27 |
 | 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
-| 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted | 2026-12-27 |
+| 0154 | [The dashboard has its own Node server in front of the checker](0154-the-dashboard-has-its-own-node-server-in-front-of-the-checker.md) | Accepted (amended) | 2026-12-27 |
 | 0155 | [The dashboard is built with Vite, React and Hono](0155-the-dashboard-is-built-with-vite-react-and-hono.md) | Accepted | 2026-12-27 |
 | 0156 | [The dashboard is styled with Tailwind CSS and shadcn/ui](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md) | Accepted | 2026-12-27 |
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
@@ -227,6 +227,7 @@ The web app that shows what the checker knows.
 | 0186 | [All squares have the same clear outline when results are old](0186-all-squares-have-the-same-clear-outline-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0189 | [Each dashboard page has its own address](0189-each-dashboard-page-has-its-own-address.md) | Accepted | 2026-12-29 |
 | 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted | 2026-12-29 |
+| 0191 | [The dashboard needs only the checker's address to start](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) | Accepted | 2026-12-29 |
 
 ## infra
 
