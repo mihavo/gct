@@ -35,6 +35,9 @@
   --color-unknown: var(--unknown);
   --color-unknown-soft: var(--unknown-soft);
   --color-hover: var(--hover);
+  --color-square: var(--square);
+  --color-square-soft: var(--square-soft);
+  --color-active: var(--active);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -71,6 +74,9 @@
   --unknown: #744600;
   --unknown-soft: #fcf1da;
   --hover: #f5f5f7;
+  --square: #3a9c5c;
+  --square-soft: #bfe6cb;
+  --active: var(--card);
   --radius: 0.5rem;
 }
 
@@ -95,6 +101,9 @@
     --unknown: #f2bf5c;
     --unknown-soft: #332810;
     --hover: #1e1e22;
+    --square: #2f9355;
+    --square-soft: #17452a;
+    --active: #3a3a42;
   }
 }
 

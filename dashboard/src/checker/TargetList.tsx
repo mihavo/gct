@@ -2,20 +2,27 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
+  type FocusEvent,
   type KeyboardEvent,
   type RefObject,
 } from "react"
 import { groupTargets } from "@/checker/groups"
+import { HealthFilters } from "@/checker/HealthFilters"
 import type { StateWithRows } from "@/checker/pageState"
 import { ResultBadge } from "@/checker/ResultBadge"
+import { StatusSquares } from "@/checker/StatusSquares"
 import { formatDuration } from "@/checker/times"
 import { HealthShape } from "@/components/icons"
-import type { Target } from "@/targets"
+import type { Health, Target } from "@/targets"
+
+type LostFocus = RefObject<{ row?: string } | undefined>
 
 type RowProps = {
   selected?: Target
+  tabStop?: string
   onSelect: (name: string) => void
-  lostFocus: RefObject<string | undefined>
+  lostFocus: LostFocus
   old: boolean
   when: (time: number) => string
 }
@@ -27,25 +34,44 @@ export function TargetList({
 }: {
   targets: Target[]
   stateName: StateWithRows["name"]
-} & Omit<RowProps, "lostFocus">) {
+} & Omit<RowProps, "tabStop" | "lostFocus">) {
   const { selected, onSelect, old } = props
-  const groups = groupTargets(targets)
+  const [filter, setFilter] = useState<Health>()
+  const [lastFocused, setLastFocused] = useState<string>()
+  const groups = groupTargets(
+    targets.filter(({ health }) => !filter || health === filter)
+  )
   const list = useRef<HTMLElement>(null)
-  const lostFocus = useRef<string>(undefined)
-  const inOrder = groups.flatMap((group) => group.targets)
+  const lostFocus: LostFocus = useRef(undefined)
+  const inOrder = groups.flatMap((group) =>
+    group.targets.map(({ name }) => name)
+  )
+  const inOrderBefore = useRef(inOrder)
+  const isShown = (name?: string) => name !== undefined && inOrder.includes(name)
+  const tabStop = [selected?.name, lastFocused].find(isShown) ?? inOrder[0]
   const order = JSON.stringify(
     groups.map(({ title, targets }) => [title, targets.map(({ name }) => name)])
   )
 
   useLayoutEffect(() => {
-    if (lostFocus.current === undefined) {
+    list.current!.scrollTop = 0
+  }, [filter])
+
+  useLayoutEffect(() => {
+    const before = inOrderBefore.current
+    inOrderBefore.current = inOrder
+    if (!lostFocus.current) {
       return
     }
-    const lost = inOrder.find((target) => target.name === lostFocus.current)
-    const target = lost ?? selected
+    const { row } = lostFocus.current
     lostFocus.current = undefined
-    if (target) {
-      rowsOf(list.current!)[inOrder.indexOf(target)].focus({
+    const name =
+      [row, selected?.name, ...neighborsOf(row, before)].find(isShown) ??
+      tabStop
+    if (name === undefined) {
+      list.current!.querySelector("button")?.focus()
+    } else {
+      rowsOf(list.current!)[inOrder.indexOf(name)].focus({
         preventScroll: true,
       })
       showFocus(list.current!)
@@ -56,6 +82,22 @@ export function TargetList({
     () => showFocus(list.current!),
     [order, selected?.name, stateName]
   )
+
+  function pick(name: string) {
+    onSelect(name)
+    const row = rowsOf(list.current!)[inOrder.indexOf(name)]
+    row?.focus({ preventScroll: true, focusVisible: false })
+    row?.scrollIntoView(nearest)
+  }
+
+  function followFocus(event: FocusEvent<HTMLElement>) {
+    const index = rowsOf(event.currentTarget).findIndex(
+      (row) => row === event.target
+    )
+    if (index !== -1) {
+      setLastFocused(inOrder[index])
+    }
+  }
 
   function followKeys(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -74,36 +116,112 @@ export function TargetList({
     }
     event.preventDefault()
     rows[to].focus({ preventScroll: true })
-    onSelect(inOrder[to].name)
+    onSelect(inOrder[to])
   }
 
   return (
-    <section
-      ref={list}
-      aria-label="Targets"
-      onKeyDown={followKeys}
-      className="min-w-0 flex-1 overflow-y-auto border-r px-2 pb-3 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
-    >
-      {groups.map((group) => (
-        <TargetGroup
-          key={group.title}
-          title={old ? group.oldTitle : group.title}
-          targets={group.targets}
-          lostFocus={lostFocus}
-          {...props}
+    <div className="flex min-w-0 flex-1 flex-col border-r">
+      <div className="flex min-h-[57px] shrink-0 flex-wrap items-center gap-x-5 gap-y-2.5 border-b px-4 py-[13px]">
+        <StatusSquares
+          targets={targets}
+          selected={selected}
+          filter={filter}
+          old={old}
+          onPick={pick}
         />
-      ))}
-    </section>
+        <HealthFilters
+          targets={targets}
+          filter={filter}
+          old={old}
+          onFilter={setFilter}
+        />
+      </div>
+      <section
+        ref={list}
+        aria-label="Targets"
+        onKeyDown={followKeys}
+        onFocus={followFocus}
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
+      >
+        {groups.map((group) => (
+          <TargetGroup
+            key={group.title}
+            title={old ? group.oldTitle : group.title}
+            targets={group.targets}
+            tabStop={tabStop}
+            lostFocus={lostFocus}
+            {...props}
+          />
+        ))}
+        {filter && targets.length > 0 && inOrder.length === 0 && (
+          <NoMatch
+            filter={filter}
+            old={old}
+            lostFocus={lostFocus}
+            onShowAll={() => setFilter(undefined)}
+          />
+        )}
+      </section>
+    </div>
   )
 }
 
+const nearest = { block: "nearest", container: "nearest" } as const
+
 function rowsOf(list: HTMLElement) {
-  return Array.from(list.querySelectorAll("button"))
+  return Array.from(list.querySelectorAll<HTMLButtonElement>("li button"))
 }
 
 function showFocus(list: HTMLElement) {
-  const options = { block: "nearest", container: "nearest" } as const
-  list.querySelector(":focus-visible")?.scrollIntoView(options)
+  list.querySelector(":focus-visible")?.scrollIntoView(nearest)
+}
+
+function neighborsOf(name: string | undefined, inOrder: string[]) {
+  const index = inOrder.findIndex((other) => other === name)
+  return [...inOrder.slice(index + 1), ...inOrder.slice(0, index + 1).reverse()]
+}
+
+function useLostFocus(lostFocus: LostFocus, row?: string) {
+  const button = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    const element = button.current
+    return () => {
+      if (document.activeElement === element) {
+        lostFocus.current = { row }
+      }
+    }
+  }, [lostFocus, row])
+
+  return button
+}
+
+function NoMatch({
+  filter,
+  old,
+  lostFocus,
+  onShowAll,
+}: {
+  filter: Health
+  old: boolean
+  lostFocus: LostFocus
+  onShowAll: () => void
+}) {
+  return (
+    <div className="flex flex-col items-start gap-[3px] px-2 py-[22px]">
+      <p className="font-semibold">
+        {old ? `No targets were ${filter}` : `No ${filter} targets`}
+      </p>
+      <button
+        ref={useLostFocus(lostFocus)}
+        type="button"
+        onClick={onShowAll}
+        className="min-h-7 rounded-sm font-medium text-ring"
+      >
+        Show all targets
+      </button>
+    </div>
+  )
 }
 
 function TargetGroup({
@@ -132,6 +250,7 @@ function TargetGroup({
 function TargetRow({
   target,
   selected,
+  tabStop,
   onSelect,
   lostFocus,
   old,
@@ -140,16 +259,7 @@ function TargetRow({
   const { name, health, result, status, duration_ms, probed_at } = target
   const isSelected = target === selected
   const id = useId()
-  const button = useRef<HTMLButtonElement>(null)
-
-  useLayoutEffect(() => {
-    const row = button.current
-    return () => {
-      if (document.activeElement === row) {
-        lostFocus.current = name
-      }
-    }
-  }, [lostFocus, name])
+  const button = useLostFocus(lostFocus, name)
 
   return (
     <li
@@ -164,7 +274,7 @@ function TargetRow({
         id={`${id}-name`}
         type="button"
         title={name}
-        tabIndex={isSelected ? 0 : -1}
+        tabIndex={name === tabStop ? 0 : -1}
         aria-current={isSelected || undefined}
         aria-labelledby={`${id}-name ${id}-health ${id}-result`}
         aria-describedby={`${id}-duration ${id}-time`}
