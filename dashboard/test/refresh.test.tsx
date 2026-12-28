@@ -191,6 +191,19 @@ describe("the page's own five-second limit", () => {
     expectCurrent()
   })
 
+  test("ends each request, so that they don't pile up", async () => {
+    const page = await openDashboard(() => reply(), forever)
+    for (let count = 0; count < 20; count++) {
+      expect(page.openRequests()).toBeLessThanOrEqual(3)
+      await advance(1000)
+    }
+    await hideTab()
+    await advance(0)
+    expect(page.openRequests()).toBe(0)
+    await showTab()
+    expect(page.openRequests()).toBe(1)
+  })
+
   test("doesn't count answers that come one millisecond late", async () => {
     await openDashboard(() => reply(), 5001)
     await advance(5000)
@@ -293,6 +306,40 @@ describe("ages", () => {
       vi.setSystemTime("2030-06-01")
       await advance(1000)
       expect(age()).toBe("4s ago")
+    }
+  )
+
+  test.each(["stale", "failed", "hidden"])(
+    "are right at once when the page was %s before",
+    async (state) => {
+      const good = () =>
+        reply({ now: "2026-12-28T14:02:40Z", targets: [billing, orders] })
+      const ages = [
+        ["orders", "33s ago"],
+        ["billing", "35s ago"],
+      ]
+      const times = () =>
+        expectCurrent().rows.map(({ name, time }) => [name, time])
+      let answer = good
+      await openDashboard(() => answer())
+      expect(times()).toEqual(ages)
+
+      if (state === "hidden") {
+        await hideTab()
+      } else {
+        answer = state === "stale" ? () => reply({ stale: true }) : failure
+      }
+      await advance(59_900)
+      expectOld()
+      answer = good
+      await (state === "hidden" ? showTab() : advance(100))
+      await advance(0)
+      expect(times()).toEqual(ages)
+      await advance(1000)
+      expect(times()).toEqual([
+        ["orders", "34s ago"],
+        ["billing", "36s ago"],
+      ])
     }
   )
 

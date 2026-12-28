@@ -15,6 +15,7 @@ export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
   const insideServer = new AsyncLocalStorage<boolean>()
   const mistakes: unknown[] = []
   let running = true
+  let open = 0
 
   async function askChecker(request: Request) {
     try {
@@ -45,7 +46,7 @@ export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
     if (!fromServer && !running) {
       throw new TypeError("Failed to fetch")
     }
-    return answerUntilAborted(
+    const answer = answerUntilAborted(
       () =>
         fromServer
           ? askChecker(request)
@@ -57,6 +58,11 @@ export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
             }),
       signal
     )
+    if (fromServer) {
+      return answer
+    }
+    open++
+    return answer.finally(() => open--)
   })
 
   onTestFinished(() => {
@@ -78,6 +84,7 @@ export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
     slowServerBy: (milliseconds: number) => {
       serverDelay = milliseconds
     },
+    openRequests: () => open,
   }
 }
 

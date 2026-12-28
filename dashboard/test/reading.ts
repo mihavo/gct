@@ -72,7 +72,10 @@ export function readPage() {
       .map((part) => part.textContent ?? "")
     return { health, name, result, duration, time }
   })
-  return { summary, latest, alert: alerts[0]?.textContent ?? "", rows }
+  const groups = screen
+    .queryAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent ?? "")
+  return { summary, latest, alert: alerts[0]?.textContent ?? "", groups, rows }
 }
 
 function expectHeaderAndRowsToAgree({ summary, rows }: Page) {
@@ -98,6 +101,7 @@ export function expectCurrent() {
   expect(page.summary).not.toMatch(/\b(was|were)\b/)
   expect(times.some((time) => page.latest.endsWith(` ${time}`))).toBe(true)
   expect(page.alert).toBe("")
+  expect(page.groups.join()).not.toMatch(/\b(needed|were)\b/i)
   expect(document.body.textContent).not.toMatch(/\d\d:\d\d/)
   expectHeaderAndRowsToAgree(page)
   return page
@@ -112,6 +116,8 @@ export function expectOld() {
     page.rows.filter(({ health }) => !/^was (un)?(healthy|known)$/.test(health))
   ).toEqual([])
   expect(page.summary).toMatch(/\b(was|were)\b/)
+  expect(page.groups).not.toContain("Needs attention")
+  expect(page.groups).not.toContain("Healthy")
   expect(document.body.textContent).not.toMatch(/\bago\b/)
   if (times.length > 0) {
     const newest = times.toSorted().at(-1)!
