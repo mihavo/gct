@@ -276,6 +276,7 @@ The web app that shows what the checker knows.
 | 0219 | [The Tailer page disconnects while it isn't shown and catches up later](0219-the-tailer-page-disconnects-while-it-isnt-shown-and-catches-up-later.md) | Accepted | 2026-12-29 |
 | 0220 | [A row on the Tailer page shows the time that is in the line](0220-a-row-on-the-tailer-page-shows-the-time-that-is-in-the-line.md) | Accepted | 2026-12-29 |
 | 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
+| 0222 | [The Tailer page gathers each round of the checker into one row](0222-the-tailer-page-gathers-each-round-of-the-checker-into-one-row.md) | Accepted | 2026-12-29 |
 
 ## infra
 
