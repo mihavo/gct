@@ -24,7 +24,8 @@
           "gate",
           "issuer",
           "checker",
-          "tailer"
+          "tailer",
+          "dashboard"
         ]
       },
       {

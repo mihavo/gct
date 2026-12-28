@@ -1,6 +1,8 @@
 # Build output
 /bin/
 /dist/
+/dashboard/dist/
+/dashboard/node_modules/
 *.test
 *.out
 

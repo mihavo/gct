@@ -1,0 +1,49 @@
+---
+title: "Dashboard"
+description: "The read-only web page that shows the health of your targets."
+---
+
+The dashboard lists the checker's targets and the [health](/learn/checking#health) of each one in your browser. Nothing on the page can change your targets or the checker.
+
+It is a web app of its own in `dashboard/`. A small Node server sends the page and asks the checker for the data, so your browser never talks to the checker.
+
+## Run it
+
+You need a running [checker](/checker) with a [port](/reference/checker#server-port) set that answers `GET /targets`. You also need the Node and pnpm versions in `dashboard/package.json`.
+
+Build the page:
+
+```bash
+cd dashboard
+pnpm install
+pnpm build
+```
+
+Then start the server with the checker's address:
+
+```bash
+CHECKER_URL=http://localhost:9091 pnpm start
+```
+
+Open `http://127.0.0.1:3000`. You see the name and the health of each target. The page loads them once, so reload it to see the latest.
+
+The server listens only on `127.0.0.1`, because the dashboard has no login. Other machines can't open it.
+
+## Environment variables
+
+### `CHECKER_URL`
+
+Required. Address of the checker, with `http://` or `https://` and without a path. The server doesn't start without it, or when it isn't such an address.
+
+### `PORT`
+
+Port the server listens on. Default `3000`.
+
+## When the checker doesn't answer
+
+The page says "Can't reach the checker" when the checker isn't running, answers with an error, or takes longer than five seconds. The dashboard keeps running. Reload the page once the checker is back.
+
+## Next
+
+- [What makes a target healthy or unhealthy](/learn/checking#health)
+- [Every setting and result of the checker](/reference/checker)
