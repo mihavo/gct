@@ -48,7 +48,8 @@
           "guides/troubleshooting",
           "guides/rotate-signing-key",
           "guides/rotate-logs",
-          "guides/breaker-demo"
+          "guides/breaker-demo",
+          "guides/health-demo"
         ]
       },
       {

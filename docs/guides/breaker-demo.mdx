@@ -13,7 +13,7 @@ docker compose --profile tools build apikey
 
 Run both commands in `examples/compose`. You can skip the first one if you already built the `apikey` image in the quickstart. The script:
 
-1. Creates an API key for a client called `breaker-demo` and gets a token.
+1. Creates an API key and gets a token. The client is called `breaker-demo-` and the script's process ID, so every run has its own.
 2. Stops the checker if it's running. Otherwise the gate could [turn requests away](/learn/checking#health-in-the-gate) because `orders` is unhealthy, and the breaker would never see them.
 3. Sends a request to `orders` to show that the breaker is closed.
 4. Stops `orders` and sends requests until the breaker opens.
@@ -21,5 +21,7 @@ Run both commands in `examples/compose`. You can skip the first one if you alrea
 6. Sends one more request, the breaker probe, which closes the breaker.
 
 At the end it prints the state changes from the gate's log and deletes its API key. It leaves `orders` running, and starts the checker again if it stopped it.
+
+Run only one demo script at a time. This one and the [health demo](/guides/health-demo) stop and start the same services.
 
 The demo uses a threshold of 3 failures and an open duration of 10 seconds, so the run is short. You can change both in `examples/compose/gate.yml`, and then restart the gate with `docker compose restart gate`. Keep the threshold below 10, because the script gives up after 10 requests.

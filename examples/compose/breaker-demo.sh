@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset CDPATH
 
 script="$0"
 while [ -L "$script" ]; do
@@ -16,7 +17,7 @@ GATE_URL="http://localhost:8080"
 ISSUER_URL="http://localhost:9090"
 ROUTE="orders"
 ROUTE_PATH="/orders/"
-CLIENT_NAME="breaker-demo"
+CLIENT_NAME="breaker-demo-$$"
 MAX_ATTEMPTS=10
 DELETE_KEYS_BY_OWNER="local n = 0
 for _, k in ipairs(redis.call('KEYS', 'auth:*')) do
@@ -46,7 +47,7 @@ note() {
 }
 
 fail() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	note "error: $*"
 	exit 1
 }
@@ -76,18 +77,19 @@ detached() {
 }
 
 cleanup() {
-	trap '' HUP INT TERM PIPE
+	trap '' HUP INT QUIT TERM PIPE
 	rc=$1
 	cleanup_failed=0
 	set +e
 	trap - EXIT
 	exec >/dev/null
+	printf '\n'
 	if [ -n "$sleep_pid" ]; then
 		kill "$sleep_pid" >/dev/null 2>&1
 	fi
 	restored=""
 	if [ "$orders_stopped" -eq 1 ]; then
-		if detached docker compose start "$ROUTE" >/dev/null 2>&1; then
+		if detached docker compose restart "$ROUTE" >/dev/null 2>&1; then
 			restored="started"
 		else
 			restored="failed"
@@ -110,7 +112,10 @@ cleanup() {
 		done
 		detached docker rm -f "$apikey_container" >/dev/null 2>&1
 		detached docker compose exec -T redis redis-cli EVAL "$DELETE_KEYS_BY_OWNER" 0 "$CLIENT_NAME" >"$workdir/deleted" 2>/dev/null
-		deleted="$(tr -dc '0-9' <"$workdir/deleted")"
+		deleted="$(tr -d '\r\n' <"$workdir/deleted")"
+		case "$deleted" in
+		*[!0-9]*) deleted="" ;;
+		esac
 	fi
 	if [ -n "$workdir" ]; then
 		rm -rf "$workdir"
@@ -156,6 +161,7 @@ cleanup() {
 trap 'cleanup $?' EXIT
 trap 'cleanup 129' HUP
 trap 'cleanup 130' INT
+trap 'cleanup 131' QUIT
 trap 'cleanup 143' TERM
 trap 'cleanup 141' PIPE
 
@@ -228,10 +234,10 @@ request() {
 	: >"$workdir/headers"
 	: >"$workdir/body"
 	status="$(curl -sS --max-time 10 -o "$workdir/body" -D "$workdir/headers" -w '%{http_code}' \
-		-H @"$workdir/auth-header" "$GATE_URL$ROUTE_PATH" 2>"$workdir/curl.err" || true)"
+		-H @"$workdir/auth-header" "$GATE_URL$ROUTE_PATH" 2>"$workdir/curl.err")" || status="000"
 	retry_after="$(grep -i '^retry-after:' "$workdir/headers" | tr -d '\r' | awk '{print $2}' || true)"
 	if [ "$status" = "000" ]; then
-		printf '    GET %s -> no answer, %s\n' "$ROUTE_PATH" "$(cat "$workdir/curl.err")"
+		printf '    GET %s -> no complete answer, %s\n' "$ROUTE_PATH" "$(cat "$workdir/curl.err")"
 	elif [ -n "$retry_after" ]; then
 		printf '    GET %s -> %s, Retry-After: %s, %s\n' "$ROUTE_PATH" "$status" "$retry_after" "$(cat "$workdir/body")"
 	elif [ "$status" = "200" ]; then
@@ -335,4 +341,4 @@ sequence="$(sed -n 's/.* from=\([a-z-]*\) to=\([a-z-]*\).*/\1>\2/p' "$workdir/ch
 [ "$sequence" = "closed>open open>half-open half-open>closed " ] || fail "expected the breaker to go closed>open, open>half-open, half-open>closed; the log shows: ${sequence:-nothing}"
 
 say "the breaker went closed, open, half-open and closed"
-trap '' HUP INT TERM PIPE
+trap '' HUP INT QUIT TERM PIPE
