@@ -517,7 +517,7 @@ describe.each(["SIGTERM", "SIGINT"] as const)("%s", (signal) => {
     expect(output.stderr).toBe("")
   })
 
-  test("lets a request in flight finish and takes no new one", async () => {
+  test("lets a request in flight finish and takes no new connection", async () => {
     let answerNow = () => {}
     const asked = new Promise<void>((resolve) => {
       answerNow = resolve

@@ -261,7 +261,7 @@ describe("a Node server that gives no usable answer", () => {
   )
 })
 
-test("the built page starts with the targets", async () => {
+test("index.html starts the page with the targets", async () => {
   vi.useFakeTimers()
   vi.stubGlobal("fetch", async () => Response.json(answer))
   const html = await readFile(
