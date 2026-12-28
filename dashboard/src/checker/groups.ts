@@ -4,9 +4,11 @@ const titles = ["Needs attention", "Not probed yet", "Healthy"] as const
 
 type Title = (typeof titles)[number]
 
+const byName = new Intl.Collator("en", { numeric: true })
+
 export function groupTargets(targets: Target[]) {
   const sorted = targets.toSorted(
-    (a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name)
+    (a, b) => urgency(a) - urgency(b) || byName.compare(a.name, b.name)
   )
   return titles
     .map((title) => ({
