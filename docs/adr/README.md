@@ -254,6 +254,7 @@ The web app that shows what the checker knows.
 | 0206 | [The Gate page's header is about turned away requests only](0206-the-gate-pages-header-is-about-turned-away-requests-only.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
+| 0209 | [The Gate page treats old data like the Checker page and drops the countdown](0209-the-gate-page-treats-old-data-like-the-checker-page-and-drops-the-countdown.md) | Accepted | 2026-12-29 |
 
 ## infra
 
