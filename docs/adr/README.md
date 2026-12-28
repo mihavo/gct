@@ -73,6 +73,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
+| 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -250,6 +251,7 @@ The web app that shows what the checker knows.
 | 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted | 2026-12-29 |
 | 0205 | [The Gate page draws the request path in five steps](0205-the-gate-page-draws-the-request-path-in-five-steps.md) | Accepted | 2026-12-29 |
 | 0206 | [The Gate page's header is about turned away requests only](0206-the-gate-pages-header-is-about-turned-away-requests-only.md) | Accepted | 2026-12-29 |
+| 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 
 ## infra
 
