@@ -246,6 +246,7 @@ The web app that shows what the checker knows.
 | 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
 | 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
+| 0203 | [The Gate page has squares and filters, but no search and no divider](0203-the-gate-page-has-squares-and-filters-but-no-search-and-no-divider.md) | Accepted | 2026-12-29 |
 
 ## infra
 
