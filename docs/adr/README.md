@@ -76,6 +76,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
 | 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted | 2026-12-29 |
+| 0229 | [A server block without a port stops the start of the gate and the tailer](0229-a-server-block-without-a-port-stops-the-start-of-the-gate-and-the-tailer.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -204,6 +205,7 @@ The log tailer.
 | 0217 | [The tailer refuses to start when it can't open its port](0217-the-tailer-refuses-to-start-when-it-cant-open-its-port.md) | Accepted | 2026-12-29 |
 | 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
 | 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
+| 0229 | [A server block without a port stops the start of the gate and the tailer](0229-a-server-block-without-a-port-stops-the-start-of-the-gate-and-the-tailer.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
