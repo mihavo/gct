@@ -241,3 +241,4 @@ How the project is tracked and the code conventions.
 | 0120 | [A demo script is tested by running it against the stack](0120-a-demo-script-is-tested-by-running-it-against-the-stack.md) | Accepted | 2026-12-21 |
 | 0141 | [A change updates its docs page in the same pull request](0141-a-change-updates-its-docs-page-in-the-same-pull-request.md) | Accepted (amended) | 2026-12-25 |
 | 0144 | [A new feature adds its documentation in the same pull request](0144-a-new-feature-adds-its-documentation-in-the-same-pull-request.md) | Accepted | 2026-12-26 |
+| 0159 | [The health demo also checks the tailer's output](0159-the-health-demo-also-checks-the-tailers-output.md) | Accepted | 2026-12-28 |
