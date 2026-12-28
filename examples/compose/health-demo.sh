@@ -323,6 +323,10 @@ expect_breaker_closed() {
 	[ -z "$changes" ] || fail "expected the $ROUTE breaker to stay closed; the log shows: $changes"
 }
 
+fail_tailer_stopped() {
+	fail "the tailer stopped during the run; see why with: docker compose logs tailer, and start it again with: docker compose start tailer"
+}
+
 copy_tailer_output() {
 	docker compose logs --no-log-prefix --no-color --since "$1" tailer </dev/null >"$workdir/tailer.out" 2>"$workdir/tailer.err" || {
 		note "$(cat "$workdir/tailer.err")"
@@ -346,7 +350,7 @@ wait_until_tailer_shows() {
 		checker_rows="$(tailer_checker_rows)"
 		gate_row="$(grep -Fx "[gate] $2" "$workdir/tailer.out" || true)"
 		[ -z "$checker_rows" ] || [ -z "$gate_row" ] || break
-		[ -n "$tailer_now" ] || fail "the tailer stopped during the run; see why with: docker compose logs tailer, and start it again with: docker compose start tailer"
+		[ -n "$tailer_now" ] || fail_tailer_stopped
 		[ "$tailer_now" = "$tailer_started" ] || fail "the tailer restarted during the run, so it missed lines; run the demo again"
 		if [ "$SECONDS" -ge "$deadline" ]; then
 			unseen=""
@@ -374,7 +378,7 @@ log_start="$(gate_log_lines)"
 gate_started="$(started_at gate)"
 [ -n "$gate_started" ] || fail "could not read when the gate's container started"
 tailer_started="$(started_at tailer)"
-[ -n "$tailer_started" ] || fail "could not read when the tailer's container started"
+[ -n "$tailer_started" ] || fail_tailer_stopped
 
 stop_orders
 orders_stopped_at="$(docker inspect -f '{{.State.FinishedAt}}' "$(docker compose ps -aq "$ROUTE")" 2>/dev/null)" || fail "could not read when the $ROUTE container stopped"
@@ -425,6 +429,7 @@ running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" |
 	fail "docker compose could not list the stack's services"
 }
 ! grep -qx checker <<<"$running" || fail "expected the checker to be stopped, but it is running"
+grep -qx tailer <<<"$running" || fail_tailer_stopped
 say "forwarded $((forwarded_at - stop_ended))s after the checker stopped: the last answer is too old, so the gate works as if there were no checker"
 
 expect_breaker_closed
