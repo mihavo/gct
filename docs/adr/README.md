@@ -193,6 +193,7 @@ The log tailer.
 | 0056 | [The tailer detects a rotation at EOF by comparing the handle with the path](0056-the-tailer-detects-a-rotation-at-eof-by-comparing-the.md) | Accepted | 2026-11-19 |
 | 0057 | [One line channel and one printer, with `StreamAll` owning the shutdown order](0057-one-line-channel-and-one-printer-with-streamall-owning-the.md) | Accepted | 2026-11-19 |
 | 0058 | [The send in `Stream` is a `select` with `ctx.Done()`, and there is no timeout on `printer.Wait()`](0058-the-send-in-stream-is-a-select-with-ctx-done-and-there-is.md) | Accepted | 2026-11-19 |
+| 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
@@ -255,6 +256,7 @@ The web app that shows what the checker knows.
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
 | 0209 | [The Gate page treats old data like the Checker page and drops the countdown](0209-the-gate-page-treats-old-data-like-the-checker-page-and-drops-the-countdown.md) | Accepted | 2026-12-29 |
+| 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
 
 ## infra
 
