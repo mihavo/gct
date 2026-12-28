@@ -47,7 +47,11 @@ function wait(milliseconds: number) {
 }
 
 function rows() {
-  return screen.queryAllByRole("listitem").map((row) => row.textContent)
+  return screen.queryAllByRole("listitem").map((row) =>
+    Array.from(row.children, (part) => part.textContent)
+      .filter(Boolean)
+      .join(" ")
+  )
 }
 
 function pageText() {
@@ -71,9 +75,9 @@ describe("the targets", () => {
     await openDashboard(() => Response.json(answer))
 
     expect(rows()).toEqual([
-      "orders: unhealthy",
-      "inventory: healthy",
-      "search: unknown",
+      "unhealthy orders UNREACHABLE 1ms",
+      "unknown search PENDING -",
+      "healthy inventory FAIL 503 5ms",
     ])
     expect(screen.queryByRole("alert")).toBeNull()
     expect(pageText()).not.toContain("Loading")
@@ -108,6 +112,11 @@ describe("the targets", () => {
     const targets = Array.from({ length: 500 }, (_, index) => ({
       name: `target-${index}`,
       health: "healthy",
+      result: "OK",
+      status: 200,
+      duration_ms: 3,
+      failed_in_a_row: 0,
+      probed_at: "2026-12-28T14:02:08Z",
     }))
     const bytes = encoder.encode(JSON.stringify({ ...answer, targets }))
     let sent = 0
@@ -128,16 +137,19 @@ describe("the targets", () => {
     await advance(0)
 
     expect(rows()).toHaveLength(500)
-    expect(rows().at(-1)).toBe("target-499: healthy")
+    expect(rows()).toContain("healthy target-499 OK 200 3ms")
   })
 
   test("have names that are shown as text, not as markup", async () => {
     const name = "<img src=x onerror=alert(1)>"
     await openDashboard(() =>
-      Response.json({ ...answer, targets: [{ name, health: "healthy" }] })
+      Response.json({
+        ...answer,
+        targets: [{ ...answer.targets[0], name }],
+      })
     )
 
-    expect(rows()).toEqual([`${name}: healthy`])
+    expect(rows()).toEqual([`unhealthy ${name} UNREACHABLE 1ms`])
     expect(document.querySelector("img")).toBeNull()
   })
 })

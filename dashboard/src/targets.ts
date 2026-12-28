@@ -1,6 +1,11 @@
+export type Health = "healthy" | "unhealthy" | "unknown"
+
 export type Target = {
   name: string
-  health: "healthy" | "unhealthy" | "unknown"
+  health: Health
+  result: string
+  status?: number
+  duration_ms?: number
 }
 
 export async function fetchTargets(signal: AbortSignal): Promise<Target[]> {

@@ -1,6 +1,12 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 
 @theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -19,39 +25,71 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-quiet: var(--quiet);
+  --color-healthy: var(--healthy);
+  --color-unknown: var(--unknown);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: calc(var(--radius) * 1.5);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.625rem;
+  color-scheme: light dark;
+  --background: #f3f3f5;
+  --foreground: #1a1a1d;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--card);
+  --secondary: #efeff2;
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: #5f5f68;
+  --accent: #ebebf0;
+  --accent-foreground: var(--foreground);
+  --destructive: #cf2338;
+  --border: #e5e5ea;
+  --input: var(--border);
+  --ring: #4a5ce0;
+  --quiet: #fafafb;
+  --healthy: #1f8a44;
+  --unknown: #744600;
+  --radius: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0b0d;
+    --foreground: #ededf0;
+    --card: #17171a;
+    --secondary: #26262b;
+    --muted-foreground: #a0a0aa;
+    --accent: #292930;
+    --destructive: #d5344a;
+    --border: #2a2a2f;
+    --ring: #8b9cf5;
+    --quiet: #101012;
+    --healthy: #4fc476;
+    --unknown: #f2bf5c;
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  :focus-visible {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+  html,
+  body,
+  #root {
+    @apply h-full;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-sm text-foreground tabular-nums antialiased;
   }
 }
