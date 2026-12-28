@@ -168,6 +168,7 @@ The health checker: workers, scheduling, results and output.
 | 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
+| 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 
 ## tailer
 
@@ -197,6 +198,7 @@ The web app that shows what the checker knows.
 | 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
 | 0161 | [The dashboard uses the panel layout](0161-the-dashboard-uses-the-panel-layout.md) | Accepted | 2026-12-28 |
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
+| 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 
 ## infra
 
