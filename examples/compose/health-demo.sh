@@ -153,7 +153,7 @@ running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" |
 	fail "docker compose could not list the stack's services"
 }
 missing=""
-for service in gate issuer redis checker "$ROUTE"; do
+for service in gate issuer redis checker tailer "$ROUTE"; do
 	if ! grep -qx "$service" <<<"$running"; then
 		missing="$missing $service"
 	fi
@@ -162,7 +162,7 @@ if [ -z "$running" ]; then
 	fail "the compose stack is not running; start it with: docker compose up -d --build"
 fi
 if [ -n "$missing" ]; then
-	fail "these services are not running:$missing; start them with: docker compose start$missing"
+	fail "these services are not running:$missing; start them with: docker compose start$missing; if one stops again, see why with: docker compose logs$missing"
 fi
 
 apikey_image="$(docker compose --profile tools config --format json 2>"$workdir/config.err" | jq -r '.services.apikey.image // (.name + "-apikey")')" || {
@@ -297,12 +297,12 @@ wait_until_forwarded() {
 	done
 }
 
-gate_started_at() {
-	docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q gate)" 2>/dev/null || true
+started_at() {
+	docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q "$1")" 2>/dev/null || true
 }
 
 expect_same_gate() {
-	[ "$(gate_started_at)" = "$gate_started" ] || fail "the gate restarted during the run, so it lost the health it knew; run the demo again"
+	[ "$(started_at gate)" = "$gate_started" ] || fail "the gate restarted during the run, so it lost the health it knew; run the demo again"
 }
 
 expect_no_failed_request() {
@@ -323,6 +323,70 @@ expect_breaker_closed() {
 	[ -z "$changes" ] || fail "expected the $ROUTE breaker to stay closed; the log shows: $changes"
 }
 
+fail_tailer_stopped() {
+	fail "the tailer stopped during the run; see why with: docker compose logs tailer, and start it again with: docker compose start tailer"
+}
+
+copy_tailer_output() {
+	docker compose logs --no-log-prefix --no-color --since "$1" tailer </dev/null >"$workdir/tailer.out" 2>"$workdir/tailer.err" || {
+		note "$(cat "$workdir/tailer.err")"
+		fail "could not read what the tailer printed"
+	}
+}
+
+copy_checker_log() {
+	docker compose cp checker:/logs/checker.log "$workdir/checker.log" </dev/null >/dev/null 2>"$workdir/checker_log.err" || {
+		note "$(cat "$workdir/checker_log.err")"
+		fail "could not read /logs/checker.log in the checker's container; check LOG_FILE in compose.yaml"
+	}
+}
+
+checker_log_lines() {
+	copy_checker_log
+	wc -l <"$workdir/checker.log" | tr -d ' '
+}
+
+failed_row() {
+	tail -n "+$(($1 + 1))" "$workdir/checker.log" | awk -v route="$ROUTE" '
+		/^round at / { round = $0; rounds++; next }
+		rounds > 1 && !found && $1 == route && $2 ~ /^(-|[0-9]+)$/ && $3 ~ /^[0-9]+$/ && $4 ~ /^(FAIL|TIMEOUT|UNREACHABLE|INVALID|ERROR)$/ {
+			print round
+			print
+			found = 1
+		}
+	'
+}
+
+tailer_shows() {
+	[ -n "$2" ] || return 1
+	while IFS= read -r wanted; do
+		grep -Fxq -- "[$1] $wanted" "$workdir/tailer.out" || return 1
+	done <<<"$2"
+}
+
+wait_until_tailer_shows() {
+	deadline=$((SECONDS + WAIT_LIMIT))
+	while :; do
+		tailer_now="$(started_at tailer)"
+		copy_checker_log
+		checker_rows="$(failed_row "$2")"
+		copy_tailer_output "$1"
+		unseen=""
+		tailer_shows checker "$checker_rows" || unseen="the checker's failed result for $ROUTE"
+		tailer_shows gate "$3" || unseen="${unseen:+$unseen or }the gate's line about $ROUTE"
+		[ -n "$unseen" ] || break
+		[ -n "$tailer_now" ] || fail_tailer_stopped
+		[ "$tailer_now" = "$tailer_started" ] || fail "the tailer restarted during the run, so it missed lines; run the demo again"
+		if [ "$SECONDS" -ge "$deadline" ]; then
+			[ -n "$checker_rows" ] || fail "the gate noticed that $ROUTE is down, but the checker wrote no failed result for $ROUTE to /logs/checker.log within ${WAIT_LIMIT}s; check that the checker is running, and LOG_FILE in compose.yaml"
+			fail "the gate noticed that $ROUTE is down, but the tailer did not show $unseen within ${WAIT_LIMIT}s; check the sources in tailer.yml and the tailer's output: docker compose logs tailer"
+		fi
+		pause 1
+	done
+	printf '%s\n' "$checker_rows" | sed 's/^/    [checker] /'
+	printf '    [gate] %s\n' "$3"
+}
+
 say "checking that the checker reports $ROUTE as healthy"
 deadline=$((SECONDS + WAIT_LIMIT))
 while :; do
@@ -335,16 +399,25 @@ done
 say "checking that $ROUTE answers through the gate"
 wait_until_forwarded "$WAIT_LIMIT"
 log_start="$(gate_log_lines)"
-gate_started="$(gate_started_at)"
+gate_started="$(started_at gate)"
 [ -n "$gate_started" ] || fail "could not read when the gate's container started"
+tailer_started="$(started_at tailer)"
+[ -n "$tailer_started" ] || fail_tailer_stopped
 
 stop_orders
+orders_stopped_at="$(docker inspect -f '{{.State.FinishedAt}}' "$(docker compose ps -aq "$ROUTE")" 2>/dev/null)" || fail "could not read when the $ROUTE container stopped"
+checker_log_start="$(checker_log_lines)"
 wait_until_unhealthy "$log_start"
+gate_line="$line"
 expect_no_failed_request "$log_start"
 say "the gate knows that $ROUTE is down before any request failed"
 expect_rejected
 expect_breaker_closed
 say "rejected for health: the breaker is still closed"
+
+say "checking that the tailer shows what the checker and the gate wrote about it"
+wait_until_tailer_shows "$orders_stopped_at" "$checker_log_start" "$gate_line"
+say "the tailer shows the checker's failed result and the gate's reaction"
 
 first_stop="$(gate_log_lines)"
 start_orders
@@ -381,6 +454,7 @@ running="$(docker compose ps --status running --services 2>"$workdir/ps.err")" |
 	fail "docker compose could not list the stack's services"
 }
 ! grep -qx checker <<<"$running" || fail "expected the checker to be stopped, but it is running"
+grep -qx tailer <<<"$running" || fail_tailer_stopped
 say "forwarded $((forwarded_at - stop_ended))s after the checker stopped: the last answer is too old, so the gate works as if there were no checker"
 
 expect_breaker_closed
