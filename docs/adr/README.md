@@ -71,6 +71,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
 | 0196 | [The gate refuses to start when it can't open its status port](0196-the-gate-refuses-to-start-when-it-cant-open-its-status-port.md) | Accepted | 2026-12-29 |
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
+| 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -237,6 +238,7 @@ The web app that shows what the checker knows.
 | 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
 | 0197 | [The Gate page says "Testing" for every half-open breaker](0197-the-gate-page-says-testing-for-every-half-open-breaker.md) | Accepted | 2026-12-29 |
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
+| 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 
 ## infra
 
