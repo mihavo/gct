@@ -95,6 +95,7 @@ The Redis token-bucket rate limiter.
 | 0051 | [The caller key is the canonical, unmapped IP](0051-the-caller-key-is-the-canonical-unmapped-ip.md) | Accepted | 2026-11-02 |
 | 0052 | [The limiter fails open, bounded by 100 ms](0052-the-limiter-fails-open-bounded-by-100-ms.md) | Accepted | 2026-11-02 |
 | 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
+| 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 
 ## auth
 
@@ -114,6 +115,7 @@ API keys, tokens and how the gateway verifies callers.
 | 0076 | [The proxy strips `Authorization`](0076-the-proxy-strips-authorization-and-the-issuer-url-is-a-base.md) | Accepted | 2026-11-25 |
 | 0077 | [The compose demo proves the refresh pickup and the shutdown](0077-the-compose-demo-proves-the-refresh-pickup-and-the-shutdown.md) | Accepted | 2026-11-25 |
 | 0083 | [`issuer_url` is a base URL](0083-issuer-url-is-a-base-url.md) | Accepted | 2026-11-25 |
+| 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 
 ## issuer
 
@@ -241,6 +243,7 @@ The web app that shows what the checker knows.
 | 0198 | [The Gate page tells a gate without a checker from one that lost it](0198-the-gate-page-tells-a-gate-without-a-checker-from-one-that-lost-it.md) | Accepted | 2026-12-29 |
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 | 0200 | [The Gate page shows the rate limit's rule but no callers](0200-the-gate-page-shows-the-rate-limits-rule-but-no-callers.md) | Accepted | 2026-12-29 |
+| 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 
 ## infra
 
