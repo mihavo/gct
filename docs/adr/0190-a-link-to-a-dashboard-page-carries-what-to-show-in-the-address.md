@@ -1,6 +1,6 @@
 # ADR-0190: A link to a dashboard page carries what to show in the address
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0194](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) (a page that is opened again without a name in its address uses the selection from before)
 - Date: 2026-12-29
 - Component: dashboard
 - Amends: [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md)

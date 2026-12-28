@@ -211,7 +211,7 @@ The web app that shows what the checker knows.
 | 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted (amended) | 2026-12-28 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
 | 0171 | [The selected target stays selected until the user picks another](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) | Accepted (amended) | 2026-12-28 |
-| 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted | 2026-12-28 |
+| 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted (amended) | 2026-12-28 |
 | 0173 | [The dashboard says when no result has ever arrived](0173-the-dashboard-says-when-no-result-has-ever-arrived.md) | Accepted | 2026-12-28 |
 | 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted | 2026-12-28 |
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
@@ -226,10 +226,11 @@ The web app that shows what the checker knows.
 | 0185 | [The health filters keep their words when results are old](0185-the-health-filters-keep-their-words-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0186 | [All squares have the same clear outline when results are old](0186-all-squares-have-the-same-clear-outline-when-results-are-old.md) | Accepted | 2026-12-28 |
 | 0189 | [Each dashboard page has its own address](0189-each-dashboard-page-has-its-own-address.md) | Accepted | 2026-12-29 |
-| 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted | 2026-12-29 |
+| 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted (amended) | 2026-12-29 |
 | 0191 | [The dashboard needs only the checker's address to start](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) | Accepted | 2026-12-29 |
 | 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted | 2026-12-29 |
 | 0193 | [The Gate and Tailer pages are for desktop only](0193-the-gate-and-tailer-pages-are-for-desktop-only.md) | Accepted | 2026-12-29 |
+| 0194 | [A page asks for data only while it is open, and remembers its place](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) | Accepted | 2026-12-29 |
 
 ## infra
 
