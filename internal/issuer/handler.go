@@ -23,6 +23,7 @@ type Handler struct {
 	keys                 []keystore.Key
 	TokenExpirationDelay time.Duration
 	mux                  sync.RWMutex
+	now                  func() time.Time
 }
 
 type JWK struct {
@@ -34,7 +35,7 @@ type JWK struct {
 }
 
 func NewHandler(redisClient *redis.Client, keys []keystore.Key, tokenExpirationDelay time.Duration) *Handler {
-	return &Handler{redis: redisClient, keys: slices.Clone(keys), TokenExpirationDelay: tokenExpirationDelay}
+	return &Handler{redis: redisClient, keys: slices.Clone(keys), TokenExpirationDelay: tokenExpirationDelay, now: time.Now}
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -69,11 +70,12 @@ func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	issuedAt := h.now()
 	claims := jwt.RegisteredClaims{
 		Issuer:    "gct",
 		Subject:   clientName,
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(TokenExpirationInterval)),
+		IssuedAt:  jwt.NewNumericDate(issuedAt),
+		ExpiresAt: jwt.NewNumericDate(issuedAt.Add(TokenExpirationInterval)),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	var key keystore.Key

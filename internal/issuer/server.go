@@ -1,7 +1,6 @@
 package issuer
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -16,27 +15,25 @@ import (
 
 type Issuer struct {
 	Config config.IssuerConfig
-	redis  *redis.Client
 	Server *http.Server
-	keys   []keystore.Key
 }
 
-func NewIssuer(ctx context.Context, redis *redis.Client, config config.IssuerConfig, keys []keystore.Key) (*Issuer, error) {
+func NewIssuer(redisClient *redis.Client, cfg config.IssuerConfig, keys []keystore.Key) (*Issuer, error) {
 
-	if redis == nil {
+	if redisClient == nil {
 		return nil, errors.New("no redis instance provided")
 	}
 
-	if config.Server.ListenAddress == "" {
+	if cfg.Server.ListenAddress == "" {
 		return nil, errors.New("no listen address provided")
 	}
 
-	if config.Server.Port < 1 || config.Server.Port > 65535 {
-		return nil, fmt.Errorf("invalid port %d: must be between 1 and 65535", config.Server.Port)
+	if cfg.Server.Port < 1 || cfg.Server.Port > 65535 {
+		return nil, fmt.Errorf("invalid port %d: must be between 1 and 65535", cfg.Server.Port)
 	}
 
-	if config.TokenExpirationDelayMinutes < 1 {
-		return nil, fmt.Errorf("invalid token expiration delay %d: must be at least 1 minute", config.TokenExpirationDelayMinutes)
+	if cfg.TokenExpirationDelayMinutes < 1 {
+		return nil, fmt.Errorf("invalid token expiration delay %d: must be at least 1 minute", cfg.TokenExpirationDelayMinutes)
 	}
 
 	if len(keys) == 0 {
@@ -44,14 +41,12 @@ func NewIssuer(ctx context.Context, redis *redis.Client, config config.IssuerCon
 	}
 
 	server := &http.Server{
-		Addr:    net.JoinHostPort(config.Server.ListenAddress, strconv.Itoa(config.Server.Port)),
-		Handler: NewHandler(redis, keys, time.Duration(config.TokenExpirationDelayMinutes)*time.Minute).Routes(),
+		Addr:    net.JoinHostPort(cfg.Server.ListenAddress, strconv.Itoa(cfg.Server.Port)),
+		Handler: NewHandler(redisClient, keys, time.Duration(cfg.TokenExpirationDelayMinutes)*time.Minute).Routes(),
 	}
 
 	return &Issuer{
-		Config: config,
-		redis:  redis,
+		Config: cfg,
 		Server: server,
-		keys:   keys,
 	}, nil
 }
