@@ -1,6 +1,6 @@
 # ADR-0216: The gate and the checker write no passwords to their logs
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0230](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) (the rule covers every URL in the config, not only those of upstreams and targets)
 - Date: 2026-12-29
 - Component: gateway, checker
 - Related: [ADR-0188](0188-config-errors-give-the-line-and-the-reason-not-the-text-around-them.md), [ADR-0215](0215-the-tailer-serves-log-lines-without-a-login-on-an-unpublished-port.md)
