@@ -209,6 +209,7 @@ The web app that shows what the checker knows.
 | 0171 | [The selected target stays selected until the user picks another](0171-the-selected-target-stays-selected-until-the-user-picks-another.md) | Accepted | 2026-12-28 |
 | 0172 | [The dashboard asks at once when its tab is shown again](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md) | Accepted | 2026-12-28 |
 | 0173 | [The dashboard says when no result has ever arrived](0173-the-dashboard-says-when-no-result-has-ever-arrived.md) | Accepted | 2026-12-28 |
+| 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted | 2026-12-28 |
 
 ## infra
 
