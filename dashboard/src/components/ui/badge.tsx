@@ -11,9 +11,14 @@ const badgeVariants = cva("inline-flex w-fit shrink-0 items-center whitespace-no
       outline: "text-muted-foreground inset-ring inset-ring-border",
       old: "text-muted-foreground inset-ring inset-ring-control",
       ghost: "text-muted-foreground",
+      healthy: "bg-healthy-soft text-healthy-text",
+      unhealthy: "bg-destructive-soft text-destructive-text",
+      unknown: "bg-unknown-soft text-unknown",
     },
     size: {
       pill: "h-[22px] rounded-full px-2.5 text-sm",
+      status:
+        "h-[26px] gap-1.5 rounded-full pr-3 pl-[9px] text-[0.875rem]/[1.125rem] font-medium",
       tag: "h-5 rounded-[5px] px-1.5 text-xs font-medium",
     },
   },
