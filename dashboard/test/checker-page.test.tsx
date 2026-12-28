@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { describe, expect, test, vi } from "vitest"
+import { describe, expect, onTestFinished, test, vi } from "vitest"
 import { openDashboard } from "./dashboard"
 
 type Row = {
@@ -372,6 +372,135 @@ describe("the list", () => {
 
     expect(rows()[0].name).toBe(name)
     expect(screen.getByTitle(name).textContent).toBe(name)
+  })
+})
+
+describe("the order by name", () => {
+  function healthy(names: string[]) {
+    return names.map((name) => target(name, "healthy", "OK"))
+  }
+
+  function names() {
+    return rows().map(({ name }) => name)
+  }
+
+  function useBrowserIn(language: string) {
+    const { Collator } = Intl
+    const collator = (locales: Intl.LocalesArgument, options?: object) =>
+      new Collator(locales ?? language, options)
+    vi.stubGlobal(
+      "Intl",
+      Object.create(Intl, {
+        Collator: {
+          value: new Proxy(Collator, {
+            construct: (_, [locales, options]) => collator(locales, options),
+            apply: (_, __, [locales, options]) => collator(locales, options),
+          }),
+        },
+      })
+    )
+    const spies = [
+      vi
+        .spyOn(String.prototype, "localeCompare")
+        .mockImplementation(function (this: string, other, locales, options) {
+          return collator(locales, options).compare(String(this), other)
+        }),
+      vi.spyOn(navigator, "language", "get").mockReturnValue(language),
+      vi.spyOn(navigator, "languages", "get").mockReturnValue([language]),
+    ]
+    vi.resetModules()
+    onTestFinished(() => {
+      spies.forEach((spy) => spy.mockRestore())
+      vi.resetModules()
+    })
+  }
+
+  test("counts numbers in a name as numbers", async () => {
+    const inOrder = [
+      "api",
+      "api-1",
+      "api-2",
+      "api-10",
+      "api-100",
+      "node2-eu10",
+      "node10-eu2",
+      "node10-eu10",
+      "v1.9",
+      "v1.10",
+    ]
+    await open(healthy(inOrder.toSorted()))
+    expect(names()).toEqual(inOrder)
+
+    cleanup()
+    await open(healthy(inOrder.toReversed()))
+    expect(names()).toEqual(inOrder)
+  })
+
+  test.each(["sv", "da", "cs"])(
+    "follows English rules in a browser set to %s",
+    async (language) => {
+      const inOrder = [
+        "aa",
+        "ähre",
+        "b",
+        "chat",
+        "cz",
+        "orders",
+        "Orders",
+        "zebra",
+      ]
+      useBrowserIn(language)
+      expect(
+        inOrder.toSorted((a, b) => a.localeCompare(b))
+      ).not.toEqual(inOrder)
+      expect(inOrder.toSorted(new Intl.Collator().compare)).not.toEqual(inOrder)
+
+      const page = await import("./dashboard")
+      await page.openDashboard(() =>
+        Response.json({ targets: healthy(inOrder.toReversed()) })
+      )
+
+      expect(names()).toEqual(inOrder)
+    }
+  )
+
+  test("comes after the urgency", async () => {
+    await open([
+      target("api-1", "healthy", "OK"),
+      target("api-2", "healthy", "FAIL"),
+      target("api-3", "unknown", "PENDING"),
+      target("api-4", "unknown", "FAIL"),
+      target("api-20", "unhealthy", "FAIL"),
+      target("api-5", "unhealthy", "TIMEOUT"),
+    ])
+
+    expect(groups()).toEqual([
+      ["Needs attention", ["api-5", "api-20", "api-4"]],
+      ["Not probed yet", ["api-3"]],
+      ["Healthy", ["api-2", "api-1"]],
+    ])
+  })
+
+  test.each([
+    [["api-2", "api-02", "api-002"]],
+    [["api-002", "api-02", "api-2"]],
+    [["api-02", "api-002", "api-2"]],
+    [["caf\u00e9", "cafe\u0301"]],
+    [["cafe\u0301", "caf\u00e9"]],
+  ])("keeps the checker's order for the equal names %j", async (equal) => {
+    const targets = equal.flatMap((name, index) => [
+      target(`zebra-${index}`, "healthy", "OK"),
+      { ...target(name, "healthy", "OK"), duration_ms: 10 + index },
+      target(`aa-${index}`, "healthy", "OK"),
+    ])
+    await open(targets)
+
+    expect(rows().map(({ name, duration }) => [name, duration])).toEqual([
+      ...equal.map((_, index) => [`aa-${index}`, "4ms"]),
+      ...equal.map((name, index) => [name, `${10 + index}ms`]),
+      ...equal.map((_, index) => [`zebra-${index}`, "4ms"]),
+    ])
+    screen.getByText(`All ${equal.length * 3} targets healthy`)
   })
 })
 
