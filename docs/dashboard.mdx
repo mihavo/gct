@@ -25,15 +25,15 @@ Then start the server with the checker's address:
 CHECKER_URL=http://localhost:9091 pnpm start
 ```
 
-Open `http://127.0.0.1:3000`. The page loads the targets once, so reload it to see the latest.
+Open `http://127.0.0.1:3000`. The page asks for new data every two seconds, and not at all while its tab is hidden.
 
 The server listens only on `127.0.0.1`, because the dashboard has no login. Other machines can't open it.
 
 ## Read the page
 
-The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy.
+The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy. On the right it says how old the latest result of any target is.
 
-Below it, each target has a row with a shape for its health, its name, its latest [result](/reference/checker#results) with the status code if the target answered, and the duration of that target probe. The most urgent targets come first:
+Below it, each target has a row with a shape for its health, its name, its latest [result](/reference/checker#results) with the status code if the target answered, the duration of that target probe, and how long ago it ended. The most urgent targets come first:
 
 | Group | Targets in it |
 | --- | --- |
@@ -51,6 +51,8 @@ Inside each part, the order is by name, and `api-2` comes before `api-10`. A gro
 
 A healthy target can show a `FAIL`. One failed target probe doesn't make it unhealthy unless [`failure_threshold`](/reference/checker#failure_threshold) is 1.
 
+The ages come from the checker's clock, so they are right even when the clock of your computer is wrong. A target whose age keeps growing while the others stay young has a target probe that hangs or waits for a [worker](/reference/checker#workers).
+
 Gate and Tailer are in the navigation, but their pages don't exist yet, so you can't open them. The colors follow your system's light or dark theme. The page is made for a desktop window, and a narrow one scrolls sideways.
 
 ## Environment variables
@@ -63,9 +65,21 @@ Required. Address of the checker, with `http://` or `https://` and without a pat
 
 Port the server listens on. Default `3000`.
 
-## When the checker doesn't answer
+## Old results
 
-The page says "Can't reach the checker" when the checker isn't running, answers with an error, or takes longer than five seconds. The dashboard keeps running. Reload the page once the checker is back.
+The page never shows old results as if they were current. When they are old, all shapes and labels are grey, the words are in the past, such as "was unhealthy", and times in your browser's time zone replace the ages. The page goes back to normal by itself with the next good answer.
+
+| You see | Meaning |
+| --- | --- |
+| No new results since 14:02:07 | The checker answers, but its results are [stale](/reference/checker#get-%2Ftargets) |
+| Can't reach the checker | The checker or the dashboard's own server isn't running, answers with an error, or takes longer than five seconds. The last rows stay on the page. |
+| No results to show | The same, but the page has no earlier rows |
+| No results yet | No target has been probed yet. This is normal right after the checker starts. |
+| No results are arriving | Still no target has been probed, for longer than the checker's [stale limit](/reference/checker#get-%2Fhealth) |
+
+When you come back to a hidden tab, the rows are marked as old until the first answer arrives.
+
+[Troubleshooting](/guides/troubleshooting#the-dashboard-shows-old-results-or-none) says what to do about each one.
 
 ## Next
 

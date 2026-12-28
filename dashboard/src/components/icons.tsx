@@ -43,6 +43,15 @@ export function TailerIcon() {
   )
 }
 
+export function ClockIcon() {
+  return (
+    <LineIcon>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M8 4.5V8l2.4 1.6" />
+    </LineIcon>
+  )
+}
+
 const healthShapes: Record<Health, ReactNode> = {
   healthy: <circle cx="7" cy="7" r="5" className="fill-healthy" />,
   unhealthy: (
@@ -59,7 +68,23 @@ const healthShapes: Record<Health, ReactNode> = {
   ),
 }
 
-export function HealthShape({ health }: { health: Health }) {
+const oldHealthShapes: Record<Health, ReactNode> = {
+  healthy: <circle cx="7" cy="7" r="5" />,
+  unhealthy: (
+    <>
+      <rect x="0.8" y="0.8" width="12.4" height="12.4" rx="1.6" />
+      <path d="M4.3 4.3l5.4 5.4M9.7 4.3l-5.4 5.4" />
+    </>
+  ),
+  unknown: (
+    <>
+      <circle cx="7" cy="7" r="6" />
+      <path d="M4.4 7h5.2" />
+    </>
+  ),
+}
+
+export function HealthShape({ health, old }: { health: Health; old: boolean }) {
   return (
     <svg
       viewBox="0 0 14 14"
@@ -67,7 +92,11 @@ export function HealthShape({ health }: { health: Health }) {
       strokeLinecap="round"
       aria-hidden="true"
     >
-      {healthShapes[health]}
+      {old ? (
+        <g className="stroke-muted-foreground">{oldHealthShapes[health]}</g>
+      ) : (
+        healthShapes[health]
+      )}
     </svg>
   )
 }

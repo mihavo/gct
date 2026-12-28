@@ -29,15 +29,17 @@ function target(name: string, health: string, result: string): Row {
   }
 }
 
+function answer(targets: Row[], failure_threshold = 2) {
+  return Response.json({
+    now: "2026-12-28T14:02:09.123456Z",
+    stale: false,
+    failure_threshold,
+    targets,
+  })
+}
+
 function open(targets: Row[], failure_threshold = 2) {
-  return openDashboard(() =>
-    Response.json({
-      now: "2026-12-28T14:02:09.123456Z",
-      stale: false,
-      failure_threshold,
-      targets,
-    })
-  )
+  return openDashboard(() => answer(targets, failure_threshold))
 }
 
 function readable(element: Element) {
@@ -457,7 +459,7 @@ describe("the order by name", () => {
 
       const page = await import("./dashboard")
       await page.openDashboard(() =>
-        Response.json({ targets: healthy(inOrder.toReversed()) })
+        answer(healthy(inOrder.toReversed()))
       )
 
       expect(names()).toEqual(inOrder)
@@ -524,7 +526,7 @@ describe("the navigation", () => {
     "has %s, says it comes soon and can't open it",
     async (name) => {
       const checker = vi.fn(() =>
-        Response.json({ targets: [target("orders", "healthy", "OK")] })
+        answer([target("orders", "healthy", "OK")])
       )
       await openDashboard(checker)
       const item = pages().getByRole<HTMLButtonElement>("button", {

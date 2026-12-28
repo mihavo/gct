@@ -14,6 +14,7 @@ export async function openDashboard(checker: FakeChecker) {
   const server = createApp(checkerUrl, import.meta.dirname)
   const insideServer = new AsyncLocalStorage<boolean>()
   const mistakes: unknown[] = []
+  let running = true
 
   async function askChecker(request: Request) {
     try {
@@ -41,6 +42,9 @@ export async function openDashboard(checker: FakeChecker) {
       mistakes.push(mistake)
       throw mistake
     }
+    if (!fromServer && !running) {
+      throw new TypeError("Failed to fetch")
+    }
     return answerUntilAborted(
       () =>
         fromServer
@@ -58,11 +62,52 @@ export async function openDashboard(checker: FakeChecker) {
 
   render(<App />)
   await advance(0)
+
+  return {
+    stopServer: () => {
+      running = false
+    },
+    startServer: () => {
+      running = true
+    },
+  }
+}
+
+export function holdAnswers() {
+  const requests: {
+    resolve: (response: Response) => void
+    reject: (reason: Error) => void
+  }[] = []
+  return {
+    requests,
+    checker: () =>
+      new Promise<Response>((resolve, reject) => {
+        requests.push({ resolve, reject })
+      }),
+  }
+}
+
+export async function hideTab() {
+  await setTab("hidden")
+}
+
+export async function showTab() {
+  await setTab("visible")
 }
 
 export async function advance(milliseconds: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(milliseconds)
+  })
+}
+
+async function setTab(state: DocumentVisibilityState) {
+  Object.defineProperties(document, {
+    visibilityState: { configurable: true, value: state },
+    hidden: { configurable: true, value: state === "hidden" },
+  })
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"))
   })
 }
 

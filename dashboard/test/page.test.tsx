@@ -75,9 +75,9 @@ describe("the targets", () => {
     await openDashboard(() => Response.json(answer))
 
     expect(rows()).toEqual([
-      "unhealthy orders UNREACHABLE 1ms",
-      "unknown search PENDING -",
-      "healthy inventory FAIL 503 5ms",
+      "unhealthy orders UNREACHABLE 1ms 1s ago",
+      "unknown search PENDING - -",
+      "healthy inventory FAIL 503 5ms 1s ago",
     ])
     expect(screen.queryByRole("alert")).toBeNull()
     expect(pageText()).not.toContain("Loading")
@@ -137,7 +137,7 @@ describe("the targets", () => {
     await advance(0)
 
     expect(rows()).toHaveLength(500)
-    expect(rows()).toContain("healthy target-499 OK 200 3ms")
+    expect(rows()).toContain("healthy target-499 OK 200 3ms 1s ago")
   })
 
   test("have names that are shown as text, not as markup", async () => {
@@ -149,7 +149,7 @@ describe("the targets", () => {
       })
     )
 
-    expect(rows()).toEqual([`unhealthy ${name} UNREACHABLE 1ms`])
+    expect(rows()).toEqual([`unhealthy ${name} UNREACHABLE 1ms 1s ago`])
     expect(document.querySelector("img")).toBeNull()
   })
 })
@@ -192,7 +192,7 @@ describe("a checker that takes too long", () => {
 
       await advance(1)
       expectUnreachable()
-      expect(fakeChecker).toHaveBeenCalledOnce()
+      expect(fakeChecker).toHaveBeenCalledTimes(3)
     }
   )
 
