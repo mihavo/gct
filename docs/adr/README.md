@@ -278,6 +278,7 @@ The web app that shows what the checker knows.
 | 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
 | 0222 | [The Tailer page gathers each round of the checker into one row](0222-the-tailer-page-gathers-each-round-of-the-checker-into-one-row.md) | Accepted | 2026-12-29 |
 | 0223 | [The Tailer page doesn't fold bursts of equal lines](0223-the-tailer-page-doesnt-fold-bursts-of-equal-lines.md) | Accepted | 2026-12-29 |
+| 0224 | [The Tailer page has filters, but no pause, no details and no clear](0224-the-tailer-page-has-filters-but-no-pause-no-details-and-no-clear.md) | Accepted | 2026-12-29 |
 
 ## infra
 
