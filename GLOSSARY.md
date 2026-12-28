@@ -32,7 +32,7 @@ _Avoid_: Upstream, service, endpoint
 
 **Target Probe**:
 One request the checker sends to a **Target** to see whether it is up.
-_Avoid_: Check, health check, probe (unqualified)
+_Avoid_: Check, health check, retry, probe (unqualified)
 
 **Healthy**:
 Said of a **Target** that a good **Target Probe** has confirmed is up, and that has not become **Unhealthy** since.
