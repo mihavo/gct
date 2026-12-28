@@ -223,6 +223,7 @@ The web app that shows what the checker knows.
 | 0183 | [The "Show in Tailer" button says "Soon"](0183-the-show-in-tailer-button-says-soon.md) | Accepted | 2026-12-28 |
 | 0184 | [A square with a dashed outline is a target that has not been probed yet](0184-a-square-with-a-dashed-outline-is-a-target-that-has-not-been-probed-yet.md) | Accepted | 2026-12-28 |
 | 0185 | [The health filters keep their words when results are old](0185-the-health-filters-keep-their-words-when-results-are-old.md) | Accepted | 2026-12-28 |
+| 0186 | [All squares have the same clear outline when results are old](0186-all-squares-have-the-same-clear-outline-when-results-are-old.md) | Accepted | 2026-12-28 |
 
 ## infra
 
