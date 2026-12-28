@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Component: dashboard, infra
-- Related: [ADR-0105](0105-ci-runs-on-pull-requests-and-pushes-to-main.md), [ADR-0106](0106-the-ci-check-is-required-to-merge-into-main.md), [ADR-0108](0108-the-ci-job-and-its-required-check-are-named-ci.md), [ADR-0158](0158-the-dashboard-has-its-own-ci-job.md)
+- Amends: [ADR-0106](0106-the-ci-check-is-required-to-merge-into-main.md), [ADR-0158](0158-the-dashboard-has-its-own-ci-job.md)
+- Related: [ADR-0105](0105-ci-runs-on-pull-requests-and-pushes-to-main.md), [ADR-0108](0108-the-ci-job-and-its-required-check-are-named-ci.md)
 
 ## Decision
 

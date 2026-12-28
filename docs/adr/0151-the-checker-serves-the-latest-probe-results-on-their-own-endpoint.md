@@ -1,6 +1,6 @@
 # ADR-0151: The checker serves the latest probe results on their own endpoint
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0162](0162-the-targets-answer-counts-failed-probes-in-a-row.md) (the answer also counts failed target probes in a row and gives the failure threshold)
 - Date: 2026-12-27
 - Component: checker, dashboard
 - Related: [ADR-0122](0122-the-gate-polls-the-checker-for-health-over-http.md), [ADR-0130](0130-the-checker-health-endpoint-has-no-auth.md), [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md)

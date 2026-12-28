@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Component: checker, dashboard
-- Related: [ADR-0138](0138-a-targets-health-is-unknown-until-probes-settle-it.md), [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md), [ADR-0151](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md)
+- Amends: [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md), [ADR-0151](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md)
+- Related: [ADR-0138](0138-a-targets-health-is-unknown-until-probes-settle-it.md)
 
 ## Decision
 
