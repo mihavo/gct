@@ -9,6 +9,7 @@ const badgeVariants = cva("inline-flex w-fit shrink-0 items-center whitespace-no
       secondary: "bg-secondary text-secondary-foreground",
       destructive: "bg-destructive text-white",
       outline: "text-muted-foreground inset-ring inset-ring-border",
+      old: "text-muted-foreground inset-ring inset-ring-control",
       ghost: "text-muted-foreground",
     },
     size: {

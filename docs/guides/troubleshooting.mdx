@@ -142,6 +142,16 @@ The [`RESULT` column](/reference/checker#results) says what went wrong.
 | `UNREACHABLE` in a container | `localhost` is the container itself. Use the service's name. |
 | `GET /health` answers `no recent probe results` | No target probe has finished lately. Restart the checker and read its log. |
 
+## The dashboard shows old results or none
+
+The page goes back to normal by itself, so you don't have to reload it.
+
+| You see | Fix |
+| --- | --- |
+| `No new results since` with a time, or `No results are arriving` | The checker runs, but no target probe has finished lately. Restart the checker and read its log. |
+| `Can't reach the checker` | Start the checker, and check that [`CHECKER_URL`](/dashboard#checker_url) has its address and [port](/reference/checker#server-port). If both are right, check that the dashboard's own server still runs. |
+| `No results yet` | Wait for the first target probes. If they never come, the page says so. |
+
 ## The tailer shows no new lines
 
 - The tailer shows only lines written after it started.

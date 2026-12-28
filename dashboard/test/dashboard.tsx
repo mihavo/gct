@@ -9,11 +9,13 @@ const dashboardUrl = new URL("http://dashboard.test")
 
 export type FakeChecker = (request: Request) => Response | Promise<Response>
 
-export async function openDashboard(checker: FakeChecker) {
+export async function openDashboard(checker: FakeChecker, serverDelay = 0) {
   vi.useFakeTimers()
   const server = createApp(checkerUrl, import.meta.dirname)
   const insideServer = new AsyncLocalStorage<boolean>()
   const mistakes: unknown[] = []
+  let running = true
+  let open = 0
 
   async function askChecker(request: Request) {
     try {
@@ -41,13 +43,26 @@ export async function openDashboard(checker: FakeChecker) {
       mistakes.push(mistake)
       throw mistake
     }
-    return answerUntilAborted(
+    if (!fromServer && !running) {
+      throw new TypeError("Failed to fetch")
+    }
+    const answer = answerUntilAborted(
       () =>
         fromServer
           ? askChecker(request)
-          : insideServer.run(true, () => server.fetch(request)),
+          : insideServer.run(true, async () => {
+              if (serverDelay > 0) {
+                await new Promise((resolve) => setTimeout(resolve, serverDelay))
+              }
+              return server.fetch(request)
+            }),
       signal
     )
+    if (fromServer) {
+      return answer
+    }
+    open++
+    return answer.finally(() => open--)
   })
 
   onTestFinished(() => {
@@ -58,11 +73,56 @@ export async function openDashboard(checker: FakeChecker) {
 
   render(<App />)
   await advance(0)
+
+  return {
+    stopServer: () => {
+      running = false
+    },
+    startServer: () => {
+      running = true
+    },
+    slowServerBy: (milliseconds: number) => {
+      serverDelay = milliseconds
+    },
+    openRequests: () => open,
+  }
+}
+
+export function holdAnswers() {
+  const requests: {
+    resolve: (response: Response) => void
+    reject: (reason: Error) => void
+  }[] = []
+  return {
+    requests,
+    checker: () =>
+      new Promise<Response>((resolve, reject) => {
+        requests.push({ resolve, reject })
+      }),
+  }
+}
+
+export async function hideTab() {
+  await setTab("hidden")
+}
+
+export async function showTab() {
+  await setTab("visible")
 }
 
 export async function advance(milliseconds: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(milliseconds)
+  })
+}
+
+async function setTab(state: DocumentVisibilityState) {
+  Object.defineProperties(document, {
+    visibilityState: { configurable: true, value: state },
+    hidden: { configurable: true, value: state === "hidden" },
+  })
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"))
   })
 }
 
