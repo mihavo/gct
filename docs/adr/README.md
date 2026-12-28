@@ -67,6 +67,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0142 | [The gate refuses duplicate and empty route names](0142-the-gate-refuses-duplicate-and-empty-route-names.md) | Accepted | 2026-12-26 |
 | 0143 | [A zero duration in the gate config is written `0s`](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) | Accepted | 2026-12-26 |
 | 0146 | [The gate passes flushes through and refuses upgrades](0146-the-gate-passes-flushes-through-and-refuses-upgrades.md) | Accepted | 2026-12-27 |
+| 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 
 ## limiter
 
@@ -170,6 +171,7 @@ The health checker: workers, scheduling, results and output.
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
+| 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 
 ## tailer
 
@@ -248,6 +250,7 @@ Config loading, Docker, the compose demo and code shared by the programs.
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
 | 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted (amended) | 2026-12-27 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
+| 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 
 ## process
 
