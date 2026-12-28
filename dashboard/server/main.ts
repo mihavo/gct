@@ -1,41 +1,52 @@
+import type { Server } from "node:http"
 import { fileURLToPath } from "node:url"
 import { serve } from "@hono/node-server"
 import { createApp } from "./app.ts"
-import { parseCheckerUrl } from "./config.ts"
+import { parseCheckerUrl, parseHost } from "./config.ts"
 
-const shutdownTimeoutMs = 8000
+const shutdownTimeoutMs = 6000
 
-function readCheckerUrl() {
+function exitWithError(error: Error): never {
+  console.error(`dashboard can't start: ${error.message}`)
+  process.exit(1)
+}
+
+function readSettings() {
   try {
-    return parseCheckerUrl(process.env.CHECKER_URL)
+    return {
+      checkerUrl: parseCheckerUrl(process.env.CHECKER_URL),
+      host: parseHost(process.env.HOST),
+    }
   } catch (error) {
-    console.error(`dashboard can't start: ${(error as Error).message}`)
-    process.exit(1)
+    return exitWithError(error as Error)
   }
 }
 
+const { checkerUrl, host } = readSettings()
+
 const app = createApp(
-  readCheckerUrl(),
+  checkerUrl,
   fileURLToPath(new URL("../dist", import.meta.url))
 )
 
 const server = serve(
   {
     fetch: app.fetch,
-    hostname: "127.0.0.1",
+    hostname: host,
     port: Number(process.env.PORT || 3000),
   },
-  ({ address, port }) =>
-    console.log(`dashboard listening on http://${address}:${port}`)
-)
+  ({ address, port, family }) =>
+    console.log(
+      `dashboard listening on http://${family === "IPv6" ? `[${address}]` : address}:${port}`
+    )
+) as Server
+
+server.once("error", exitWithError)
 
 function stop() {
-  server.close()
-  setTimeout(() => {
-    if ("closeAllConnections" in server) {
-      server.closeAllConnections()
-    }
-  }, shutdownTimeoutMs).unref()
+  server.close(() => process.exit(0))
+  setInterval(() => server.closeIdleConnections(), 100)
+  setTimeout(() => server.closeAllConnections(), shutdownTimeoutMs)
 }
 
 process.once("SIGINT", stop)
