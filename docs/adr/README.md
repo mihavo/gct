@@ -281,6 +281,7 @@ The web app that shows what the checker knows.
 | 0224 | [The Tailer page has filters, but no pause, no details and no clear](0224-the-tailer-page-has-filters-but-no-pause-no-details-and-no-clear.md) | Accepted | 2026-12-29 |
 | 0225 | [Long lines on the Tailer page scroll sideways](0225-long-lines-on-the-tailer-page-scroll-sideways.md) | Accepted | 2026-12-29 |
 | 0226 | [Nothing moves on the Tailer page while someone has scrolled up](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) | Accepted | 2026-12-29 |
+| 0227 | [With a text filter, a round shows the target that matches](0227-with-a-text-filter-a-round-shows-the-target-that-matches.md) | Accepted | 2026-12-29 |
 
 ## infra
 
