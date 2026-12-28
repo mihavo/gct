@@ -234,6 +234,7 @@ The web app that shows what the checker knows.
 | 0193 | [The Gate and Tailer pages are for desktop only](0193-the-gate-and-tailer-pages-are-for-desktop-only.md) | Accepted | 2026-12-29 |
 | 0194 | [A page asks for data only while it is open, and remembers its place](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) | Accepted | 2026-12-29 |
 | 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
+| 0197 | [The Gate page says "Testing" for every half-open breaker](0197-the-gate-page-says-testing-for-every-half-open-breaker.md) | Accepted | 2026-12-29 |
 
 ## infra
 
