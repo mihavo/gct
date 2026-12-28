@@ -172,6 +172,7 @@ The health checker: workers, scheduling, results and output.
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
+| 0187 | [The checker refuses a target without a name](0187-the-checker-refuses-a-target-without-a-name.md) | Accepted | 2026-12-29 |
 
 ## tailer
 
