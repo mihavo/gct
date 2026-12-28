@@ -702,6 +702,46 @@ func TestLoadYAMLDurationErrorsNameOnlyTheValue(t *testing.T) {
 	}
 }
 
+func TestLoadYAMLDurationErrorsHideAValueThatIncludesOtherLines(t *testing.T) {
+	const want = "invalid duration: the value has more than one word and may include the lines after it"
+	secret := (&url.URL{Scheme: "http", User: url.UserPassword("probe-user", "probe-password"), Host: "localhost:8081"}).String()
+	loadGate := func(path string) error { _, err := LoadYAML[GateConfig](path); return err }
+	loadChecker := func(path string) error { _, err := LoadYAML[CheckerConfig](path); return err }
+	tests := []struct {
+		name    string
+		load    func(string) error
+		content string
+	}{
+		{"gate without the routes line", loadGate, "health_poll_interval: 2s\n\n  - name: users\n    location: \"" + secret + "\"\n"},
+		{"gate without the routes line or an empty line", loadGate, "health_poll_interval: 2s\n  - name: users\n    location: \"" + secret + "\"\n"},
+		{"gate with a route indented too far", loadGate, "routes:\n  - name: users\n    proxy_breaker_open_duration: 30s\n\n      - name: orders\n        location: \"" + secret + "\"\n"},
+		{"checker without the targets line", loadChecker, "interval: 2s\ntimeout: 1s\n\n  - name: users\n    url: \"" + secret + "\"\n"},
+		{"the next line joined with a space", loadChecker, "timeout: 1s\n  " + secret + "\n"},
+		{"a block text", loadChecker, "timeout: |\n  1s\n  " + secret + "\n"},
+		{"two words", loadChecker, "timeout: 1 second\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.yml")
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+
+			err := tt.load(path)
+			if err == nil {
+				t.Fatal("LoadYAML() error = nil, want an error")
+			}
+			if want := "parsing " + path + ": " + want; err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+			if errors.Unwrap(err) == nil {
+				t.Errorf("the cause cannot be unwrapped from %T", err)
+			}
+		})
+	}
+}
+
 func TestLoadYAMLReturnsTheReadErrorUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	for name, path := range map[string]string{

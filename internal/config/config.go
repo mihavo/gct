@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/goccy/go-yaml"
 )
@@ -13,11 +15,22 @@ type parseError struct {
 }
 
 func (e *parseError) Error() string {
-	return fmt.Sprintf("parsing %s: %s", e.path, yaml.FormatError(e.err, false, false))
+	return fmt.Sprintf("parsing %s: %s", e.path, reason(e.err))
 }
 
 func (e *parseError) Unwrap() error {
 	return e.err
+}
+
+func reason(err error) string {
+	if _, ok := errors.AsType[yaml.Error](err); ok {
+		return yaml.FormatError(err, false, false)
+	}
+	text := err.Error()
+	if _, value, _ := strings.Cut(text, "duration "); strings.ContainsAny(value, " \\") {
+		return "invalid duration: the value has more than one word and may include the lines after it"
+	}
+	return text
 }
 
 func LoadYAML[T any](path string) (*T, error) {
