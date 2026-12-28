@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import { expect } from "vitest"
 
 export type Row = {
@@ -59,6 +59,79 @@ export function setTimeZone(zone: string) {
   process.env.TZ = zone
 }
 
+export function readable(element: Element) {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll("[aria-hidden='true']").forEach((part) => part.remove())
+  return copy
+}
+
+export function rowButtons() {
+  return screen
+    .queryAllByRole("listitem")
+    .map((row) => within(row).getByRole<HTMLButtonElement>("button"))
+}
+
+export function readPanel() {
+  const panel = screen.queryByRole("region", { name: "Selected target" })
+  if (!panel) {
+    return undefined
+  }
+  const details = within(panel)
+    .getAllByRole("term")
+    .map((label) => [
+      label.textContent ?? "",
+      Array.from(
+        readable(label.nextElementSibling!).childNodes,
+        (part) => part.textContent
+      ),
+    ])
+  return {
+    name: panel.firstElementChild!.textContent ?? "",
+    details: Object.fromEntries(details) as Record<string, string[]>,
+  }
+}
+
+function readSelection(rows: PageRow[]) {
+  const panel = readPanel()
+  const buttons = rowButtons()
+  const selected = buttons.findIndex((button) =>
+    button.hasAttribute("aria-current")
+  )
+  if (rows.length === 0) {
+    expect(panel).toBeUndefined()
+    return undefined
+  }
+  expect(buttons.map((button) => button.getAttribute("aria-current"))).toEqual(
+    buttons.map((_, index) => (index === selected ? "true" : null))
+  )
+  const list = screen.getByRole("region", { name: "Targets" })
+  const tabStops = [list, ...list.querySelectorAll<HTMLElement>("*")].filter(
+    ({ tabIndex }) => tabIndex >= 0
+  )
+  expect(tabStops).toEqual([buttons[selected]])
+  const { name, health, result, duration, time } = rows[selected]
+  const status = /\d+$/.exec(result)?.[0]
+  expect(panel).toEqual({
+    name,
+    details: {
+      Status: [health, result.replace(/ \d+$/, "")],
+      "Failed in a row": [expect.stringMatching(/^\d+( of \d+)?$/)],
+      Received: [status ?? "none"],
+      Duration: [duration],
+      [health.startsWith("was ") ? "Probed at" : "Age"]: [time],
+    },
+  })
+  return name
+}
+
+type PageRow = {
+  health: string
+  name: string
+  result: string
+  duration: string
+  time: string
+}
+
 export function readPage() {
   const [, summary, latest] = Array.from(
     document.querySelector("header")!.children,
@@ -75,7 +148,14 @@ export function readPage() {
   const groups = screen
     .queryAllByRole("heading", { level: 2 })
     .map((heading) => heading.textContent ?? "")
-  return { summary, latest, alert: alerts[0]?.textContent ?? "", groups, rows }
+  return {
+    summary,
+    latest,
+    alert: alerts[0]?.textContent ?? "",
+    groups,
+    rows,
+    selected: readSelection(rows),
+  }
 }
 
 function expectHeaderAndRowsToAgree({ summary, rows }: Page) {
