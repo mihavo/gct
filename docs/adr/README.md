@@ -212,6 +212,7 @@ The web app that shows what the checker knows.
 | 0173 | [The dashboard says when no result has ever arrived](0173-the-dashboard-says-when-no-result-has-ever-arrived.md) | Accepted | 2026-12-28 |
 | 0174 | [The dashboard waits five seconds for an answer](0174-the-dashboard-waits-five-seconds-for-an-answer.md) | Accepted | 2026-12-28 |
 | 0175 | [The targets answer extends the shape of the health answer](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md) | Accepted | 2026-12-28 |
+| 0176 | [The dashboard listens on localhost unless HOST says otherwise](0176-the-dashboard-listens-on-localhost-unless-host-says-otherwise.md) | Accepted | 2026-12-28 |
 
 ## infra
 
