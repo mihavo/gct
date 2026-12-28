@@ -8,11 +8,15 @@ const groups = [
 
 type Title = (typeof groups)[number]["title"]
 
-const byName = new Intl.Collator("en", { numeric: true })
+const collator = new Intl.Collator("en", { numeric: true })
+
+export function byName(a: Target, b: Target) {
+  return collator.compare(a.name, b.name)
+}
 
 export function groupTargets(targets: Target[]) {
   const sorted = targets.toSorted(
-    (a, b) => urgency(a) - urgency(b) || byName.compare(a.name, b.name)
+    (a, b) => urgency(a) - urgency(b) || byName(a, b)
   )
   return groups
     .map((group) => ({
@@ -22,13 +26,15 @@ export function groupTargets(targets: Target[]) {
     .filter((group) => group.targets.length > 0)
 }
 
-function groupOf({ health, result }: Target): Title {
-  if (health === "healthy") {
+export function notProbedYet({ health, result }: Target) {
+  return health === "unknown" && result === "PENDING"
+}
+
+function groupOf(target: Target): Title {
+  if (target.health === "healthy") {
     return "Healthy"
   }
-  return health === "unknown" && result === "PENDING"
-    ? "Not probed yet"
-    : "Needs attention"
+  return notProbedYet(target) ? "Not probed yet" : "Needs attention"
 }
 
 function urgency({ health, result }: Target) {

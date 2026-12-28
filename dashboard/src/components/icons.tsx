@@ -52,18 +52,21 @@ export function ClockIcon() {
   )
 }
 
+const cross = "M4.3 4.3l5.4 5.4M9.7 4.3l-5.4 5.4"
+const dash = "M4.4 7h5.2"
+
 const healthShapes: Record<Health, ReactNode> = {
   healthy: <circle cx="7" cy="7" r="5" className="fill-healthy" />,
   unhealthy: (
     <>
       <rect width="14" height="14" rx="2" className="fill-destructive" />
-      <path d="M4.3 4.3l5.4 5.4M9.7 4.3l-5.4 5.4" className="stroke-white" />
+      <path d={cross} className="stroke-white" />
     </>
   ),
   unknown: (
     <>
       <circle cx="7" cy="7" r="6" className="stroke-unknown" />
-      <path d="M4.4 7h5.2" className="stroke-unknown" />
+      <path d={dash} className="stroke-unknown" />
     </>
   ),
 }
@@ -73,13 +76,13 @@ const oldHealthShapes: Record<Health, ReactNode> = {
   unhealthy: (
     <>
       <rect x="0.8" y="0.8" width="12.4" height="12.4" rx="1.6" />
-      <path d="M4.3 4.3l5.4 5.4M9.7 4.3l-5.4 5.4" />
+      <path d={cross} />
     </>
   ),
   unknown: (
     <>
       <circle cx="7" cy="7" r="6" />
-      <path d="M4.4 7h5.2" />
+      <path d={dash} />
     </>
   ),
 }
@@ -97,6 +100,19 @@ export function HealthShape({ health, old }: { health: Health; old: boolean }) {
       ) : (
         healthShapes[health]
       )}
+    </svg>
+  )
+}
+
+export function HealthMark({ health }: { health: Health }) {
+  return (
+    <svg
+      viewBox="0 0 14 14"
+      className="size-2 fill-none stroke-current stroke-[2.6]"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {health !== "healthy" && <path d={health === "unhealthy" ? cross : dash} />}
     </svg>
   )
 }
