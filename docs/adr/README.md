@@ -167,6 +167,7 @@ The health checker: workers, scheduling, results and output.
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
 | 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
+| 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 
 ## tailer
 
@@ -185,7 +186,7 @@ The web app that shows what the checker knows.
 | No. | Decision | Status | Date |
 | --- | --- | --- | --- |
 | 0149 | [The dashboard is a separate web app in its own directory](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md) | Accepted | 2026-12-27 |
-| 0150 | [The dashboard shows each target's health and latest probe result](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md) | Accepted | 2026-12-27 |
+| 0150 | [The dashboard shows each target's health and latest probe result](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md) | Accepted (amended) | 2026-12-27 |
 | 0151 | [The checker serves the latest probe results on their own endpoint](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md) | Accepted | 2026-12-27 |
 | 0152 | [The targets answer has result names and no error texts](0152-the-targets-answer-has-result-names-and-no-error-texts.md) | Accepted | 2026-12-27 |
 | 0153 | [The targets answer keeps old results and marks them stale](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md) | Accepted | 2026-12-27 |
@@ -195,6 +196,7 @@ The web app that shows what the checker knows.
 | 0157 | [The dashboard is published on localhost without a login](0157-the-dashboard-is-published-on-localhost-without-a-login.md) | Accepted | 2026-12-27 |
 | 0158 | [The dashboard has its own CI job](0158-the-dashboard-has-its-own-ci-job.md) | Accepted | 2026-12-27 |
 | 0161 | [The dashboard uses the panel layout](0161-the-dashboard-uses-the-panel-layout.md) | Accepted | 2026-12-28 |
+| 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 
 ## infra
 
