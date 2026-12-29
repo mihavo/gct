@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { cleanup, screen, within } from "@testing-library/react"
 import { describe, expect, onTestFinished, test, vi } from "vitest"
 import { openDashboard } from "./dashboard"
 
@@ -521,34 +521,6 @@ describe("the navigation", () => {
     ).toEqual([["Checker", "page"]])
     screen.getByRole("heading", { level: 1, name: "Checker" })
   })
-
-  test.each(["Gate", "Tailer"])(
-    "has %s, says it comes soon and can't open it",
-    async (name) => {
-      const checker = vi.fn(() =>
-        answer([target("orders", "healthy", "OK")])
-      )
-      await openDashboard(checker)
-      const item = pages().getByRole<HTMLButtonElement>("button", {
-        name: new RegExp(`^${name}`),
-      })
-      const page = document.body.innerHTML
-      const address = window.location.href
-      const steps = window.history.length
-
-      expect(readable(item).textContent).toMatch(/Soon$/)
-      expect(item.matches(":disabled")).toBe(true)
-      item.focus()
-      expect(document.activeElement).toBe(document.body)
-      item.click()
-      fireEvent.click(within(item).getByText(name))
-
-      expect(document.body.innerHTML).toBe(page)
-      expect(window.location.href).toBe(address)
-      expect(window.history).toHaveLength(steps)
-      expect(checker).toHaveBeenCalledOnce()
-    }
-  )
 
   test("stays the same when the checker can't be reached", async () => {
     await openDashboard(() => new Response(null, { status: 503 }))

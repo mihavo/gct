@@ -13,6 +13,8 @@ const programUrls = {
   tailer: new URL("http://tailer.test:9093"),
 }
 
+const outside = "outside the dashboard"
+
 export type FakeProgram = (request: Request) => Response | Promise<Response>
 
 export type FakeChecker = FakeProgram
@@ -45,6 +47,7 @@ export async function openDashboardAt(
   const mistakes: unknown[] = []
   let serverRun = new AbortController()
   let open = 0
+  let openAtTailer = 0
 
   function addMistake(message: string) {
     const mistake = new Error(message)
@@ -92,7 +95,15 @@ export async function openDashboardAt(
       Object.defineProperty(request, "signal", { value: signal })
     }
     if (fromServer) {
-      return connect(() => askProgram(request), signal)
+      const count = new URL(request.url).origin === programUrls.tailer.origin
+      openAtTailer += count ? 1 : 0
+      return connect(
+        () => askProgram(request),
+        () => {
+          openAtTailer -= count ? 1 : 0
+        },
+        signal
+      )
     }
     if (new URL(request.url).origin !== dashboardUrl.origin) {
       throw addMistake(`the page sent a request to ${request.url}`)
@@ -103,12 +114,19 @@ export async function openDashboardAt(
     open++
     return connect(
       () => insideServer.run(true, () => askServer(request)),
+      () => {
+        open--
+      },
       signal,
       serverRun.signal
-    ).finally(() => open--)
+    )
   })
 
-  onTestFinished(() => {
+  onTestFinished(async () => {
+    await new Promise((resolve) => setImmediate(resolve))
+    if (openAtTailer > 0) {
+      addMistake("a stream to the tailer is still open after the page is gone")
+    }
     if (mistakes.length > 0) {
       throw mistakes[0]
     }
@@ -261,14 +279,14 @@ async function travel(move: () => void) {
     await vi.advanceTimersByTimeAsync(1)
   })
   window.removeEventListener("popstate", arrive)
-  if (!arrived) {
+  if (!arrived || window.history.state === outside) {
     throw new Error("there is no page in that direction")
   }
 }
 
 function forgetDocument() {
   document.head.querySelectorAll("meta").forEach((meta) => meta.remove())
-  window.history.replaceState(null, "", "/")
+  window.history.replaceState(outside, "", "/")
 }
 
 async function loadDocument(
@@ -285,22 +303,36 @@ async function loadDocument(
     "text/html"
   )
   document.head.append(...head.querySelectorAll("meta"))
-  window.history.replaceState(null, "", address)
+  window.history.pushState(null, "", address)
 }
 
 async function connect(
   answer: () => Response | Promise<Response>,
+  onClosed: () => void,
   requestSignal?: AbortSignal | null,
   serverSignal?: AbortSignal
 ) {
-  requestSignal?.throwIfAborted()
+  let closed = false
+  const close = () => {
+    if (!closed) {
+      closed = true
+      onClosed()
+    }
+  }
+  if (requestSignal?.aborted) {
+    close()
+    throw requestSignal.reason
+  }
   const cut = whenAborted(requestSignal, serverSignal)
+  cut.catch(close)
   const answered = Promise.resolve().then(answer)
   const response = await Promise.race([answered, cut]).catch((reason) => {
+    close()
     answered.then(({ body }) => body?.cancel(reason)).catch(() => {})
     throw reason
   })
   if (!response.body) {
+    close()
     return response
   }
   const reader = response.body.getReader()
@@ -313,16 +345,25 @@ async function connect(
         })
       },
       async pull(controller) {
-        const { done, value } = await reader.read()
-        if (done) {
-          controller.close()
-        } else {
-          controller.enqueue(value)
+        try {
+          const { done, value } = await reader.read()
+          if (done) {
+            close()
+            controller.close()
+          } else {
+            controller.enqueue(value)
+          }
+        } catch (error) {
+          close()
+          throw error
         }
       },
-      cancel: (reason) => reader.cancel(reason),
+      cancel(reason) {
+        close()
+        return reader.cancel(reason)
+      },
     },
-    { highWaterMark: 0 }
+    { highWaterMark: 16 }
   )
   return new Response(body, response)
 }
