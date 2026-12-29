@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mihavo/gct/internal/config"
+	"github.com/mihavo/gct/internal/redact"
 )
 
 const (
@@ -46,12 +47,13 @@ type healthAnswer struct {
 }
 
 type healthPoller struct {
-	url      string
-	interval time.Duration
-	routes   []string
-	client   *http.Client
-	now      func() time.Time
-	latest   atomic.Pointer[healthAnswer]
+	checkerURL string
+	url        string
+	interval   time.Duration
+	routes     []string
+	client     *http.Client
+	now        func() time.Time
+	latest     atomic.Pointer[healthAnswer]
 
 	failing bool
 	last    map[string]healthState
@@ -71,10 +73,10 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 	if gateConfig.CheckerURL != "" {
 		checkerURL, err := url.Parse(gateConfig.CheckerURL)
 		if err != nil {
-			return nil, fmt.Errorf("parsing checker_url: %w", err)
+			return nil, fmt.Errorf("parsing checker_url: %w", redact.Error(gateConfig.CheckerURL, err))
 		}
 		if (checkerURL.Scheme != "http" && checkerURL.Scheme != "https") || checkerURL.Hostname() == "" {
-			return nil, fmt.Errorf("checker_url %q must be an absolute http or https URL such as http://host:port", gateConfig.CheckerURL)
+			return nil, fmt.Errorf("checker_url %q must be an absolute http or https URL such as http://host:port", redact.URL(gateConfig.CheckerURL))
 		}
 		healthURL = checkerURL.JoinPath(healthPath).String()
 	}
@@ -85,9 +87,10 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 	}
 
 	return &healthPoller{
-		url:      healthURL,
-		interval: interval,
-		routes:   routes,
+		checkerURL: gateConfig.CheckerURL,
+		url:        healthURL,
+		interval:   interval,
+		routes:     routes,
 		client: &http.Client{
 			Transport: &http.Transport{
 				Proxy:               http.ProxyFromEnvironment,
@@ -155,11 +158,11 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]healthState, error
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url, nil)
 	if err != nil {
-		return nil, err
+		return nil, redact.ErrorOfRewritten(p.checkerURL, p.url, err)
 	}
 	res, err := p.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, redact.ErrorOfRewritten(p.checkerURL, p.url, err)
 	}
 	defer res.Body.Close()
 

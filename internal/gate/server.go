@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/mihavo/gct/internal/config"
 	appjson "github.com/mihavo/gct/internal/core/json"
+	"github.com/mihavo/gct/internal/redact"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -85,7 +87,7 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 
 	jwksURL, err := url.JoinPath(gateConfig.IssuerURL, JWKSPath)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parsing issuer_url: %w", redact.Error(gateConfig.IssuerURL, err))
 	}
 
 	noErrorOnFirstFetch := false
@@ -94,10 +96,11 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 	}, keyfunc.Override{
 		RefreshInterval:           time.Duration(gateConfig.JWKSRefreshIntervalMinutes) * time.Minute,
 		NoErrorReturnFirstHTTPReq: &noErrorOnFirstFetch,
+		RefreshErrorHandlerFunc:   logRefreshError(gateConfig.IssuerURL),
 	})
 
 	if err != nil {
-		return nil, err
+		return nil, redact.ErrorOfRewritten(gateConfig.IssuerURL, jwksURL, err)
 	}
 
 	handler = Chain(handler,
@@ -117,6 +120,24 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		Config: gateConfig,
 		Server: &server,
 	}, nil
+}
+
+func (g *Gate) LogValue() slog.Value {
+	type plainGate Gate
+	shown := plainGate(*g)
+	shown.Config = g.Config.WithoutPasswords()
+	return slog.AnyValue(&shown)
+}
+
+func logRefreshError(issuerURL string) func(jwksURL string) func(ctx context.Context, err error) {
+	return func(jwksURL string) func(ctx context.Context, err error) {
+		return func(ctx context.Context, err error) {
+			slog.Default().ErrorContext(ctx, "Failed to refresh HTTP JWK Set from remote HTTP resource.",
+				"error", redact.ErrorOfRewritten(issuerURL, jwksURL, err),
+				"url", redact.URLOfRewritten(issuerURL, jwksURL),
+			)
+		}
+	}
 }
 
 func NewHanlder(routes *RoutingTable, health *healthPoller) *Handler {
