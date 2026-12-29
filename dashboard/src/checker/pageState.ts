@@ -1,11 +1,9 @@
 import type { Answer, Target } from "@/targets"
+import type * as answers from "@/useAnswers"
 
-export type Received = { answer: Answer; at: number }
+type Received = answers.Received<Answer>
 
-export type Known = {
-  contact: "waiting" | "answered" | "failed"
-  received?: Received
-}
+type Known = answers.Known<Answer>
 
 export type StateWithRows = { received: Received } & (
   | { name: "current"; old: false; latest: number }
@@ -17,14 +15,6 @@ export type StateWithRows = { received: Received } & (
 )
 
 export type PageState = { name: "loading" | "unreachable" } | StateWithRows
-
-export function afterAnswer(received: Received): Known {
-  return { contact: "answered", received }
-}
-
-export function afterFailure({ received }: Known): Known {
-  return { contact: "failed", received }
-}
 
 export function afterHiding(known: Known): Known {
   const state = pageState(known)

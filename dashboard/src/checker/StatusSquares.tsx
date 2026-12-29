@@ -1,5 +1,6 @@
-import { byName, notProbedYet } from "@/checker/groups"
+import { notProbedYet } from "@/checker/groups"
 import { HealthMark } from "@/components/icons"
+import { byName } from "@/names"
 import type { Health, Target } from "@/targets"
 
 const mostColumns = 32

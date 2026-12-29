@@ -1,27 +1,35 @@
 import type { ReactNode } from "react"
-import type { PageState, StateWithRows } from "@/checker/pageState"
+import { groupTargets } from "@/checker/groups"
+import {
+  afterHiding,
+  pageState,
+  type PageState,
+  type StateWithRows,
+} from "@/checker/pageState"
 import { summarize } from "@/checker/summary"
 import { TargetDetails } from "@/checker/TargetDetails"
 import { TargetList } from "@/checker/TargetList"
-import {
-  formatAge,
-  formatDateAndTime,
-  formatTime,
-  useNow,
-} from "@/checker/times"
-import { useSelectedTarget } from "@/checker/useSelectedTarget"
-import { useTargets } from "@/checker/useTargets"
 import { ClockIcon } from "@/components/icons"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
 import type { PageProps } from "@/pages"
+import { fetchTargets } from "@/targets"
+import { formatAge, formatDateAndTime, formatTime, useNow } from "@/times"
+import { useAnswers } from "@/useAnswers"
+import { useSelection } from "@/useSelection"
 
 export function CheckerPage({ opened }: PageProps) {
-  const state = useTargets()
+  const state = pageState(useAnswers(fetchTargets, afterHiding))
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
   const targets = rows?.received.answer.targets ?? []
-  const [selected, select] = useSelectedTarget(opened, rows?.received)
+  const [selected, select] = useSelection({
+    opened,
+    parameter: "target",
+    received: rows?.received,
+    items: targets,
+    first: groupTargets(targets)[0]?.targets[0],
+  })
 
   function when(time: number) {
     if (!rows || rows.old) {
