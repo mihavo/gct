@@ -293,6 +293,7 @@ async function connect(
   requestSignal?: AbortSignal | null,
   serverSignal?: AbortSignal
 ) {
+  requestSignal?.throwIfAborted()
   const cut = whenAborted(requestSignal, serverSignal)
   const answered = Promise.resolve().then(answer)
   const response = await Promise.race([answered, cut]).catch((reason) => {

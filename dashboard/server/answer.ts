@@ -15,6 +15,9 @@ export async function openStream(address: URL, reader: AbortSignal) {
   const controller = new AbortController()
   const close = () => controller.abort()
   reader.addEventListener("abort", close)
+  if (reader.aborted) {
+    close()
+  }
   const timer = setTimeout(close, answerLimitMs)
   try {
     const { body } = await ask(address, controller.signal)
