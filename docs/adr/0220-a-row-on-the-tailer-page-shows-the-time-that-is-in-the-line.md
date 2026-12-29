@@ -1,6 +1,6 @@
 # ADR-0220: A row on the Tailer page shows the time that is in the line
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0232](0232-a-row-on-the-tailer-page-shows-the-date-as-well.md) (the column shows the date as well)
 - Date: 2026-12-29
 - Component: dashboard
 - Related: [ADR-0163](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md), [ADR-0182](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md)
