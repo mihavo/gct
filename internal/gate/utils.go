@@ -69,7 +69,12 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 			return RoutingTable{}, fmt.Errorf("route %q: proxy_breaker_open_duration %s must not be negative", rc.Name, rc.ProxyBreakerOpenDuration)
 		}
 
-		proxy, err := buildProxy(rc, upstream)
+		settings := effectiveSettings(rc)
+		routeBreaker, err := newBreaker(settings.breakerFailureThreshold, settings.breakerOpenDuration, logBreakerChange(rc.Name))
+		if err != nil {
+			return RoutingTable{}, fmt.Errorf("route %q: building breaker: %w", rc.Name, err)
+		}
+		proxy, err := buildProxy(rc, upstream, settings, routeBreaker)
 		if err != nil {
 			return RoutingTable{}, fmt.Errorf("route %q: building proxy: %w", rc.Name, err)
 		}
@@ -78,9 +83,12 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 			Prefix:   rc.Prefix,
 			Upstream: upstream,
 			Proxy:    proxy,
+			settings: settings,
+			breaker:  routeBreaker,
 		})
 	}
 
+	table.inConfigOrder = slices.Clone(table.routes)
 	slices.SortFunc(table.routes, func(a, b Route) int {
 		return cmp.Compare(len(b.Prefix), len(a.Prefix))
 	})
@@ -88,32 +96,26 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 	return table, nil
 }
 
-func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.ReverseProxy, error) {
-	responseHeaderTimeout := time.Second * 10
-	if config.ProxyUpstreamTimeout != 0 {
-		responseHeaderTimeout = config.ProxyUpstreamTimeout
+type routeSettings struct {
+	upstreamTimeout         time.Duration
+	retryAttempts           int
+	retryBaseDelay          time.Duration
+	breakerFailureThreshold int
+	breakerOpenDuration     time.Duration
+}
+
+func effectiveSettings(rc config.RoutesConfig) routeSettings {
+	return routeSettings{
+		upstreamTimeout:         cmp.Or(rc.ProxyUpstreamTimeout, 10*time.Second),
+		retryAttempts:           cmp.Or(rc.ProxyRetryAttempts, 2),
+		retryBaseDelay:          cmp.Or(rc.ProxyRetryBaseDelay, 100*time.Millisecond),
+		breakerFailureThreshold: cmp.Or(rc.ProxyBreakerFailureThreshold, 5),
+		breakerOpenDuration:     cmp.Or(rc.ProxyBreakerOpenDuration, 30*time.Second),
 	}
-	retryAttempts := 2
-	if config.ProxyRetryAttempts != 0 {
-		retryAttempts = config.ProxyRetryAttempts
-	}
-	retryBaseDelay := 100 * time.Millisecond
-	if config.ProxyRetryBaseDelay != 0 {
-		retryBaseDelay = config.ProxyRetryBaseDelay
-	}
-	breakerThreshold := 5
-	if config.ProxyBreakerFailureThreshold != 0 {
-		breakerThreshold = config.ProxyBreakerFailureThreshold
-	}
-	breakerOpenDuration := 30 * time.Second
-	if config.ProxyBreakerOpenDuration != 0 {
-		breakerOpenDuration = config.ProxyBreakerOpenDuration
-	}
-	routeBreaker, err := newBreaker(breakerThreshold, breakerOpenDuration, logBreakerChange(config.Name))
-	if err != nil {
-		return nil, fmt.Errorf("building breaker: %w", err)
-	}
-	retryAfter := retryAfterSeconds(breakerOpenDuration)
+}
+
+func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSettings, routeBreaker *breaker) (*httputil.ReverseProxy, error) {
+	retryAfter := retryAfterSeconds(settings.breakerOpenDuration)
 	upstreamURL := upstream.String()
 	shownUpstream := redact.URL(upstreamURL)
 	transport, ok := http.DefaultTransport.(*http.Transport)
@@ -121,7 +123,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 		return nil, fmt.Errorf("http.DefaultTransport is %T, want *http.Transport", http.DefaultTransport)
 	}
 	transport = transport.Clone()
-	transport.ResponseHeaderTimeout = responseHeaderTimeout
+	transport.ResponseHeaderTimeout = settings.upstreamTimeout
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, config.Prefix)
@@ -159,7 +161,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 				return
 			}
 			if netError.Timeout() {
-				log.Warn("upstream timed out", "route", config.Name, "upstream", shownUpstream, "timeout", responseHeaderTimeout, "err", redact.Error(upstreamURL, err))
+				log.Warn("upstream timed out", "route", config.Name, "upstream", shownUpstream, "timeout", settings.upstreamTimeout, "err", redact.Error(upstreamURL, err))
 				appjson.WriteError(w, "upstream timed out", http.StatusGatewayTimeout)
 				return
 			}
@@ -167,7 +169,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
 		Transport: &breakerTransport{
-			next:    &retryTransport{transport: transport, attempts: retryAttempts, baseDelay: retryBaseDelay},
+			next:    &retryTransport{transport: transport, attempts: settings.retryAttempts, baseDelay: settings.retryBaseDelay},
 			breaker: routeBreaker,
 		},
 	}, nil

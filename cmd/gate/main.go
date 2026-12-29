@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -52,8 +54,44 @@ func main() {
 	}
 	slog.Debug("Gate: ", "gate", gateInstance)
 
-	if err := serve.Run(notifyCtx, gateInstance.Server, shutdownTimeout); err != nil {
+	if err := run(notifyCtx, gateInstance); err != nil {
 		log.Fatalf("gate server: %v", err)
 	}
 	slog.Info("gate server is down")
+}
+
+func run(ctx context.Context, gateInstance *gate.Gate) error {
+	if gateInstance.StatusServer == nil {
+		return serve.Run(ctx, gateInstance.Server, shutdownTimeout)
+	}
+
+	statusListener, err := serve.Listen(ctx, gateInstance.StatusServer)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("status server: %w", err)
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	listener, err := serve.Listen(ctx, gateInstance.Server)
+	if err != nil {
+		stopped := ctx.Err() != nil
+		cancel()
+		statusListener.Close()
+		if stopped {
+			return nil
+		}
+		return err
+	}
+
+	var status sync.WaitGroup
+	defer status.Wait()
+	defer cancel()
+	status.Go(func() {
+		if err := serve.Serve(ctx, gateInstance.StatusServer, statusListener, shutdownTimeout); err != nil {
+			slog.Error("status server failed", "err", err)
+		}
+	})
+	return serve.Serve(ctx, gateInstance.Server, listener, shutdownTimeout)
 }

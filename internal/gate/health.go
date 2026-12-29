@@ -30,6 +30,8 @@ const (
 	healthUnknown   healthState = "unknown"
 	healthHealthy   healthState = "healthy"
 	healthUnhealthy healthState = "unhealthy"
+
+	healthUnreadable healthState = ""
 )
 
 type healthResponse struct {
@@ -110,10 +112,11 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 
 func (p *healthPoller) Unhealthy(route string) bool {
 	answer := p.latest.Load()
-	if answer == nil || p.now().Sub(answer.arrivedAt) >= healthMaxAgeIntervals*p.interval {
-		return false
-	}
-	return answer.health[route] == healthUnhealthy
+	return p.isFresh(answer, p.now()) && answer.health[route] == healthUnhealthy
+}
+
+func (p *healthPoller) isFresh(answer *healthAnswer, now time.Time) bool {
+	return answer != nil && now.Sub(answer.arrivedAt) < healthMaxAgeIntervals*p.interval
 }
 
 func (p *healthPoller) Run(ctx context.Context) {
@@ -190,6 +193,10 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]healthState, error
 		switch state := healthState(value); state {
 		case healthHealthy, healthUnhealthy, healthUnknown:
 			health[target.Name] = state
+		default:
+			if _, ok := health[target.Name]; !ok {
+				health[target.Name] = healthUnreadable
+			}
 		}
 	}
 	return health, nil
@@ -198,7 +205,7 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]healthState, error
 func (p *healthPoller) logChanges(health map[string]healthState) {
 	for _, route := range p.routes {
 		current, ok := health[route]
-		if !ok {
+		if !ok || current == healthUnreadable {
 			if !p.missing[route] {
 				p.missing[route] = true
 				slog.Warn("checker reports no health for route", "route", route)

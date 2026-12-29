@@ -54,6 +54,26 @@ The `configs/gate.yml` in the repository already has this line. If you don't run
 
 With a checker, the gate answers `503` for a route while the checker reports its target as unhealthy. The target needs the same name as the route, and its `url` must point at the upstream, not at the gate. See [Health in the gate](/learn/checking#health-in-the-gate).
 
+## See what the gate does with each route
+
+The gate can show its status on a second port. It's off until you add this block:
+
+```yaml gate.yml
+status_server:
+  listen_address: "localhost"
+  port: 9092
+```
+
+```bash
+curl localhost:9092/routes
+```
+
+The answer says for every route whether the gate forwards its requests or turns them away, and why. It also has the route's health, its breaker and the settings it uses. See [every field](/reference/gate#get-%2Froutes).
+
+<Warning>
+  The status port has no authentication. Don't expose it outside your private network.
+</Warning>
+
 ## Next
 
 - [Send a request as a client](/guides/authentication)
