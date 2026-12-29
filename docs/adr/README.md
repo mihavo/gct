@@ -80,6 +80,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
 | 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
+| 0242 | [The gate refuses the same port number for clients and status](0242-the-gate-refuses-the-same-port-number-for-clients-and-status.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
