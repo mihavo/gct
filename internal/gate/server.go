@@ -74,6 +74,9 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 	if err := gateConfig.CheckStatusServer(); err != nil {
 		return nil, err
 	}
+	if gateConfig.StatusServer != nil && gateConfig.StatusServer.Port == gateConfig.Server.Port {
+		return nil, fmt.Errorf("server.port and status_server.port are both %d, but they must differ", gateConfig.Server.Port)
+	}
 
 	routes, err := buildRoutingTable(gateConfig.Routes)
 	if err != nil {

@@ -85,7 +85,7 @@ func (b *breaker) Allow() (Ticket, bool) {
 	case stateClosed:
 		return Ticket{generation: b.generation}, true
 	case stateOpen:
-		if !b.openTimeOver(b.openedAt, b.now()) {
+		if !b.openTimeOver(b.now().Sub(b.openedAt)) {
 			return Ticket{}, false
 		}
 		b.transition(stateHalfOpen)
@@ -108,8 +108,8 @@ func (b *breaker) read() breakerReading {
 	return breakerReading{state: b.state, failures: b.failures, openedAt: b.openedAt}
 }
 
-func (b *breaker) openTimeOver(openedAt, now time.Time) bool {
-	return now.Sub(openedAt) >= b.openDuration
+func (b *breaker) openTimeOver(openFor time.Duration) bool {
+	return openFor >= b.openDuration
 }
 
 func (b *breaker) Report(t Ticket, r Result) {

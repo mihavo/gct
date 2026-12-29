@@ -70,7 +70,7 @@ Duration. Default `2s`. How often the gate asks the checker for [health](/learn/
 
 ### `status_server.port`
 
-Whole number, 1 to 65535. Required with a `status_server` block. The gate serves its [status](#status) on this port. Without the block, it serves no status. If the block has no port, or the gate can't open the port, the gate doesn't start.
+Whole number, 1 to 65535. Required with a `status_server` block. The gate serves its [status](#status) on this port. Without the block, it serves no status. The number must differ from [`server.port`](#server-port), even if the two listen on different addresses. The gate doesn't start if they are the same, if the block has no port, or if it can't open the port.
 
 ### `status_server.listen_address`
 
@@ -199,7 +199,7 @@ Returns every route in the order of the config file, with what the gate does wit
 | `health` | `healthy`, `unhealthy` or `unknown`, as the checker reports it, or `no_target` when the checker has no target with the route's name. Always `unknown` unless `checker` is `fresh`. |
 | `breaker.state` | `closed`, `open` or `half-open` |
 | `breaker.failed_in_a_row` | How many requests have failed in a row. Only there while the breaker is closed. |
-| `breaker.opened_at` | When the breaker opened. Only there while it's open. |
+| `breaker.opened_at` | When the breaker opened: `now` minus the time it has been open. Only there while it's open. It moves with the gate's clock if that is set in the meantime. |
 | `settings` | The route's timeout, retries, retry delay and breaker settings that the gate works with. A setting that isn't in the config shows its default. |
 
 | `handling` | Meaning |

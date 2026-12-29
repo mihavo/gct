@@ -164,14 +164,15 @@ func (a *healthAnswer) of(route string) healthState {
 }
 
 func newRouteStatus(route Route, health healthState, reading breakerReading, now time.Time) routeStatus {
-	handling, reason := handlingOf(route.breaker, health, reading, now)
+	openFor := now.Sub(reading.openedAt)
+	handling, reason := handlingOf(route.breaker, health, reading.state, openFor)
 	return routeStatus{
 		Name:     route.Name,
 		Prefix:   route.Prefix,
 		Handling: handling,
 		Reason:   reason,
 		Health:   health,
-		Breaker:  newBreakerStatus(reading),
+		Breaker:  newBreakerStatus(reading, now.Add(-openFor)),
 		Settings: settingsStatus{
 			UpstreamTimeoutMS:       wholeMilliseconds(route.settings.upstreamTimeout),
 			Retries:                 route.settings.retryAttempts,
@@ -182,27 +183,27 @@ func newRouteStatus(route Route, health healthState, reading breakerReading, now
 	}
 }
 
-func handlingOf(b *breaker, health healthState, reading breakerReading, now time.Time) (requestHandling, turnedAwayReason) {
+func handlingOf(b *breaker, health healthState, state breakerState, openFor time.Duration) (requestHandling, turnedAwayReason) {
 	switch {
 	case health == healthUnhealthy:
 		return handlingTurnedAway, reasonUnhealthy
-	case reading.state == stateHalfOpen:
+	case state == stateHalfOpen:
 		return handlingTesting, ""
-	case reading.state == stateClosed:
+	case state == stateClosed:
 		return handlingForwarded, ""
-	case b.openTimeOver(reading.openedAt, now):
+	case b.openTimeOver(openFor):
 		return handlingReadyToTest, ""
 	}
 	return handlingTurnedAway, reasonBreakerOpen
 }
 
-func newBreakerStatus(reading breakerReading) breakerStatus {
+func newBreakerStatus(reading breakerReading, openedAt time.Time) breakerStatus {
 	status := breakerStatus{State: reading.state.String()}
 	switch reading.state {
 	case stateClosed:
 		status.FailedInARow = new(reading.failures)
 	case stateOpen:
-		status.OpenedAt = new(reading.openedAt.UTC())
+		status.OpenedAt = new(openedAt.UTC())
 	}
 	return status
 }
