@@ -85,7 +85,7 @@ data: {"now":"2026-12-29T14:02:09Z"}
 | `text` | The line as it is in the log, without the source in front and without the line break |
 | `cut` | `true` when the line is longer than 16 KB (16,384 bytes). `text` then has only its start. Left out otherwise. |
 
-Times are in UTC and can have fractions of a second. Bytes that aren't valid UTF-8 become `�` in `text`. The printed stream has every line in full and unchanged.
+Times are in UTC and can have fractions of a second. Bytes that aren't valid UTF-8 become the replacement character (`U+FFFD`) in `text`. The printed stream has every line in full and unchanged.
 
 The tailer prints a line before it sends it. While its output is blocked, for example because someone selects text in the terminal, no new lines are sent, but `alive` still is.
 
