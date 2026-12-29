@@ -298,6 +298,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0238 | [An empty route in the address counts as no name](0238-an-empty-route-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
 | 0239 | [The Tailer page's header says "Loading lines" and "No lines received"](0239-the-tailer-pages-header-says-loading-lines-and-no-lines-received.md) | Accepted | 2026-12-29 |
 | 0240 | [A line the tailer cut says "Cut at 16 KB"](0240-a-line-the-tailer-cut-says-cut-at-16-kb.md) | Accepted | 2026-12-29 |
+| 0241 | ["No target" and "not used" have their own shapes on the Gate page](0241-no-target-and-not-used-have-their-own-shapes-on-the-gate-page.md) | Accepted | 2026-12-29 |
 
 ## infra
 
