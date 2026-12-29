@@ -73,8 +73,15 @@ export function askedAfter({ request }: HeldStream) {
 function expectNoLineAgain(stream: HeldStream) {
   const { send } = stream
   const [, afterRun, after] = askedAfter(stream)?.match(/^(.*)-(\d+)$/) ?? []
+  const decoder = new TextDecoder()
+  let rest = ""
   stream.send = (piece) => {
-    for (const [, run, number] of String(piece).matchAll(/^id: (.*)-(\d+)$/gm)) {
+    const text =
+      typeof piece === "string" ? piece : decoder.decode(piece, { stream: true })
+    const complete = (rest + text).split(/[\r\n]/)
+    rest = complete.pop()!
+    for (const field of complete) {
+      const [, run, number] = field.match(/^id: (.*)-(\d+)$/) ?? []
       if (run === afterRun && Number(number) <= Number(after)) {
         throw new Error(`the page asked for lines after ${after}, not ${number}`)
       }

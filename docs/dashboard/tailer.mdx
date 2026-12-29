@@ -41,12 +41,12 @@ After each new connection, the page continues after its last line and gets the o
 
 ## When lines are missing
 
-A dashed row between two lines says that something is missing at that place.
+A dashed row says that lines are missing, or may be, at that place.
 
 | The row says | Meaning |
 | --- | --- |
 | 120 lines are missing | The page was away for too long, or your browser was too slow, and the tailer no longer has these lines. It keeps only the newest 2,000. |
-| The tailer was restarted, lines may be missing | The tailer has started again since the line above. It doesn't know how many lines were written while it was down. |
+| The tailer was restarted, lines may be missing | The tailer has started again since the lines above. If the page had none yet, the row is at the top. The tailer doesn't know how many lines were written while it was down. |
 
 An interruption that lost nothing leaves no dashed row.
 
