@@ -79,5 +79,6 @@ function watchTargets(learn: (update: Update) => void) {
   return () => {
     document.removeEventListener("visibilitychange", followTab)
     stop()
+    learn(afterHiding)
   }
 }

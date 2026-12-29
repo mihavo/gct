@@ -3,9 +3,34 @@ title: "Dashboard"
 description: "The read-only web page that shows the health of your targets."
 ---
 
-The dashboard lists the checker's targets in your browser, with the [health](/learn/checking#health) and the latest probe result of each one. Nothing on the page can change your targets or the checker.
+The dashboard lists the checker's targets in your browser, with the [health](/learn/checking#health) and the latest probe result of each one. Nothing on any of its pages can change your targets or a program.
 
-It is a web app of its own in `dashboard/`. A small Node server sends the page and asks the checker for the data, so your browser never talks to the checker.
+It is a web app of its own in `dashboard/`. A small Node server sends the pages and asks the programs for the data, so your browser never talks to a program itself.
+
+## Pages
+
+Each page has its own address, so reload, bookmarks and the back button work.
+
+| Address | Page |
+| --- | --- |
+| `/checker`, and `/` | The health of every target, described on this page |
+| `/gate` | [Gate page](/dashboard/gate) |
+| `/tailer` | [Tailer page](/dashboard/tailer) |
+
+Any other address that isn't a file of the dashboard answers `404`.
+
+A page you can't open from the navigation says why under its name:
+
+| You see | Meaning |
+| --- | --- |
+| Soon | The dashboard doesn't have this page yet |
+| Not set up | The address of its program isn't set, see [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url) |
+
+If you open its address directly, the page shows the same words and asks no program.
+
+Only the page you are looking at asks its program for data. When you come back to the Checker page from another one, your selection and filter are as you left them, and its rows are marked as [old](#old-results) until the first answer arrives. A reload forgets both.
+
+`/checker?target=orders` opens the Checker page with the target `orders` selected, also when you had selected another one before. If there is no target with that name, the first one in the list is selected. An empty name counts as none. Selecting another target doesn't change the address.
 
 ## Run it
 
@@ -27,7 +52,7 @@ Then start the server with the checker's address:
 CHECKER_URL=http://localhost:9091 pnpm start
 ```
 
-Open `http://127.0.0.1:3000`. The page asks for new data every two seconds, and not at all while its tab is hidden.
+Open `http://127.0.0.1:3000`. The Checker page asks for new data every two seconds, and not at all while its tab is hidden.
 
 The dashboard has no login, so by default the server listens only on `127.0.0.1` and other machines can't open it. [`HOST`](#host) changes that.
 
@@ -57,7 +82,7 @@ The panel on the right shows the details of the [selected target](#details-of-a-
 
 The ages come from the checker's clock, so they are right even when the clock of your computer is wrong. A target whose age keeps growing while the others stay young has a target probe that hangs or waits for a [worker](/reference/checker#workers).
 
-Gate and Tailer are in the navigation, but their pages don't exist yet, so you can't open them. The colors follow your system's light or dark theme. The page is made for a desktop window, and a narrow one scrolls sideways.
+The colors follow your system's light or dark theme. The page is made for a desktop window, and a narrow one scrolls sideways.
 
 ## Squares and filters
 
@@ -79,7 +104,7 @@ A filter changes only the list. The squares of the other targets fade, and the s
 
 ## Details of a target
 
-When the page opens, the first target in the list is selected. Click a row or a square to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. If a filter hides the selected target, the focus goes to a row that isn't selected yet. Press Enter to select it.
+When the page opens, the first target in the list is selected, unless the [address](#pages) names another one. Click a row or a square to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. If a filter hides the selected target, the focus goes to a row that isn't selected yet. Press Enter to select it.
 
 | Detail | Meaning |
 | --- | --- |
@@ -91,7 +116,7 @@ When the page opens, the first target in the list is selected. Click a row or a 
 
 A target stays selected when it moves to another place in the list, also when another one becomes unhealthy. If it's removed from the checker's config, the page selects the first target again.
 
-"Show in Tailer" doesn't work until the dashboard has a Tailer page.
+"Show in Tailer" says "Soon", because it doesn't work yet.
 
 ## Environment variables
 
@@ -99,12 +124,20 @@ A target stays selected when it moves to another place in the list, also when an
 
 Required. Address of the checker, with `http://` or `https://` and without a path. The server doesn't start without it, or when it isn't such an address.
 
+### `GATE_URL`
+
+Optional. Address where the gate serves its status, for the [Gate page](/dashboard/gate). This isn't the port for clients. It has the same form as `CHECKER_URL`. Without it, nothing asks the gate and the page can't be opened. The server doesn't start when it is set to something that isn't such an address.
+
+### `TAILER_URL`
+
+Optional. Address where the tailer serves its lines, for the [Tailer page](/dashboard/tailer). The same rules as for `GATE_URL` apply.
+
 ### `HOST`
 
 IP address the server listens on. Default `127.0.0.1`. The server doesn't start when it isn't an IP address, or not one of the machine's own.
 
 <Warning>
-  The dashboard has no login. With any other address, everyone who can reach the port sees the names of your targets and how they fail.
+  The dashboard has no login. With any other address, everyone who can reach the port sees everything on its pages, such as the names of your targets and how they fail.
 </Warning>
 
 Only the dashboard's image sets it, to `0.0.0.0`, because Docker can't reach a server that listens on `127.0.0.1` inside a container. When you run the image, publish its port on `127.0.0.1` only, as [`compose.yaml`](https://github.com/mihavo/gct/blob/main/examples/compose/compose.yaml) of the demo does.
@@ -125,7 +158,7 @@ The page never shows old results as if they were current. When they are old, all
 | No results yet | No target has been probed yet. This is normal right after the checker starts. |
 | No results are arriving | Still no target has been probed, for longer than the checker's [stale limit](/reference/checker#get-%2Fhealth) |
 
-When you come back to a hidden tab, the rows are marked as old until the first answer arrives.
+When you come back to a hidden tab or from another page, the rows are marked as old until the first answer arrives.
 
 [Troubleshooting](/guides/troubleshooting#the-dashboard-shows-old-results-or-none) says what to do about each one.
 

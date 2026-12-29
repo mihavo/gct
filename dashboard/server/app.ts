@@ -1,40 +1,32 @@
 import { serveStatic } from "@hono/node-server/serve-static"
 import { Hono } from "hono"
+import { checkerReads } from "./checker.ts"
+import { gateReads } from "./gate.ts"
+import { pages } from "./pages.ts"
+import { tailerReads } from "./tailer.ts"
 
-const checkerTimeoutMs = 5000
+export type OptionalPrograms = { gateUrl?: URL; tailerUrl?: URL }
 
-export function createApp(checkerUrl: URL, pageDir: string) {
+export function createApp(
+  checkerUrl: URL,
+  pageDir: string,
+  { gateUrl, tailerUrl }: OptionalPrograms = {}
+) {
   const app = new Hono()
+  const setUp = ["checker"]
 
-  app.get("/api/targets", async (c) => {
-    c.header("Cache-Control", "no-store")
-    try {
-      const answer = await readTargets(checkerUrl)
-      return c.body(answer, 200, { "Content-Type": "application/json" })
-    } catch {
-      return c.json({ error: "can't reach the checker" }, 502)
-    }
-  })
+  app.route("/", checkerReads(checkerUrl))
+  if (gateUrl) {
+    app.route("/", gateReads(gateUrl))
+    setUp.push("gate")
+  }
+  if (tailerUrl) {
+    app.route("/", tailerReads(tailerUrl))
+    setUp.push("tailer")
+  }
 
-  app.get("*", serveStatic({ root: pageDir }))
+  app.route("/", pages(pageDir, setUp))
+  app.get("/assets/*", serveStatic({ root: pageDir }))
 
   return app
-}
-
-async function readTargets(checkerUrl: URL) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), checkerTimeoutMs)
-  try {
-    const response = await fetch(new URL("/targets", checkerUrl), {
-      redirect: "manual",
-      signal: controller.signal,
-    })
-    if (response.status !== 200) {
-      await response.body?.cancel()
-      throw new Error(`the checker answered ${response.status}`)
-    }
-    return await response.text()
-  } finally {
-    clearTimeout(timer)
-  }
 }

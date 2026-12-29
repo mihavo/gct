@@ -1,39 +1,61 @@
-import type { ReactNode } from "react"
-import { CheckerIcon, GateIcon, TailerIcon } from "@/components/icons"
+import { PageLink } from "@/components/PageLink"
+import { pages, whyClosed, type Page } from "@/pages"
 
-const item =
-  "flex w-full flex-col items-center justify-center gap-[3px] rounded-lg text-[0.6875rem]/[0.875rem]"
+type RailProps = { current: Page; setUp: string[] }
 
-export function Rail() {
+export function Rail({ current, setUp }: RailProps) {
   return (
     <div className="flex w-[60px] shrink-0 flex-col items-center gap-2.5 px-1.5 pt-3.5">
       <span className="font-semibold tracking-[-0.01em]">gct</span>
       <nav aria-label="Pages" className="flex w-full flex-col gap-0.5">
-        <a
-          href="/"
-          aria-current="page"
-          className={`${item} h-[46px] bg-card font-medium shadow-xs ring ring-border dark:shadow-none`}
-        >
-          <CheckerIcon />
-          Checker
-        </a>
-        <PlannedPage icon={<GateIcon />} name="Gate" />
-        <PlannedPage icon={<TailerIcon />} name="Tailer" />
+        {pages.map((page) => (
+          <RailItem
+            key={page.id}
+            page={page}
+            isCurrent={page === current}
+            closed={whyClosed(page, setUp)}
+          />
+        ))}
       </nav>
     </div>
   )
 }
 
-function PlannedPage({ icon, name }: { icon: ReactNode; name: string }) {
+function RailItem({
+  page: { id, name, Icon },
+  isCurrent,
+  closed,
+}: {
+  page: Page
+  isCurrent: boolean
+  closed?: string
+}) {
+  const look = `flex w-full flex-col items-center justify-center gap-[3px] rounded-lg text-[0.6875rem]/[0.875rem] ${isCurrent ? "bg-card font-medium shadow-xs ring ring-border dark:shadow-none" : "text-muted-foreground"}`
+  const current = isCurrent ? "page" : undefined
+  if (closed) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-current={current}
+        className={`${look} h-[58px] cursor-not-allowed`}
+      >
+        <Icon />
+        <span>{name}</span>
+        <span className="text-[0.625rem]/[0.75rem] font-normal tracking-tight whitespace-nowrap">
+          {closed}
+        </span>
+      </button>
+    )
+  }
   return (
-    <button
-      type="button"
-      disabled
-      className={`${item} h-[58px] cursor-not-allowed text-muted-foreground`}
+    <PageLink
+      href={`/${id}`}
+      aria-current={current}
+      className={`${look} h-[46px] ${isCurrent ? "" : "hover:text-foreground"}`}
     >
-      {icon}
-      <span>{name}</span>
-      <span className="text-[0.625rem]/[0.75rem]">Soon</span>
-    </button>
+      <Icon />
+      {name}
+    </PageLink>
   )
 }
