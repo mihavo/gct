@@ -62,6 +62,16 @@ func TestGateWithoutAStatusPortDoesNotStart(t *testing.T) {
 	}
 }
 
+func TestStatusServerDropsSlowRequestsWithinTheTimeToStop(t *testing.T) {
+	const timeToStop = 8 * time.Second
+	server := newStatusServer(config.ServerConfig{Port: 9092}, http.NewServeMux())
+	for name, timeout := range map[string]time.Duration{"read": server.ReadTimeout, "write": server.WriteTimeout} {
+		if timeout <= 0 || timeout >= timeToStop {
+			t.Errorf("%s timeout = %v, want more than 0 and less than %v", name, timeout, timeToStop)
+		}
+	}
+}
+
 func TestStatusFollowsTheRunningGate(t *testing.T) {
 	u := healthUpstream(t, http.StatusServiceUnavailable)
 	orders := healthRoute("orders", u)
