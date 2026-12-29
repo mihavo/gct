@@ -10,14 +10,17 @@ import {
 } from "./dashboard"
 import {
   alive,
+  askedAfter,
   expectLive,
   expectLoading,
   expectLost,
   failure,
   hello,
   line,
+  missing,
   openTailer,
   rows,
+  run,
   say,
 } from "./tailer"
 
@@ -44,7 +47,10 @@ async function openFromChecker() {
 function letEndedStreamsGoOn() {
   const ask = fetch
   vi.stubGlobal("fetch", (input: string | URL, init: RequestInit = {}) =>
-    ask(input, input === "/api/lines" ? { ...init, signal: null } : init)
+    ask(
+      input,
+      String(input).startsWith("/api/lines") ? { ...init, signal: null } : init
+    )
   )
 }
 
@@ -64,7 +70,8 @@ describe("leaving the page", () => {
     await advance(0)
     expect(streams).toHaveLength(2)
     expect(openStreams()).toHaveLength(1)
-    await say(streams[1], hello(), line(1, "one"), line(2, "two"))
+    expect(askedAfter(streams[1])).toBe(`${run}-1`)
+    await say(streams[1], hello(), line(2, "two"))
     expect(rows()).toEqual(["gate one", "gate two"])
     expectLive()
   })
@@ -230,8 +237,10 @@ describe("a lost connection", () => {
 
     startServer()
     await advance(2100)
-    await say(streams[1], hello(), line(1, "one"))
+    expect(askedAfter(streams[1])).toBe(`${run}-1`)
+    await say(streams[1], hello(), line(2, "two"))
     expectLive()
+    expect(rows()).toEqual(["gate one", "gate two"])
   })
 })
 
@@ -303,15 +312,26 @@ describe("a late event of an ended stream never reaches the page", () => {
       expectLoading()
       expect(rows()).toEqual(["gate one"])
 
-      await say(streams[1], hello(), line(1, "one"))
-      await say(streams[0], line(4, "latest"))
-      expect(rows()).toEqual(["gate one"])
+      await say(streams[1], hello(), line(2, "two"))
+      await say(streams[0], line(3, "latest"))
+      expect(rows()).toEqual(["gate one", "gate two"])
 
+      await waysOut[way]()
+      await waysBack[way]()
+      await advance(0)
+      expect(streams).toHaveLength(3)
+      expect(askedAfter(streams[2])).toBe(`${run}-2`)
+      await say(streams[1], line(3, "late"), missing, hello({ run: "other" }))
+      expectLoading()
+      expect(rows()).toEqual(["gate one", "gate two"])
+
+      await say(streams[2], hello())
       streams[0].end()
+      streams[1].end()
       await advance(4000)
       expectLive()
-      expect(streams).toHaveLength(2)
-      streams[1].end()
+      expect(streams).toHaveLength(3)
+      streams[2].end()
     }
   )
 

@@ -119,7 +119,7 @@ describe("the way from one state to another", () => {
     expectLost()
     expect(rows()).toEqual(["gate one"])
 
-    await say(streams[1], hello(), line(1, "one"), line(2, "two"))
+    await say(streams[1], hello(), line(2, "two"))
     expectLive()
     expect(rows()).toEqual(["gate one", "gate two"])
   })
@@ -135,7 +135,7 @@ describe("the way from one state to another", () => {
     expect(rows()).toEqual(["gate one"])
     expect(readState().text).not.toMatch(/Live|ago/)
 
-    await say(streams[1], hello(), line(1, "one"))
+    await say(streams[1], hello())
     expectLive()
     expect(rows()).toEqual(["gate one"])
   })
@@ -188,9 +188,9 @@ describe.each([
       expectLost()
     }
 
-    await say(streams.at(-1)!, hello(), line(1, "one"))
+    await say(streams.at(-1)!, hello(), line(2, "two"))
     expectLive()
-    expect(rows()).toEqual(["gate one"])
+    expect(rows()).toEqual([...kept, "gate two"])
   })
 })
 

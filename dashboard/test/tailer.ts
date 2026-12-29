@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react"
-import { expect } from "vitest"
+import { expect, onTestFinished, vi } from "vitest"
 import { advance, holdStreams, openDashboardAt, type HeldStream } from "./dashboard"
 import { reply } from "./reading"
 
@@ -22,6 +22,15 @@ export function hello(changes: object = {}) {
 }
 
 export function line(number: number, text: string, changes: object = {}) {
+  return lineOf(run, number, text, changes)
+}
+
+export function lineOf(
+  run: string,
+  number: number,
+  text: string,
+  changes: object = {}
+) {
   return `id: ${run}-${number}\nevent: line\ndata: ${JSON.stringify({
     source: "gate",
     read_at: timeAt(0),
@@ -42,7 +51,13 @@ export function alive(milliseconds: number) {
   return `event: alive\ndata: ${JSON.stringify({ now: timeAt(milliseconds) })}\n\n`
 }
 
-export const missing = 'event: missing\ndata: {"lines": 120}\n\n'
+export function missingLines(lines: unknown) {
+  return `event: missing\ndata: ${JSON.stringify({ lines })}\n\n`
+}
+
+export const missing = missingLines(120)
+
+export const restarted = "The tailer was restarted, lines may be missing"
 
 export const failure = () => new Response("", { status: 500 })
 
@@ -51,8 +66,40 @@ type Answers = {
   checker: () => Response
 }
 
+export function askedAfter({ request }: HeldStream) {
+  return new URL(request.url).searchParams.get("after")
+}
+
+function expectNoLineAgain(stream: HeldStream) {
+  const { send } = stream
+  const [, afterRun, after] = askedAfter(stream)?.match(/^(.*)-(\d+)$/) ?? []
+  stream.send = (piece) => {
+    for (const [, run, number] of String(piece).matchAll(/^id: (.*)-(\d+)$/gm)) {
+      if (run === afterRun && Number(number) <= Number(after)) {
+        throw new Error(`the page asked for lines after ${after}, not ${number}`)
+      }
+    }
+    send(piece)
+  }
+}
+
+function expectNoSharedKeys() {
+  const logged = vi.spyOn(console, "error")
+  onTestFinished(() => {
+    const messages = logged.mock.calls.map((call) => call.join(" "))
+    logged.mockRestore()
+    expect(messages.filter((text) => text.includes("same key"))).toEqual([])
+  })
+}
+
 export async function openTailer(address = "/tailer") {
-  const { streams, openStreams, program } = holdStreams()
+  expectNoSharedKeys()
+  const { streams, openStreams, program: open } = holdStreams()
+  const program = (request: Request) => {
+    const response = open(request)
+    expectNoLineAgain(streams.at(-1)!)
+    return response
+  }
   const answers: Answers = { tailer: program, checker: () => reply() }
   const asked: number[] = []
   const page = await openDashboardAt(address, {
