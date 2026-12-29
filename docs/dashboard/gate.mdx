@@ -58,7 +58,7 @@ A route can be healthy while its breaker is open. The checker asks the target it
 | open | No request goes to the upstream, until the route is ready to test |
 | half-open | Only the breaker probe goes to the upstream |
 
-An unhealthy route is turned away whatever its breaker says, and the breaker's state then stands still.
+An unhealthy route is turned away whatever its breaker says. The requests turned away for that don't change the breaker, but one that was already on its way to the upstream still can.
 
 ## Select a route
 
