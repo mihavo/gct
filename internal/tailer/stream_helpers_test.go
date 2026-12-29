@@ -160,8 +160,12 @@ func (r *rig) stop() time.Duration {
 func (r *rig) dial() net.Conn {
 	r.t.Helper()
 	client, server := net.Pipe()
-	r.listener.conns <- server
 	r.t.Cleanup(func() { client.Close() })
+	select {
+	case r.listener.conns <- server:
+	case <-r.listener.closed:
+		r.t.Fatal("the server takes no connections")
+	}
 	return client
 }
 
@@ -294,6 +298,15 @@ func (c *client) readAll() {
 			c.mu.Unlock()
 		}
 	}()
+}
+
+func (c *client) waitUntilEnded() {
+	c.t.Helper()
+	select {
+	case <-c.reads:
+	case <-time.After(time.Minute):
+		c.t.Fatal("the page is still open")
+	}
 }
 
 func (c *client) named(name string) []event {

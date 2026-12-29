@@ -89,7 +89,7 @@ Times are in UTC and can have fractions of a second. Bytes that aren't valid UTF
 
 The tailer prints a line before it sends it. While its output is blocked, for example because someone selects text in the terminal, no new lines are sent, but `alive` still is.
 
-The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none. It ends a connection that falls more than 2,000 lines behind, and one that takes no data for a minute. A new connection starts with the newest 2,000 lines again.
+The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none. It ends a connection that falls more than 2,000 lines behind, and one that takes no data for a minute. A connection that reads only a few KB a second can be ended too. A new connection starts with the newest 2,000 lines again.
 
 Any other path answers `404`, and any other method `405`.
 

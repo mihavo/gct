@@ -49,6 +49,7 @@ func TestPagesThatConnectWhileLinesArriveMissNothing(t *testing.T) {
 				}
 			})
 		}
+		t.Cleanup(writing.Wait)
 		var pages []*client
 		for range 30 {
 			time.Sleep(400 * time.Millisecond)

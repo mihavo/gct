@@ -29,10 +29,35 @@ type gatedWriter struct {
 	lockedBuffer
 	entered chan struct{}
 	release chan struct{}
+	open    func()
 }
 
 func newGatedWriter() *gatedWriter {
-	return &gatedWriter{entered: make(chan struct{}, 10000), release: make(chan struct{})}
+	release := make(chan struct{})
+	return &gatedWriter{
+		entered: make(chan struct{}, 10000),
+		release: release,
+		open:    sync.OnceFunc(func() { close(release) }),
+	}
+}
+
+func startBlockedRig(t *testing.T, names ...string) (*rig, *gatedWriter) {
+	t.Helper()
+	r := newRig(t, names...)
+	out := newGatedWriter()
+	r.tailer.Out = out
+	r.start()
+	t.Cleanup(out.open)
+	return r, out
+}
+
+func (w *gatedWriter) waitUntilBlocked(t *testing.T) {
+	t.Helper()
+	select {
+	case <-w.entered:
+	case <-time.After(time.Minute):
+		t.Fatal("no line reaches the output")
+	}
 }
 
 func (w *gatedWriter) Write(p []byte) (int, error) {
@@ -99,13 +124,14 @@ func TestTheOutputIsTheSameWithAndWithoutTheBlock(t *testing.T) {
 					ctx, cancel := context.WithCancel(t.Context())
 					done := make(chan error, 1)
 					go func() { done <- tl.Run(ctx) }()
-					stop = func() {
+					stop = sync.OnceFunc(func() {
 						cancel()
 						if err := <-done; err != nil {
 							t.Errorf("Run() = %v, want nil", err)
 						}
 						tl.Close()
-					}
+					})
+					t.Cleanup(stop)
 				}
 				for _, part := range parts {
 					appendToFile(t, path, part)
@@ -122,15 +148,12 @@ func TestTheOutputIsTheSameWithAndWithoutTheBlock(t *testing.T) {
 
 func TestALineReachesTheOutputBeforeAnyPage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r := newRig(t, "gate", "checker")
-		out := newGatedWriter()
-		r.tailer.Out = out
-		r.start()
+		r, out := startBlockedRig(t, "gate", "checker")
 		early := r.connect()
 		early.readAll()
 		r.write("gate", "one\ntwo\n")
 		r.write("checker", "three\n")
-		<-out.entered
+		out.waitUntilBlocked(t)
 		late := r.connect()
 		late.readAll()
 		time.Sleep(time.Minute + time.Second)
@@ -153,7 +176,7 @@ func TestALineReachesTheOutputBeforeAnyPage(t *testing.T) {
 			t.Errorf("%d lines in the output, want 1", n)
 		}
 
-		close(out.release)
+		out.open()
 		time.Sleep(pollTime)
 		synctest.Wait()
 		early.requireNumbers(1, 3)

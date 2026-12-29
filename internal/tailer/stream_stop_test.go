@@ -8,6 +8,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -88,7 +89,7 @@ func TestIdlePagesEndAtOnceAtAStop(t *testing.T) {
 		time.Sleep(time.Second)
 		begin := time.Now()
 		r.stop()
-		<-p.reads
+		p.waitUntilEnded()
 		if took := p.ended.Sub(begin); took > 100*time.Millisecond {
 			t.Errorf("an idle page ended %s after the stop", took)
 		}
@@ -103,6 +104,10 @@ func TestAStopWhileLinesArriveLeavesWholeLines(t *testing.T) {
 		r.connect()
 		ended := make(chan struct{})
 		writing := make(chan struct{})
+		stopWriting := sync.OnceFunc(func() {
+			close(ended)
+			<-writing
+		})
 		go func() {
 			defer close(writing)
 			for i := 0; ; i++ {
@@ -114,13 +119,13 @@ func TestAStopWhileLinesArriveLeavesWholeLines(t *testing.T) {
 				}
 			}
 		}()
+		t.Cleanup(stopWriting)
 		time.Sleep(3 * time.Second)
 		if took := r.stop(); took >= composeStopTime {
 			t.Errorf("the stop took %s, want less than %s", took, composeStopTime)
 		}
-		close(ended)
-		<-writing
-		<-p.reads
+		stopWriting()
+		p.waitUntilEnded()
 		requireNoServerLeft(t)
 
 		printed := strings.Count(r.out.String(), "\n")
@@ -138,14 +143,11 @@ func TestAStopWhileLinesArriveLeavesWholeLines(t *testing.T) {
 
 func TestABlockedOutputHoldsUpOnlyTheStopOfThePrinter(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r := newRig(t, "gate")
-		out := newGatedWriter()
-		r.tailer.Out = out
-		r.start()
+		r, out := startBlockedRig(t, "gate")
 		p := r.connect()
 		p.readAll()
 		r.write("gate", "one\ntwo\n")
-		<-out.entered
+		out.waitUntilBlocked(t)
 
 		r.cancel()
 		time.Sleep(time.Minute)
@@ -161,7 +163,7 @@ func TestABlockedOutputHoldsUpOnlyTheStopOfThePrinter(t *testing.T) {
 		default:
 		}
 
-		close(out.release)
+		out.open()
 		synctest.Wait()
 		select {
 		case <-r.done:
@@ -284,7 +286,11 @@ func TestRunStoppedWhileThePortOpensIsNotAnError(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- tl.Run(ctx) }()
-	<-asked
+	select {
+	case <-asked:
+	case err := <-done:
+		t.Fatalf("Run() = %v before the name lookup", err)
+	}
 	cancel()
 	select {
 	case err := <-done:
