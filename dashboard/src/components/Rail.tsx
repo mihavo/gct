@@ -42,7 +42,7 @@ function RailItem({
       >
         <Icon />
         <span>{name}</span>
-        <span className="text-[0.625rem]/[0.75rem] font-normal whitespace-nowrap">
+        <span className="text-[0.625rem]/[0.75rem] font-normal tracking-tight whitespace-nowrap">
           {closed}
         </span>
       </button>

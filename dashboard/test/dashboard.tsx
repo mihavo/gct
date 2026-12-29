@@ -251,14 +251,19 @@ async function setTab(state: DocumentVisibilityState) {
 }
 
 async function travel(move: () => void) {
+  let arrived = false
+  const arrive = () => {
+    arrived = true
+  }
+  window.addEventListener("popstate", arrive, { once: true })
   await act(async () => {
-    const arrived = new Promise((resolve) =>
-      window.addEventListener("popstate", resolve, { once: true })
-    )
     move()
-    await arrived
+    await vi.advanceTimersByTimeAsync(1)
   })
-  await advance(0)
+  window.removeEventListener("popstate", arrive)
+  if (!arrived) {
+    throw new Error("there is no page in that direction")
+  }
 }
 
 function forgetDocument() {
