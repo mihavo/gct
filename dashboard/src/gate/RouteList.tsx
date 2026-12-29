@@ -106,7 +106,7 @@ function RouteRow({
           />
           <span
             id={`${id}-prefix`}
-            className="truncate text-xs text-muted-foreground"
+            className="flex-1 truncate text-xs text-muted-foreground"
           >
             {prefix}
           </span>
