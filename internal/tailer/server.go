@@ -14,7 +14,7 @@ import (
 
 const (
 	defaultAliveInterval = 2 * time.Second
-	defaultStallLimit    = time.Minute
+	defaultStallLimit    = 10 * time.Minute
 	defaultStopLimit     = 2 * time.Second
 	requestTimeout       = 10 * time.Second
 )

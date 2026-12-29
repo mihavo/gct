@@ -75,3 +75,9 @@ func (m *memory) next(after uint64) (line, uint64, <-chan struct{}) {
 	}
 	return m.lines[(number-1)%maxLines], number, nil
 }
+
+func (m *memory) reached(number uint64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return number > 0 && number <= m.newest
+}

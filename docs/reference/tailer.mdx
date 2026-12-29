@@ -54,7 +54,7 @@ The tailer reads `server.enable_ssl` and `server.health_probe_timeout`, but does
 
 ### `GET /lines`
 
-Sends the newest 2,000 lines of all sources together, and then every new line as the tailer reads it. The answer is a stream of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) that stays open:
+Sends the newest 2,000 lines of all sources together, and then every new line as the tailer reads it. With [`after`](#continue-after-a-line), it continues after a line instead. The answer is a stream of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) that stays open:
 
 ```text
 event: hello
@@ -64,6 +64,9 @@ id: 0198f3c2-4712
 event: line
 data: {"source":"gate","read_at":"2026-12-29T14:02:07.120Z","text":"2026/12/29 14:02:07 WARN route is unhealthy route=orders"}
 
+event: missing
+data: {"lines":120}
+
 event: alive
 data: {"now":"2026-12-29T14:02:09Z"}
 ```
@@ -72,6 +75,7 @@ data: {"now":"2026-12-29T14:02:09Z"}
 | --- | --- |
 | `hello` | First on every connection |
 | `line` | Once for every line, in the order the tailer read them |
+| `missing` | Where lines are left out, because the tailer no longer has them |
 | `alive` | Every 2 seconds, also when there are no new lines |
 
 | Field | Meaning |
@@ -84,12 +88,31 @@ data: {"now":"2026-12-29T14:02:09Z"}
 | `read_at` | When the tailer read the line |
 | `text` | The line as it is in the log, without the source in front and without the line break |
 | `cut` | `true` when the line is longer than 16 KB (16,384 bytes). `text` then has only its start. Left out otherwise. |
+| `lines` | How many lines are missing at this place |
 
 Times are in UTC and can have fractions of a second. Bytes that aren't valid UTF-8 become the replacement character (`U+FFFD`) in `text`. The printed stream has every line in full and unchanged.
 
 The tailer prints a line before it sends it. While its output is blocked, for example because someone selects text in the terminal, no new lines are sent, but `alive` still is.
 
-The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none. It ends a connection that falls more than 2,000 lines behind, and one that takes no data for a minute. A connection that reads only a few KB a second can be ended too. A new connection starts with the newest 2,000 lines again.
+The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none.
+
+#### Continue after a line
+
+To get only what came after a line you already have, pass its `id`:
+
+```bash
+curl -N 'localhost:9093/lines?after=0198f3c2-4712'
+```
+
+If some of the lines after it are no longer in memory, `missing` comes right after `hello` and says how many. The oldest line in memory follows.
+
+The tailer sends everything it has, without `missing`, when the `id` is from an earlier run, can't be read, or is higher than the newest line. The answer is `200` in these cases too. After a restart, `hello` has a new `run`. The tailer doesn't know how many lines were written while it was down.
+
+#### Slow connections
+
+A connection that reads slowly holds up neither the printed stream nor other connections. When it falls more than 2,000 lines behind, it gets `missing` between two lines and continues with the oldest line in memory.
+
+The tailer ends a connection when no data can be sent on it for 10 minutes. The operating system can report progress only after several hundred KB, so a connection that reads less than about 1 KB a second can be ended too.
 
 Any other path answers `404`, and any other method `405`.
 
