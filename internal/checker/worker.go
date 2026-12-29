@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/mihavo/gct/internal/redact"
 )
 
 func (c *Checker) Check(ctx context.Context) {
@@ -31,7 +33,7 @@ func (c *Checker) Check(ctx context.Context) {
 					duration:       time.Since(start),
 					targetName:     target.Name,
 					expectedStatus: target.ExpectedStatus,
-					errorData:      err,
+					errorData:      redact.Error(target.URL, err),
 					outcome:        OutcomeInvalid,
 					endedAt:        c.now(),
 				}:
@@ -67,7 +69,7 @@ func (c *Checker) Check(ctx context.Context) {
 				default:
 					result.outcome = OutcomeUnknownError
 				}
-				result.errorData = err
+				result.errorData = redact.Error(target.URL, err)
 			} else {
 				if response.StatusCode != target.ExpectedStatus {
 					result.outcome = OutcomeFail

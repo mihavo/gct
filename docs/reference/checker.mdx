@@ -92,6 +92,8 @@ users    200     200       OK           812µs
 | `ERROR` | Any other failure, such as a `url` without `http://` or `https://` |
 | `PENDING` | No target probe has finished yet |
 
+The table and the log hide the password in a target's `url`. Everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query. If the cause of an error could show a part of the password, the row says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
+
 ## Endpoints
 
 ### `GET /health`

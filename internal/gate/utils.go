@@ -17,6 +17,7 @@ import (
 
 	"github.com/mihavo/gct/internal/config"
 	appjson "github.com/mihavo/gct/internal/core/json"
+	"github.com/mihavo/gct/internal/redact"
 )
 
 func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
@@ -41,11 +42,11 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 
 		upstream, err := url.Parse(rc.Location)
 		if err != nil {
-			return RoutingTable{}, fmt.Errorf("route %q: parsing location: %w", rc.Name, err)
+			return RoutingTable{}, fmt.Errorf("route %q: parsing location: %w", rc.Name, redact.Error(rc.Location, err))
 		}
 
 		if upstream.Scheme == "" || upstream.Host == "" {
-			return RoutingTable{}, fmt.Errorf("route %q: location %q must be an absolute URL such as http://host:port/path", rc.Name, rc.Location)
+			return RoutingTable{}, fmt.Errorf("route %q: location %q must be an absolute URL such as http://host:port/path", rc.Name, redact.URL(rc.Location))
 		}
 
 		if rc.ProxyUpstreamTimeout < 0 {
@@ -113,6 +114,8 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 		return nil, fmt.Errorf("building breaker: %w", err)
 	}
 	retryAfter := retryAfterSeconds(breakerOpenDuration)
+	upstreamURL := upstream.String()
+	shownUpstream := redact.URL(upstreamURL)
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return nil, fmt.Errorf("http.DefaultTransport is %T, want *http.Transport", http.DefaultTransport)
@@ -151,16 +154,16 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL) (*httputil.Revers
 			}
 			var netError net.Error
 			if !errors.As(err, &netError) {
-				log.Error("upstream request failed", "route", config.Name, "upstream", upstream.String(), "err", err)
+				log.Error("upstream request failed", "route", config.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
 				appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 				return
 			}
 			if netError.Timeout() {
-				log.Warn("upstream timed out", "route", config.Name, "upstream", upstream.String(), "timeout", responseHeaderTimeout, "err", err)
+				log.Warn("upstream timed out", "route", config.Name, "upstream", shownUpstream, "timeout", responseHeaderTimeout, "err", redact.Error(upstreamURL, err))
 				appjson.WriteError(w, "upstream timed out", http.StatusGatewayTimeout)
 				return
 			}
-			log.Error("upstream unreachable", "route", config.Name, "upstream", upstream.String(), "err", err)
+			log.Error("upstream unreachable", "route", config.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
 		Transport: &breakerTransport{

@@ -86,6 +86,7 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | --- | --- |
 | `no such file or directory` | The config file isn't at that path. Set the program's `CONFIG_PATH` variable. For `opening log file`, create the directory. |
 | `cannot unmarshal`, `was used where` | A value has the wrong type. `[5:11]` in the message means line 5, column 11. Durations need a unit, such as `2s`. The message doesn't quote the file, because a line near the mistake could hold a password. |
+| `not shown, because it can hold a password` | The faulty word can hold a URL's password, so the message leaves it out. If the message has a position such as `[5:11]`, look there for a stray character such as `*` or `>`. If it says `invalid duration`, look for a duration with a URL or an `@` in it. |
 | `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
 | `address already in use` | Another program uses the port. Stop it, or change `server.port`. |
@@ -99,6 +100,8 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `no routes declared` | Add at least one [route](/reference/gate#routes) |
 | `must be an absolute URL such as` | Start the route's `location` with `http://` or `https://` |
 | `parsing checker_url`, or `checker_url` with `must be an absolute http or https URL` | Write [`checker_url`](/reference/gate#checker_url) with `http://` or `https://` and a host |
+| `parsing issuer_url` | Correct [`issuer_url`](/reference/gate#issuer_url) |
+| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the URL's password, such as `%2F` for `/` |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
 | `duplicate name` | Two routes have the same [`name`](/reference/gate#routes-name). Give each its own. |
 | `name must not be empty` | Add a [`name`](/reference/gate#routes-name) to the route with the prefix in the message |
@@ -141,6 +144,7 @@ The [`RESULT` column](/reference/checker#results) says what went wrong.
 | --- | --- |
 | Every target is `FAIL` with status `401` | The targets point at the gate. Point them at your services. |
 | `ERROR` with `unsupported protocol scheme` | Start the target's `url` with `http://` or `https://` |
+| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the password of the target's `url`, such as `%2F` for `/` |
 | `UNREACHABLE` in a container | `localhost` is the container itself. Use the service's name. |
 | `GET /health` answers `no recent probe results` | No target probe has finished lately. Restart the checker and read its log. |
 

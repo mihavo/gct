@@ -181,6 +181,8 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `panic while serving request` | Sent with a `500` |
 | `writing response failed` | The gate couldn't send its own answer in full, usually because the client had left. `err` has the cause. |
 
+The gate hides the passwords of the URLs in its config. In `issuer_url`, `checker_url` and a route's `location`, everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query. If the cause of an error could show a part of the password, the line says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
+
 The log doesn't explain any other `401`, or a `429` with `Too many retries for rate limiting`. The answer's `error` field does.
 
 ## Stopping
