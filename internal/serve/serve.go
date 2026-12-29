@@ -10,15 +10,25 @@ import (
 )
 
 func Run(ctx context.Context, server *http.Server, shutdownTimeout time.Duration) error {
-	listener, err := Listen(server)
+	listener, err := Listen(ctx, server)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
 	return Serve(ctx, server, listener, shutdownTimeout)
 }
 
-func Listen(server *http.Server) (net.Listener, error) {
-	listener, err := net.Listen("tcp", cmp.Or(server.Addr, ":http"))
+func Listen(ctx context.Context, server *http.Server) (net.Listener, error) {
+	var config net.ListenConfig
+	listener, err := config.Listen(ctx, "tcp", cmp.Or(server.Addr, ":http"))
+	if ctx.Err() != nil {
+		if listener != nil {
+			listener.Close()
+		}
+		return nil, fmt.Errorf("serving on %s: %w", server.Addr, ctx.Err())
+	}
 	if err != nil {
 		return nil, fmt.Errorf("serving on %s: %w", server.Addr, err)
 	}

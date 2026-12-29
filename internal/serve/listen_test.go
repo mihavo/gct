@@ -125,7 +125,7 @@ func TestListenSaysWhyAnAddressCannotBeOpened(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			listener, err := Listen(&http.Server{Addr: tt.addr})
+			listener, err := Listen(context.Background(), &http.Server{Addr: tt.addr})
 			if err == nil {
 				listener.Close()
 				t.Fatal("Listen() error = nil, want an error")
@@ -152,7 +152,7 @@ func TestListenSaysWhyAnAddressCannotBeOpened(t *testing.T) {
 }
 
 func TestListenWithoutAnAddressUsesTheHTTPPort(t *testing.T) {
-	listener, err := Listen(&http.Server{})
+	listener, err := Listen(context.Background(), &http.Server{})
 	if err != nil {
 		if !strings.HasPrefix(err.Error(), "serving on : listen tcp :80: ") {
 			t.Fatalf("Listen() error = %v, want one about port 80", err)
@@ -170,14 +170,14 @@ func TestListenTakesThePortBeforeAnythingIsServed(t *testing.T) {
 	server := &http.Server{Addr: "127.0.0.1:0", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handled.Add(1)
 	})}
-	listener, err := Listen(server)
+	listener, err := Listen(context.Background(), server)
 	if err != nil {
 		t.Fatalf("Listen() error = %v", err)
 	}
 	defer listener.Close()
 	addr := listener.Addr().String()
 
-	if second, err := Listen(&http.Server{Addr: addr}); !errors.Is(err, syscall.EADDRINUSE) {
+	if second, err := Listen(context.Background(), &http.Server{Addr: addr}); !errors.Is(err, syscall.EADDRINUSE) {
 		if err == nil {
 			second.Close()
 		}
@@ -219,7 +219,7 @@ func TestListenTakesThePortBeforeAnythingIsServed(t *testing.T) {
 }
 
 func TestListenedPortIsFreeAfterClose(t *testing.T) {
-	listener, err := Listen(&http.Server{Addr: "127.0.0.1:0"})
+	listener, err := Listen(context.Background(), &http.Server{Addr: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatalf("Listen() error = %v", err)
 	}
@@ -247,7 +247,7 @@ func TestServeStoppedBeforeItStartsClosesThePort(t *testing.T) {
 func TestServeStoppedWhileItStartsClosesThePort(t *testing.T) {
 	for range 200 {
 		server := &http.Server{Addr: "127.0.0.1:0"}
-		listener, err := Listen(server)
+		listener, err := Listen(context.Background(), server)
 		if err != nil {
 			t.Fatalf("Listen() error = %v", err)
 		}
@@ -437,7 +437,7 @@ func TestServeReportsAServerThatFailsLater(t *testing.T) {
 
 func TestServeOnAPortThatIsAlreadyClosed(t *testing.T) {
 	server := &http.Server{Addr: "127.0.0.1:0"}
-	listener, err := Listen(server)
+	listener, err := Listen(context.Background(), server)
 	if err != nil {
 		t.Fatalf("Listen() error = %v", err)
 	}
