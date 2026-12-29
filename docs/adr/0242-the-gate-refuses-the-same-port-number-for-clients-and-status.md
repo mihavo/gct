@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-29
-- Component: gate
+- Component: gateway
 - Related: [ADR-0195](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md), [ADR-0196](0196-the-gate-refuses-to-start-when-it-cant-open-its-status-port.md)
 
 ## Decision
