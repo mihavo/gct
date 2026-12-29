@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import type { Message } from "@/tailer/messages"
 import {
   afterEvents,
@@ -16,19 +16,22 @@ const drawMs = 100
 
 type Learn = (update: (known: Known) => Known) => void
 
+type LastId = RefObject<string | undefined>
+
 export function useLines() {
   const [known, setKnown] = useState(nothingKnown)
-  useEffect(() => watchLines(setKnown), [])
+  const lastId = useRef<string>(undefined)
+  useEffect(() => watchLines(setKnown, lastId), [])
   return known
 }
 
-function watchLines(learn: Learn) {
+function watchLines(learn: Learn, lastId: LastId) {
   let watching = false
   let disconnect = () => {}
   let retry: ReturnType<typeof setTimeout> | undefined
 
   function start() {
-    disconnect = connect(learn, () => {
+    disconnect = connect(learn, lastId, () => {
       learn(afterLoss)
       retry = setTimeout(start, retryMs)
     })
@@ -59,7 +62,7 @@ function watchLines(learn: Learn) {
   }
 }
 
-function connect(learn: Learn, onLost: () => void) {
+function connect(learn: Learn, lastId: LastId, onLost: () => void) {
   const request = new AbortController()
   let over = false
   let greeted = false
@@ -84,6 +87,9 @@ function connect(learn: Learn, onLost: () => void) {
         throw new Error("the stream doesn't start with hello")
       }
       undrawn.push({ event, at })
+      if (event.name === "line") {
+        lastId.current = event.line.id
+      }
       drawing ??= setTimeout(draw, drawMs)
     }
   }
@@ -112,7 +118,7 @@ function connect(learn: Learn, onLost: () => void) {
     }
   }
 
-  readStream(request.signal, receive).then(lose, lose)
+  readStream(lastId.current, request.signal, receive).then(lose, lose)
 
   return () => {
     if (!over) {
