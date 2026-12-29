@@ -104,12 +104,13 @@ describe("leaving the page", () => {
     const { streams, openStreams, openRequests } = await openTailer()
     await say(streams[0], hello(), line(1, "one"))
     cleanup()
+    await advance(0)
+    expect(vi.getTimerCount()).toBe(0)
     await advance(60_000)
 
     expect(openStreams()).toEqual([])
     expect(openRequests()).toBe(0)
     expect(streams).toHaveLength(1)
-    expect(vi.getTimerCount()).toBe(0)
   })
 
   test("keeps a line that came just before", async () => {
