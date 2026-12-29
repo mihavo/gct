@@ -62,6 +62,41 @@ func TestGateWithoutAStatusPortDoesNotStart(t *testing.T) {
 	}
 }
 
+func TestGateRefusesOnePortNumberForClientsAndStatus(t *testing.T) {
+	addresses := []string{"", "0.0.0.0", "127.0.0.1", "127.0.0.2", "localhost", "::", "::1"}
+	f := newHealthGate(t, plainRoute("orders"))
+	for _, clients := range addresses {
+		for _, status := range addresses {
+			f.cfg.Server = config.ServerConfig{ListenAddress: clients, Port: 8080}
+			f.cfg.StatusServer = &config.ServerConfig{ListenAddress: status, Port: 8080}
+			g, err := NewGate(t.Context(), newClient(t, f.redis.Addr()), f.cfg)
+			const want = "server.port and status_server.port are both 8080, but they must differ"
+			if g != nil || err == nil || err.Error() != want {
+				t.Errorf("clients on %q and status on %q: NewGate() = %v, %v, want %q", clients, status, g, err, want)
+			}
+		}
+	}
+	if got := len(f.checker.requests()) + *f.issuerHits + f.redis.TotalConnectionCount(); got != 0 {
+		t.Errorf("%d requests to the checker and the issuer and connections to Redis, want none", got)
+	}
+}
+
+func TestGateAcceptsTwoPortsOnOneAddress(t *testing.T) {
+	for _, address := range []string{"", "127.0.0.1", "localhost", "::1"} {
+		for _, status := range []*config.ServerConfig{nil, {ListenAddress: address, Port: 8079}, {ListenAddress: address, Port: 8081}} {
+			f := newHealthGate(t, plainRoute("orders"))
+			f.checker.answer(healthBody("orders", true))
+			f.cfg.Server = config.ServerConfig{ListenAddress: address, Port: 8080}
+			f.cfg.StatusServer = status
+			f.run(t, func(t *testing.T) {
+				if (f.gate.StatusServer != nil) != (status != nil) {
+					t.Errorf("status server = %v with block %+v", f.gate.StatusServer, status)
+				}
+			})
+		}
+	}
+}
+
 func TestStatusServerDropsSlowRequestsWithinTheTimeToStop(t *testing.T) {
 	const timeToStop = 8 * time.Second
 	server := newStatusServer(config.ServerConfig{Port: 9092}, http.NewServeMux())

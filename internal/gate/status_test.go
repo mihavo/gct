@@ -368,7 +368,7 @@ func TestStatusDecidesEverythingFromBeforeItsTime(t *testing.T) {
 				return now
 			}
 			got := newStatusHandlerForTest(f).status()
-			checkStatusAgreesWithItself(t, got, breakerTestThreshold, breakerTestOpen, 0)
+			checkStatusAgreesWithItself(t, got, breakerTestThreshold, breakerTestOpen)
 			if !asked {
 				t.Fatal("the status didn't ask for the time")
 			}
@@ -380,7 +380,7 @@ func newStatusHandlerForTest(f *statusFixture) *statusHandler {
 	return &statusHandler{routes: f.table, health: f.health, limiter: limiterConfig(1, 1, time.Second)}
 }
 
-func checkStatusAgreesWithItself(t *testing.T, got statusResponse, threshold int, openDuration, slack time.Duration) {
+func checkStatusAgreesWithItself(t *testing.T, got statusResponse, threshold int, openDuration time.Duration) {
 	t.Helper()
 	for _, route := range got.Routes {
 		b := route.Breaker
@@ -408,12 +408,11 @@ func checkStatusAgreesWithItself(t *testing.T, got statusResponse, threshold int
 				wrong("open breaker")
 				return
 			}
-			if b.OpenedAt.After(got.Now.Add(slack)) {
+			if b.OpenedAt.After(got.Now) {
 				wrong("breaker opened in the future")
 			}
 			wantHandling = "ready_to_test"
-			left := openDuration - got.Now.Sub(*b.OpenedAt)
-			if left > slack || left > -slack && route.Handling == handlingTurnedAway {
+			if got.Now.Sub(*b.OpenedAt) < openDuration {
 				wantHandling, wantReason = "turned_away", "breaker_open"
 			}
 		}
@@ -440,9 +439,7 @@ func TestStatusAgreesWithItselfWhileEverythingChanges(t *testing.T) {
 			}
 			f := newStatusFixture(t, "http://checker", limiterConfig(1, 1, time.Second), routes...)
 			f.health.interval = 2 * time.Millisecond
-			slack := time.Duration(0)
 			if realTime {
-				slack = 100 * time.Microsecond
 				f.health.now = time.Now
 				for _, name := range names {
 					routeBreaker(t, f.table, name).now = time.Now
@@ -496,7 +493,7 @@ func TestStatusAgreesWithItselfWhileEverythingChanges(t *testing.T) {
 				readers.Go(func() {
 					h := newStatusHandlerForTest(f)
 					for range 3000 {
-						checkStatusAgreesWithItself(t, h.status(), threshold, openDuration, slack)
+						checkStatusAgreesWithItself(t, h.status(), threshold, openDuration)
 						if t.Failed() {
 							return
 						}

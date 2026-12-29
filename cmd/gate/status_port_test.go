@@ -365,9 +365,13 @@ func TestGateDoesNotStartWithoutBothPorts(t *testing.T) {
 			return port, statusBlock(freePort(t))
 		}, "gate server: serving on CLIENTS: listen tcp CLIENTS: bind: address already in use"},
 		{"the same port twice", func(t *testing.T) (int, string) {
-			port := freePort(t)
+			_, port := takenPort(t)
 			return port, statusBlock(port)
-		}, "gate server: serving on CLIENTS: listen tcp CLIENTS: bind: address already in use"},
+		}, "gate init failed: server.port and status_server.port are both PORT, but they must differ"},
+		{"the same port on every address", func(t *testing.T) (int, string) {
+			_, port := takenPort(t)
+			return port, fmt.Sprintf("  port: %d\n", port)
+		}, "gate init failed: server.port and status_server.port are both PORT, but they must differ"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			clients, block := tt.ports(t)
@@ -377,7 +381,7 @@ func TestGateDoesNotStartWithoutBothPorts(t *testing.T) {
 				t.Errorf("exit code = %d, want 1", code)
 			}
 			_, statusPort, _ := strings.Cut(block, "port: ")
-			want := strings.NewReplacer("STATUS", "127.0.0.1:"+strings.TrimSpace(statusPort), "CLIENTS", p.addr).Replace(tt.want)
+			want := strings.NewReplacer("STATUS", "127.0.0.1:"+strings.TrimSpace(statusPort), "CLIENTS", p.addr, "PORT", strconv.Itoa(clients)).Replace(tt.want)
 			if len(lines) != 1 || !strings.HasSuffix(lines[0], want) {
 				t.Errorf("output is %q, want one line that ends with %q", lines, want)
 			}
