@@ -27,7 +27,7 @@ On the right the header says how long ago the last answer from the gate arrived.
 
 A yellow strip under the header says "No recent health from the checker. Requests are forwarded" when the gate has a checker but no recent answer from it. The health of every route is then unknown, so no route is turned away for its health, even if its upstream is down. An open breaker still turns requests away.
 
-A gate that runs without a checker shows no strip, and neither does a route without a target. The strip is the page's only warning. It doesn't warn when the gate can't reach Redis or the issuer.
+A gate that runs without a checker shows no strip, and a route without a target doesn't cause one. The strip is the page's only warning. It doesn't warn when the gate can't reach Redis or the issuer.
 
 ## The list
 
