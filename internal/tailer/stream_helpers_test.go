@@ -226,6 +226,7 @@ type client struct {
 	t    *testing.T
 	conn net.Conn
 	body *bufio.Reader
+	pace time.Duration
 
 	mu     sync.Mutex
 	events []event
@@ -235,9 +236,36 @@ type client struct {
 
 func (r *rig) connect() *client {
 	r.t.Helper()
-	conn, response := r.request("GET /lines HTTP/1.1\r\nHost: tailer\r\n\r\n")
+	return r.connectTo("/lines")
+}
+
+func (r *rig) connectAfter(number int) *client {
+	r.t.Helper()
+	return r.connectTo(fmt.Sprintf("/lines?after=%s-%d", testRun, number))
+}
+
+func (r *rig) connectTo(target string) *client {
+	r.t.Helper()
+	return r.answer(target, r.ask(target))
+}
+
+func (r *rig) ask(target string) net.Conn {
+	r.t.Helper()
+	conn := r.dial()
+	if _, err := io.WriteString(conn, "GET "+target+" HTTP/1.1\r\nHost: tailer\r\n\r\n"); err != nil {
+		r.t.Fatalf("sending the request: %v", err)
+	}
+	return conn
+}
+
+func (r *rig) answer(target string, conn net.Conn) *client {
+	r.t.Helper()
+	response, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: http.MethodGet})
+	if err != nil {
+		r.t.Fatalf("reading the answer to %s: %v", target, err)
+	}
 	if response.StatusCode != http.StatusOK {
-		r.t.Fatalf("status = %d, want 200", response.StatusCode)
+		r.t.Fatalf("%s: status = %d, want 200", target, response.StatusCode)
 	}
 	if got := response.Header.Get("Content-Type"); got != "text/event-stream" {
 		r.t.Errorf("Content-Type = %q, want text/event-stream", got)
@@ -296,6 +324,9 @@ func (c *client) readAll() {
 			}
 			c.events = append(c.events, e)
 			c.mu.Unlock()
+			if c.pace > 0 {
+				time.Sleep(c.pace)
+			}
 		}
 	}()
 }
@@ -337,6 +368,69 @@ func (c *client) requireNumbers(first, last int) {
 	}
 	if got := first + len(lines) - 1; got != last {
 		c.t.Fatalf("the page's last line has number %d, want %d", got, last)
+	}
+}
+
+type gap struct {
+	first, lines int
+}
+
+func requireEveryLineOrGap(t *testing.T, events []event, first, last int) []gap {
+	t.Helper()
+	var gaps []gap
+	next := first
+	for i, e := range events {
+		if e.name != "line" && i > 0 && events[i-1].name == "missing" {
+			t.Fatalf("event %d after missing is %.200q, want a line", i, e.raw)
+		}
+		switch e.name {
+		case "hello":
+			if i != 0 {
+				t.Fatalf("event %d is another hello", i)
+			}
+		case "alive":
+		case "missing":
+			var lines int
+			if _, err := fmt.Sscanf(e.data, `{"lines":%d}`, &lines); err != nil || lines < 1 {
+				t.Fatalf("event %d is %q, want a number of lines above 0", i, e.raw)
+			}
+			if want := fmt.Sprintf("event: missing\ndata: {\"lines\":%d}\n\n", lines); e.raw != want {
+				t.Fatalf("event %d is %q, want %q", i, e.raw, want)
+			}
+			gaps = append(gaps, gap{next, lines})
+			next += lines
+		case "line":
+			if got := e.number(t); got != next {
+				t.Fatalf("event %d is line %d, want %d", i, got, next)
+			}
+			if got, want := e.line(t).Text, fmt.Sprintf("line %d", next); got != want {
+				t.Fatalf("line %d has text %q, want %q", next, got, want)
+			}
+			next++
+		default:
+			t.Fatalf("event %d is unknown: %.200q", i, e.raw)
+		}
+	}
+	if next-1 != last {
+		t.Fatalf("lines and gaps end at %d, want %d", next-1, last)
+	}
+	return gaps
+}
+
+func (c *client) requireEveryLineOrGap(first, last int) []gap {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.events) == 0 || c.events[0].name != "hello" {
+		c.t.Fatal("the stream doesn't start with hello")
+	}
+	return requireEveryLineOrGap(c.t, c.events, first, last)
+}
+
+func (c *client) requireNoGap(first, last int) {
+	c.t.Helper()
+	if gaps := c.requireEveryLineOrGap(first, last); len(gaps) != 0 {
+		c.t.Fatalf("gaps %v, want none", gaps)
 	}
 }
 
