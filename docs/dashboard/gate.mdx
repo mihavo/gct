@@ -1,6 +1,80 @@
 ---
 title: "Gate page"
-description: "The dashboard's page for the gate."
+description: "The dashboard's page for the gate: which routes turn requests away, and why."
 ---
 
-The [dashboard](/dashboard) doesn't have a page for the [gate](/gate) yet.
+The Gate page lists every [route](/learn/routing) of the [gate](/gate) and says what the gate does with the next request for it. Nothing on the page can change a route or the gate.
+
+It is at `/gate` in the [dashboard](/dashboard), and the dashboard needs the gate's address in [`GATE_URL`](/dashboard#gate_url) for it. The page asks for new data every two seconds, and not at all while its tab is hidden or another page is open.
+
+## The header
+
+The header says how many routes are turning requests away. It is red only when there are some.
+
+| You see | Meaning |
+| --- | --- |
+| 2 of 6 routes are turning requests away | The gate answers the requests for two routes itself, with `503` |
+| No routes are turning requests away | None is turned away, but at least one is testing or ready to test |
+| All 6 routes are forwarding requests | No route is turned away, testing or ready to test |
+
+A route that is testing lets one request through and answers the others with `503`. The header doesn't count it, but the list shows it.
+
+The page is about routes. A single request can still be refused because of its token or the [rate limit](/learn/rate-limiting), and the page doesn't show that.
+
+On the right the header says how long ago the last answer from the gate arrived.
+
+## The list
+
+Routes that need attention come first, then the ones the gate forwards. Inside each group, the order is by name, and `api-2` comes before `api-10`. A group without routes isn't shown.
+
+| Group | You see | What happens to the next request |
+| --- | --- | --- |
+| Needs attention | Turned away: unhealthy | The gate answers it with `503`, because the checker says that the route's target is unhealthy |
+| Needs attention | Turned away: breaker open | The gate answers it with `503`, because the route's [breaker](/learn/retries-and-breaker#the-breaker) is open |
+| Needs attention | Testing | The breaker is half-open. One request, the breaker probe, goes to the upstream, and its result closes the breaker or opens it again. The others get `503`. |
+| Needs attention | Ready to test | The breaker has been open long enough, so the next request becomes the breaker probe |
+| Forwarding | An arrow to the right | It goes to the upstream |
+
+A route moves only when it starts or stops needing attention. It keeps its place when it goes from "Turned away" to "Ready to test" and "Testing" and back.
+
+On a quiet route, "Testing" and "Ready to test" can stay for hours, because both wait for a request.
+
+### Health
+
+| You see | Meaning |
+| --- | --- |
+| healthy, unhealthy | What the checker says about the [target](/learn/checking#health-in-the-gate) with the route's name |
+| unknown | The checker doesn't know yet, or the gate has no recent answer from it. The gate forwards the requests. |
+| no target | The checker has no target with the route's name. The gate forwards the requests. |
+| not used | The gate runs without a checker |
+
+A route can be healthy while its breaker is open. The checker asks the target itself, and the breaker counts the clients' requests that failed.
+
+### Breaker
+
+| You see | Meaning |
+| --- | --- |
+| closed, 2 of 5 | Two requests in a row have failed, and the breaker opens at five |
+| open | No request goes to the upstream, until the route is ready to test |
+| half-open | Only the breaker probe goes to the upstream |
+
+An unhealthy route is turned away whatever its breaker says, and the breaker's state then stands still.
+
+## Select a route
+
+When the page opens, the first route in the list is selected. Click a row to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. The selected route stays selected when it moves to the other group.
+
+`/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address.
+
+When you come back from another page, your selection is as you left it. A reload forgets it.
+
+## Old data
+
+The page never shows old data as if it were current. When it is old, all shapes and labels are grey, and the words are in the past, such as "Was turned away" and "was healthy". The header then says when the last answer was given, by the gate's clock and in your browser's time zone.
+
+| You see | Meaning |
+| --- | --- |
+| Can't reach the gate | The gate or the dashboard's own server isn't running, answers with an error, or takes longer than five seconds. The last rows stay on the page. |
+| No routes to show | The same, but the page has no earlier rows |
+
+When you come back to a hidden tab or from another page, the rows are marked as old until the first answer arrives. The page goes back to normal by itself with the next good answer.

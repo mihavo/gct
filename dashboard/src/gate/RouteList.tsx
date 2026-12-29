@@ -104,14 +104,17 @@ function RouteRow({
             aria-labelledby={`${id}-name ${id}-handling`}
             aria-describedby={`${id}-prefix ${headId}-health ${id}-health ${headId}-breaker ${id}-breaker`}
           />
-          <span id={`${id}-prefix`} className="truncate text-muted-foreground">
+          <span
+            id={`${id}-prefix`}
+            className="truncate text-xs text-muted-foreground"
+          >
             {prefix}
           </span>
         </p>
         <p
           id={`${id}-handling`}
           className={
-            forwarded ? "sr-only" : `truncate text-xs ${handlingColor(route, old)}`
+            forwarded ? "sr-only" : `mt-px truncate text-xs ${handlingColor(route, old)}`
           }
         >
           {describeHandling(route, old)}

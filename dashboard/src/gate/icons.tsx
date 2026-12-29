@@ -29,9 +29,9 @@ export function HandlingIcon({ handling }: { handling: Route["handling"] }) {
 }
 
 const breakerLevers: Record<Breaker["state"], ReactNode> = {
-  closed: <path d="M8.9 8h6.2" />,
-  open: <path d="m8.6 6.8 6-5.3" />,
-  "half-open": <path d="m8.7 7.1 5.9-3" strokeDasharray="1.8 2.4" />,
+  closed: <path d="M7.9 8h8.2" />,
+  open: <path d="m7.4 6.7 7-5.9" />,
+  "half-open": <path d="m7.7 6.9 7.6-3.4" strokeDasharray="2.8 2.8" />,
 }
 
 export function BreakerIcon({ state }: { state: Breaker["state"] }) {
@@ -42,9 +42,9 @@ export function BreakerIcon({ state }: { state: Breaker["state"] }) {
       strokeLinecap="round"
       aria-hidden="true"
     >
-      <path d="M.8 8h4.3M18.9 8h4.3" />
-      <circle cx="7" cy="8" r="1.9" />
-      <circle cx="17" cy="8" r="1.9" />
+      <path d="M.8 8h3.3M19.9 8h3.3" />
+      <circle cx="6" cy="8" r="1.9" />
+      <circle cx="18" cy="8" r="1.9" />
       {breakerLevers[state]}
     </svg>
   )
