@@ -1,47 +1,74 @@
-import { memo, useEffect, useLayoutEffect, useRef } from "react"
+import { Component, createRef, memo } from "react"
 import type { Line } from "@/tailer/stream"
 import "@/tailer/lines.css"
 
 const endPx = 4
 
-export function LineList({
-  lines,
-  sources,
-}: {
-  lines: Line[]
-  sources: string[]
-}) {
-  const list = useRef<HTMLElement>(null)
-  const following = useRef(true)
+type Props = { lines: Line[]; sources: string[] }
 
-  function follow() {
-    if (list.current && following.current) {
-      list.current.scrollTop = list.current.scrollHeight
+export class LineList extends Component<Props> {
+  list = createRef<HTMLElement>()
+  following = true
+  position = 0
+
+  componentDidMount() {
+    window.addEventListener("resize", this.followAfterResize)
+    this.follow()
+  }
+
+  getSnapshotBeforeUpdate() {
+    this.notePosition()
+    return null
+  }
+
+  componentDidUpdate() {
+    this.follow()
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener("resize", this.followAfterResize)
+  }
+
+  notePosition = () => {
+    const list = this.list.current
+    if (!list || list.clientHeight === 0 || list.scrollTop === this.position) {
+      return
+    }
+    this.position = list.scrollTop
+    this.following =
+      list.scrollHeight - list.scrollTop - list.clientHeight <= endPx
+  }
+
+  follow() {
+    const list = this.list.current
+    if (list && this.following) {
+      list.scrollTop = list.scrollHeight
+      this.position = list.scrollTop
     }
   }
 
-  useLayoutEffect(follow)
-  useEffect(() => {
-    window.addEventListener("resize", follow)
-    return () => window.removeEventListener("resize", follow)
-  }, [])
+  followAfterResize = () => {
+    this.notePosition()
+    this.follow()
+  }
 
-  return (
-    <section
-      ref={list}
-      aria-label="Lines"
-      tabIndex={0}
-      className="min-h-0 flex-1 overflow-auto"
-      onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
-        following.current = scrollHeight - scrollTop - clientHeight <= endPx
-      }}
-    >
-      <Rows
-        lines={lines}
-        sourceLength={Math.max(0, ...sources.map(({ length }) => length))}
-      />
-    </section>
-  )
+  render() {
+    const { lines, sources } = this.props
+    return (
+      <section
+        ref={this.list}
+        aria-label="Lines"
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-auto"
+        onScroll={this.notePosition}
+      >
+        <Rows
+          lines={lines}
+          sourceLength={Math.max(0, ...sources.map(({ length }) => length))}
+        />
+      </section>
+    )
+  }
 }
 
 const Rows = memo(function Rows({

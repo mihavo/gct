@@ -29,13 +29,13 @@ A quiet system is normal and not an error. The tailer sends a sign of life every
 | --- | --- |
 | Live, and "Last line 12m ago" | The tailer works, and no source has written anything for 12 minutes |
 | No lines yet | The tailer works, but has had no line since it started |
-| Loading lines | The page is connecting |
+| Loading lines | You opened the page or came back to it, and the tailer hasn't answered yet. Lines from before stay on the page. |
 | Can't reach the tailer | The tailer or the dashboard's own server isn't running, answers with an error, or has sent nothing for five seconds. The lines from before stay on the page, and the banner says when the tailer read the last one, in your browser's time zone. |
 | No lines to show | The same, but the page has no lines from before |
 
 After a failure the page tries again by itself every few seconds.
 
-While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back. After each new connection, the page shows the lines the tailer has at that moment instead of the ones from before.
+While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back. After each new connection, the lines the tailer has at that moment replace the ones from before. The old ones stay until the first new line arrives, or until the tailer shows with a sign of life that it has none.
 
 ## Next
 

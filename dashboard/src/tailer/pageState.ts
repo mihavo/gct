@@ -11,6 +11,7 @@ export type Known = {
   clock: Clock
   sources: string[]
   lines: Line[]
+  replacing: boolean
 }
 
 export const nothingKnown: Known = {
@@ -18,12 +19,18 @@ export const nothingKnown: Known = {
   clock: { now: 0, at: 0 },
   sources: [],
   lines: [],
+  replacing: false,
 }
 
 export function afterEvents(known: Known, received: Received[]): Known {
-  let { contact, clock, sources, lines } = known
+  let { contact, clock, sources, lines, replacing } = known
   const added: Line[] = []
   for (const { event, at } of received) {
+    if (event.name !== "hello" && replacing) {
+      replacing = false
+      lines = []
+      added.length = 0
+    }
     if (event.name === "line") {
       added.push(event.line)
       continue
@@ -32,20 +39,19 @@ export function afterEvents(known: Known, received: Received[]): Known {
     if (event.name === "hello") {
       contact = "live"
       sources = event.sources
-      lines = []
-      added.length = 0
+      replacing = true
     }
   }
   if (added.length > 0) {
     lines = lines.concat(added).slice(-keptLines)
   }
-  return { contact, clock, sources, lines }
+  return { contact, clock, sources, lines, replacing }
 }
 
 export function afterLoss(known: Known): Known {
-  return { ...known, contact: "lost" }
+  return { ...known, contact: "lost", replacing: false }
 }
 
 export function afterHiding(known: Known): Known {
-  return known.contact === "live" ? { ...known, contact: "waiting" } : known
+  return { ...known, contact: "waiting", replacing: false }
 }
