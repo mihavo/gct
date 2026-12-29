@@ -1,6 +1,6 @@
 # ADR-0188: Config errors give the line and the reason, not the text around them
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0233](0233-a-config-error-never-shows-a-urls-password.md) (the reason doesn't name the faulty word when it holds a URL's password)
 - Date: 2026-12-29
 - Component: infra
 - Related: [ADR-0002](0002-generic-loader-loadyaml-t-any-path-t-error.md), [ADR-0003](0003-yaml-via-github-com-goccy-go-yaml.md), [ADR-0187](0187-the-checker-refuses-a-target-without-a-name.md)
