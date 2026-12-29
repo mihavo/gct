@@ -19,7 +19,7 @@ const (
 var (
 	httpScheme     = regexp.MustCompile(`^(?i:https?)://`)
 	anyScheme      = regexp.MustCompile(`^(?i:[a-z][a-z0-9+.-]*:)?//`)
-	mistypedScheme = regexp.MustCompile(`^(?is:.?h.?t.?t.?p.?s?.?:.?/.?/?)`)
+	mistypedScheme = regexp.MustCompile(`^(?is:.{0,2}h.?t.?t.?p.?s?.?:.?/.?/?)`)
 )
 
 type hiddenError struct {
