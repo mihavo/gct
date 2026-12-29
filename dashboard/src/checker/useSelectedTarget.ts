@@ -34,7 +34,7 @@ function openWith(
   before?: Choice
 ): Choice {
   const linked = opened.get("target")
-  return linked === null
-    ? { ...before, opened }
-    : { opened, name: linked, linkedAfter: { received } }
+  return linked
+    ? { opened, name: linked, linkedAfter: { received } }
+    : { ...before, opened }
 }
