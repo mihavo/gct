@@ -26,7 +26,7 @@ export function createApp(
   }
 
   app.route("/", pages(pageDir, setUp))
-  app.get("*", serveStatic({ root: pageDir }))
+  app.get("/assets/*", serveStatic({ root: pageDir }))
 
   return app
 }
