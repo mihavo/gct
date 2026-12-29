@@ -289,6 +289,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
 | 0231 | [The buttons between the pages come after both pages](0231-the-buttons-between-the-pages-come-after-both-pages.md) | Accepted | 2026-12-29 |
 | 0232 | [A row on the Tailer page shows the date as well](0232-a-row-on-the-tailer-page-shows-the-date-as-well.md) | Accepted | 2026-12-29 |
+| 0234 | [A name in the address doesn't change the health or handling filter](0234-a-name-in-the-address-doesnt-change-the-health-or-handling-filter.md) | Accepted | 2026-12-29 |
 
 ## infra
 
