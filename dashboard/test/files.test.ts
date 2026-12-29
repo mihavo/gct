@@ -102,6 +102,7 @@ describe("the files of a real build", () => {
       `/${script}/`,
       `/${script}.map`,
       `/gate/${script}`,
+      `/scripts/${path.basename(script)}`,
       "/favicon.ico",
       "/unknown",
     ]) {
