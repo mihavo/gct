@@ -2,41 +2,100 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 )
 
-const portLifecycleEnv = "GCT_PORT_LIFECYCLE_HELPER"
+const portLifecycleEnv = "GCT_PORT_LIFECYCLE_PORT"
+
+const (
+	portOpened = 'o'
+	portClosed = 'c'
+)
 
 func TestPortLifecycleHelperProcess(t *testing.T) {
-	if os.Getenv(portLifecycleEnv) != "1" {
+	port, err := strconv.Atoi(os.Getenv(portLifecycleEnv))
+	if err != nil {
 		return
 	}
+	go reportOwnPort(port, os.NewFile(3, "reports"))
 	os.Args = []string{"issuer", "serve"}
 	main()
 	os.Exit(0)
 }
 
-type portProcess struct {
-	cmd    *exec.Cmd
-	addr   string
-	output bytes.Buffer
-	exited chan struct{}
+func reportOwnPort(port int, reports *os.File) {
+	for !ownsOpenPort(port) || !accepts(port) {
+		time.Sleep(time.Millisecond)
+	}
+	_, _ = reports.Write([]byte{portOpened})
+	for ownsOpenPort(port) {
+		time.Sleep(time.Millisecond)
+	}
+	_, _ = reports.Write([]byte{portClosed})
 }
 
-func startPortProcess(t *testing.T, addr string, env []string) *portProcess {
+func ownsOpenPort(port int) bool {
+	for fd := range 256 {
+		if _, err := syscall.Getpeername(fd); err == nil {
+			continue
+		}
+		addr, err := syscall.Getsockname(fd)
+		if err != nil {
+			continue
+		}
+		if addr, ok := addr.(*syscall.SockaddrInet4); ok && addr.Port == port {
+			return true
+		}
+	}
+	return false
+}
+
+func accepts(port int) bool {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), time.Second)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+type portProcess struct {
+	cmd     *exec.Cmd
+	addr    string
+	output  bytes.Buffer
+	reports *os.File
+	exited  chan struct{}
+}
+
+func startPortProcess(t *testing.T, port int, env []string) *portProcess {
 	t.Helper()
-	p := &portProcess{cmd: exec.Command(os.Args[0], "-test.run=^TestPortLifecycleHelperProcess$"), addr: addr, exited: make(chan struct{})}
+	reports, reportsEnd, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("creating a pipe: %v", err)
+	}
+	t.Cleanup(func() { reports.Close() })
+	defer reportsEnd.Close()
+	p := &portProcess{
+		cmd:     exec.Command(os.Args[0], "-test.run=^TestPortLifecycleHelperProcess$"),
+		addr:    net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		reports: reports,
+		exited:  make(chan struct{}),
+	}
+	p.cmd.ExtraFiles = []*os.File{reportsEnd}
 	p.cmd.Dir = t.TempDir()
-	p.cmd.Env = append([]string{portLifecycleEnv + "=1", "LOG_FILE="}, env...)
+	p.cmd.Env = append([]string{portLifecycleEnv + "=" + strconv.Itoa(port), "LOG_FILE="}, env...)
 	p.cmd.Stdout = &p.output
 	p.cmd.Stderr = &p.output
 	if err := p.cmd.Start(); err != nil {
@@ -65,13 +124,19 @@ func (p *portProcess) wait(t *testing.T) (int, []string) {
 	return p.cmd.ProcessState.ExitCode(), strings.Split(strings.TrimSpace(p.output.String()), "\n")
 }
 
-func (p *portProcess) accepts() bool {
-	conn, err := net.DialTimeout("tcp", p.addr, time.Second)
-	if err != nil {
+func (p *portProcess) reported(t *testing.T, want byte) bool {
+	t.Helper()
+	if err := p.reports.SetReadDeadline(time.Now().Add(20 * time.Second)); err != nil {
+		t.Fatalf("setting a deadline: %v", err)
+	}
+	report := make([]byte, 1)
+	if _, err := io.ReadFull(p.reports, report); err != nil {
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("waiting for the program's report %q: %v", want, err)
+		}
 		return false
 	}
-	conn.Close()
-	return true
+	return report[0] == want
 }
 
 func (p *portProcess) stop(t *testing.T) {
@@ -88,10 +153,10 @@ func startPortProcessUntilItServes(t *testing.T, env func(port int) []string) *p
 		if err != nil {
 			t.Fatalf("finding a free port: %v", err)
 		}
-		addr := free.Addr().(*net.TCPAddr)
+		port := free.Addr().(*net.TCPAddr).Port
 		free.Close()
-		p := startPortProcess(t, addr.String(), env(addr.Port))
-		if p.servesWithin(20 * time.Second) {
+		p := startPortProcess(t, port, env(port))
+		if p.reported(t, portOpened) {
 			return p
 		}
 		code, lines := p.wait(t)
@@ -101,31 +166,6 @@ func startPortProcessUntilItServes(t *testing.T, env func(port int) []string) *p
 	}
 	t.Fatal("every port was taken in the meantime")
 	return nil
-}
-
-func (p *portProcess) servesWithin(limit time.Duration) bool {
-	deadline := time.After(limit)
-	for {
-		select {
-		case <-p.exited:
-			return false
-		case <-deadline:
-			return false
-		case <-time.After(5 * time.Millisecond):
-			if p.accepts() {
-				return true
-			}
-		}
-	}
-}
-
-func requirePortReusable(t *testing.T, addr string) {
-	t.Helper()
-	listener, err := net.Listen("tcp", addr)
-	if err != nil {
-		t.Fatalf("the port is still taken after the stop: %v", err)
-	}
-	listener.Close()
 }
 
 func takenPort(t *testing.T) (string, int) {
@@ -156,7 +196,11 @@ token_expiration_delay_minutes: 1
 func TestIssuerNamesTheTakenPortAndStops(t *testing.T) {
 	addr, port := takenPort(t)
 
-	code, lines := startPortProcess(t, addr, issuerPortEnv(t, port)).wait(t)
+	issuer := startPortProcess(t, port, issuerPortEnv(t, port))
+	if issuer.reported(t, portOpened) {
+		t.Error("the issuer reports a port that someone else holds as its own")
+	}
+	code, lines := issuer.wait(t)
 
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
@@ -192,5 +236,4 @@ func TestIssuerStopsCleanlyWhenIdle(t *testing.T) {
 	if last := lines[len(lines)-1]; !strings.HasSuffix(last, "INFO issuer server is down") {
 		t.Errorf("output is %q, want it to end with the issuer server is down", lines)
 	}
-	requirePortReusable(t, issuer.addr)
 }

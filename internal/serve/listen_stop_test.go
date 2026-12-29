@@ -77,19 +77,30 @@ func requireStopError(t *testing.T, err error, addr string, want error) {
 	}
 }
 
-func requireNoPortLeft(t *testing.T, use func(addr string)) {
-	t.Helper()
-	var last error
-	for range 3 {
-		addr := freeAddr(t)
-		use(addr)
-		var listener net.Listener
-		if listener, last = net.Listen("tcp", addr); last == nil {
-			listener.Close()
-			return
+func ownPorts() map[int]bool {
+	ports := make(map[int]bool)
+	for fd := range 256 {
+		addr, err := syscall.Getsockname(fd)
+		if err != nil {
+			continue
+		}
+		switch addr := addr.(type) {
+		case *syscall.SockaddrInet4:
+			ports[addr.Port] = true
+		case *syscall.SockaddrInet6:
+			ports[addr.Port] = true
 		}
 	}
-	t.Fatalf("the port stays open: %v", last)
+	return ports
+}
+
+func requireNoPortLeft(t *testing.T, before map[int]bool) {
+	t.Helper()
+	for port := range ownPorts() {
+		if !before[port] {
+			t.Fatalf("port %d stays open after a stop", port)
+		}
+	}
 }
 
 func openPort(t *testing.T, ctx context.Context) (*http.Server, net.Listener) {
@@ -195,18 +206,20 @@ func TestListenWithAnEndedContextLeavesNoPortOpen(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name+", free port", func(t *testing.T) {
-			requireNoPortLeft(t, func(addr string) {
-				listener, err := Listen(tt.ctx, &http.Server{Addr: addr})
+			server := &http.Server{Addr: "127.0.0.1:0"}
+			before := ownPorts()
+			for range 1000 {
+				listener, err := Listen(tt.ctx, server)
 				if listener != nil {
-					t.Errorf("Listen() listener = %v, want nil after a stop", listener)
+					t.Fatalf("Listen() listener = %v, want nil after a stop", listener)
 				}
-				requireStopError(t, err, addr, tt.want)
-			})
-			requireNoPortLeft(t, func(addr string) {
-				if err := Run(tt.ctx, &http.Server{Addr: addr}, time.Second); err != nil {
-					t.Errorf("Run() = %v, want nil after a stop", err)
-				}
-			})
+				requireStopError(t, err, server.Addr, tt.want)
+				requireNoPortLeft(t, before)
+			}
+			if err := Run(tt.ctx, server, time.Second); err != nil {
+				t.Errorf("Run() = %v, want nil after a stop", err)
+			}
+			requireNoPortLeft(t, before)
 		})
 		t.Run(tt.name+", taken port", func(t *testing.T) {
 			addr := takePort(t)
@@ -219,31 +232,42 @@ func TestListenWithAnEndedContextLeavesNoPortOpen(t *testing.T) {
 	}
 }
 
+func TestTheCheckForAnOpenPortSeesOne(t *testing.T) {
+	before := ownPorts()
+	_, listener := openPort(t, context.Background())
+	port := listener.Addr().(*net.TCPAddr).Port
+	if before[port] || !ownPorts()[port] {
+		t.Fatalf("port %d: seen before it opened = %t, seen while open = %t", port, before[port], ownPorts()[port])
+	}
+	listener.Close()
+	if ownPorts()[port] {
+		t.Fatalf("port %d is seen after it closed", port)
+	}
+}
+
 func TestStopAtTheMomentThePortOpensLeavesNoPortOpen(t *testing.T) {
-	requireNoPortLeft(t, func(addr string) {
-		for i := range 300 {
-			ctx, cancel := context.WithCancel(context.Background())
-			go func() {
-				for range i % 30 {
-					runtime.Gosched()
-				}
-				cancel()
-			}()
-			listener, err := Listen(ctx, &http.Server{Addr: addr})
-			switch {
-			case err == nil:
-				listener.Close()
-			case errors.Is(err, syscall.EADDRINUSE):
-				return
-			default:
-				requireStopError(t, err, addr, context.Canceled)
-				if listener != nil {
-					t.Fatalf("Listen() listener = %v, want nil with an error", listener)
-				}
+	server := &http.Server{Addr: "127.0.0.1:0"}
+	before := ownPorts()
+	for i := range 1000 {
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			for range i % 30 {
+				runtime.Gosched()
 			}
-			<-ctx.Done()
+			cancel()
+		}()
+		listener, err := Listen(ctx, server)
+		if err == nil {
+			listener.Close()
+		} else {
+			requireStopError(t, err, server.Addr, context.Canceled)
+			if listener != nil {
+				t.Fatalf("Listen() listener = %v, want nil with an error", listener)
+			}
 		}
-	})
+		requireNoPortLeft(t, before)
+		<-ctx.Done()
+	}
 }
 
 func TestListenReportsATakenPortWhileItsContextIsAlive(t *testing.T) {
