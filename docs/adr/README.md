@@ -305,6 +305,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0244 | [An open breaker whose time is over shows no time](0244-an-open-breaker-whose-time-is-over-shows-no-time.md) | Accepted | 2026-12-29 |
 | 0246 | [The Gate page's countdown may go up when an answer arrives late](0246-the-gate-pages-countdown-may-go-up-when-an-answer-arrives-late.md) | Accepted | 2026-12-29 |
 | 0247 | [A newer gap without a line in between replaces the older one](0247-a-newer-gap-without-a-line-in-between-replaces-the-older-one.md) | Accepted | 2026-12-29 |
+| 0248 | [The row about missing lines drops off with the line below it](0248-the-row-about-missing-lines-drops-off-with-the-line-below-it.md) | Accepted | 2026-12-29 |
 
 ## infra
 
