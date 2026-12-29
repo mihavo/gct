@@ -48,7 +48,7 @@ A dashed row between two lines says that something is missing at that place.
 | 120 lines are missing | The page was away for too long, or your browser was too slow, and the tailer no longer has these lines. It keeps only the newest 2,000. |
 | The tailer was restarted, lines may be missing | The tailer has started again since the line above. It doesn't know how many lines were written while it was down. |
 
-An interruption without a dashed row lost nothing.
+An interruption that lost nothing leaves no dashed row.
 
 The page keeps the newest 2,000 lines, and a dashed row doesn't count as one. The row drops off together with the line below it. If the page missed more lines than the tailer keeps, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
 
