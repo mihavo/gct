@@ -218,15 +218,19 @@ func TestStatusPortServesOnlyItsStatus(t *testing.T) {
 func TestStatusRequestsLeaveNothingInTheLog(t *testing.T) {
 	u := healthUpstream(t, http.StatusOK)
 	routes := []config.RoutesConfig{healthRoute("orders", u)}
-	for i := range 10_000 {
+	for i := range 200 {
 		routes = append(routes, healthRoute(fmt.Sprintf("route-%d", i), u))
 	}
 	log := captureDefaultLog(t)
 	_, table := newBreakerGate(t, routes...)
 	status := newStatusHandler(table, mustHealthPoller(t, config.GateConfig{Routes: routes}), limiterConfig(1, 1, time.Second))
 	srv := httptest.NewUnstartedServer(nil)
-	written := make(chan error, 1)
+	arrived, written := make(chan struct{}, 1), make(chan error, 1)
 	server := newStatusServer(config.ServerConfig{Port: 9092}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Test-Reader") == "leaves" {
+			arrived <- struct{}{}
+			<-r.Context().Done()
+		}
 		recorder := &writeRecorder{ResponseWriter: w}
 		status.ServeHTTP(recorder, r)
 		written <- recorder.err
@@ -261,10 +265,8 @@ func TestStatusRequestsLeaveNothingInTheLog(t *testing.T) {
 		t.Fatalf("writing a whole answer: %v", err)
 	}
 
-	leaves := open(request)
-	if _, err := io.ReadFull(leaves, make([]byte, 100)); err != nil {
-		t.Fatalf("reading the start: %v", err)
-	}
+	leaves := open("GET /routes HTTP/1.1\r\nHost: gate\r\nTest-Reader: leaves\r\n\r\n")
+	<-arrived
 	_ = leaves.SetLinger(0)
 	leaves.Close()
 	if err := <-written; err == nil {
