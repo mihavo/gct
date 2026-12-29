@@ -213,6 +213,7 @@ The log tailer.
 | 0218 | [The tailer sends a sign of life every two seconds](0218-the-tailer-sends-a-sign-of-life-every-two-seconds.md) | Accepted | 2026-12-29 |
 | 0221 | [The tailer sends a line's source and text, and the page parses it](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md) | Accepted | 2026-12-29 |
 | 0229 | [A server block without a port stops the start of the gate and the tailer](0229-a-server-block-without-a-port-stops-the-start-of-the-gate-and-the-tailer.md) | Accepted | 2026-12-29 |
+| 0245 | [The tailer ends a connection that takes nothing for ten minutes](0245-the-tailer-ends-a-connection-that-takes-nothing-for-ten-minutes.md) | Accepted | 2026-12-29 |
 
 ## dashboard
 
