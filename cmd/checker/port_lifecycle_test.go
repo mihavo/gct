@@ -30,6 +30,7 @@ func TestPortLifecycleHelperProcess(t *testing.T) {
 	if err != nil {
 		return
 	}
+	go exitWithTheParent()
 	go reportOwnPort(port, os.NewFile(3, "reports"))
 	main()
 	os.Exit(0)
@@ -98,6 +99,9 @@ func startPortProcess(t *testing.T, port int, env []string) *portProcess {
 	p.cmd.Env = append([]string{portLifecycleEnv + "=" + strconv.Itoa(port), "LOG_FILE="}, env...)
 	p.cmd.Stdout = &p.output
 	p.cmd.Stderr = &p.output
+	if _, err := p.cmd.StdinPipe(); err != nil {
+		t.Fatalf("creating a pipe: %v", err)
+	}
 	if err := p.cmd.Start(); err != nil {
 		t.Fatalf("starting the program: %v", err)
 	}

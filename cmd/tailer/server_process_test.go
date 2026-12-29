@@ -30,6 +30,7 @@ func TestServerHelperProcess(t *testing.T) {
 	if os.Getenv(serverHelperEnv) != "1" {
 		return
 	}
+	go exitWithTheParent()
 	if os.Getenv(hangingLookupEnv) == "1" {
 		started := sync.OnceFunc(func() { fmt.Fprintln(os.Stderr, lookupStarted) })
 		net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -84,6 +85,9 @@ func startTailer(t *testing.T, server string, env ...string) *tailerProcess {
 	p.cmd.Env = append([]string{serverHelperEnv + "=1", "TAILER_CONFIG_PATH=" + configPath}, env...)
 	p.cmd.Stdout = &p.stdout
 	p.cmd.Stderr = &p.stderr
+	if _, err := p.cmd.StdinPipe(); err != nil {
+		t.Fatalf("creating a pipe: %v", err)
+	}
 	if err := p.cmd.Start(); err != nil {
 		t.Fatalf("starting the program: %v", err)
 	}

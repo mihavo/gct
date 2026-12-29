@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -19,8 +20,14 @@ func TestStartupHelperProcess(t *testing.T) {
 	if os.Getenv(startupHelperEnv) != "1" {
 		return
 	}
+	go exitWithTheParent()
 	slog.SetLogLoggerLevel(slog.LevelDebug)
 	main()
+}
+
+func exitWithTheParent() {
+	_, _ = io.Copy(io.Discard, os.Stdin)
+	os.Exit(3)
 }
 
 func runStartup(t *testing.T, env ...string) (int, string) {
@@ -30,6 +37,9 @@ func runStartup(t *testing.T, env ...string) (int, string) {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStartupHelperProcess$")
 	cmd.Dir = t.TempDir()
 	cmd.Env = append([]string{startupHelperEnv + "=1", "LOG_FILE="}, env...)
+	if _, err := cmd.StdinPipe(); err != nil {
+		t.Fatalf("creating a pipe: %v", err)
+	}
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("the program did not stop by itself, output:\n%s", out)
