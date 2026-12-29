@@ -12,14 +12,16 @@ import {
 import { useSelectedTarget } from "@/checker/useSelectedTarget"
 import { useTargets } from "@/checker/useTargets"
 import { ClockIcon } from "@/components/icons"
+import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
+import type { PageProps } from "@/pages"
 
-export function CheckerPage() {
+export function CheckerPage({ opened }: PageProps) {
   const state = useTargets()
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
   const targets = rows?.received.answer.targets ?? []
-  const [selected, select] = useSelectedTarget(targets)
+  const [selected, select] = useSelectedTarget(opened, rows?.received)
 
   function when(time: number) {
     if (!rows || rows.old) {
@@ -30,29 +32,30 @@ export function CheckerPage() {
   }
 
   return (
-    <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs dark:shadow-none">
-      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b pr-2.5 pl-4">
-        <h1 className="text-[0.875rem]/[1.125rem] font-semibold">Checker</h1>
-        {state.name === "unreachable" && (
-          <Badge size="pill" render={<p role="alert" />}>
-            Can't reach the checker
-          </Badge>
-        )}
-        {state.name === "loading" && (
-          <Badge size="pill" render={<p />}>
-            Loading targets
-          </Badge>
-        )}
-        {rows && <Summary {...rows} />}
-        {state.name !== "loading" && (
-          <LatestResult old={rows?.old} latest={rows?.latest} when={when} />
-        )}
-      </header>
+    <PagePanel
+      name="Checker"
+      header={
+        <>
+          {state.name === "unreachable" && (
+            <Badge size="pill" render={<p role="alert" />}>
+              Can't reach the checker
+            </Badge>
+          )}
+          {state.name === "loading" && (
+            <Badge size="pill" render={<p />}>
+              Loading targets
+            </Badge>
+          )}
+          {rows && <Summary {...rows} />}
+          {state.name !== "loading" && (
+            <LatestResult old={rows?.old} latest={rows?.latest} when={when} />
+          )}
+        </>
+      }
+    >
       <Banner state={state} />
       {state.name === "unreachable" && (
-        <p className="flex flex-1 items-center justify-center bg-quiet text-base font-semibold">
-          No results to show
-        </p>
+        <NothingToShow>No results to show</NothingToShow>
       )}
       {rows && (
         <div className="flex min-h-0 flex-1">
@@ -76,7 +79,7 @@ export function CheckerPage() {
           </div>
         </div>
       )}
-    </main>
+    </PagePanel>
   )
 }
 
