@@ -112,7 +112,7 @@ The tailer sends everything it has, without `missing`, when the `id` is from an 
 
 A connection that reads slowly holds up neither the printed stream nor other connections. When it falls more than 2,000 lines behind, it gets `missing` between two lines and continues with the oldest line in memory.
 
-The tailer ends a connection when no data can be sent on it for 10 minutes. The operating system can report progress only after several hundred KB, so a connection that reads less than about 1 KB a second can be ended too.
+The tailer ends a connection when no data can be sent on it for 10 minutes. The operating system reports progress only in steps of several hundred KB or more, so a connection that reads very slowly can be ended too. On macOS, that is one that reads less than about 1 KB a second.
 
 Any other path answers `404`, and any other method `405`.
 
