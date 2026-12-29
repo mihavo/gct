@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,5 +190,47 @@ targets:
 	}
 	if n := hits.Load(); n != 0 {
 		t.Errorf("the checker sent %d target probes, want none", n)
+	}
+}
+
+func TestStartupKeepsATargetURLOutOfAConfigError(t *testing.T) {
+	const password = "probe-password"
+	target := url.URL{Scheme: "http", User: url.UserPassword("probe-user", password), Host: "localhost:8081"}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.yml")
+	content := "targets:\n  - name: []\n    url: \"" + target.String() + "\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+	want := "loading checker config: parsing " + path + ": [2:11] cannot unmarshal "
+
+	for _, tt := range []struct{ name, logFile string }{
+		{"without LOG_FILE", ""},
+		{"with LOG_FILE", filepath.Join(dir, "checker.log")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			code, output := runStartup(t, "CHECKER_CONFIG_PATH="+path, "LOG_FILE="+tt.logFile)
+
+			if code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			log := output
+			if tt.logFile != "" {
+				data, err := os.ReadFile(tt.logFile)
+				if err != nil {
+					t.Fatalf("reading the log file: %v", err)
+				}
+				log = string(data)
+				if output != "" {
+					t.Errorf("output = %q, want none with LOG_FILE set", output)
+				}
+			}
+			if n := strings.Count(log, "\n"); n != 1 || !strings.Contains(log, want) {
+				t.Errorf("log is %q, want one line with %q", log, want)
+			}
+			if strings.Contains(output+log, password) {
+				t.Errorf("the target URL's password was printed:\n%s%s", output, log)
+			}
+		})
 	}
 }

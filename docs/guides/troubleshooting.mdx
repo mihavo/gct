@@ -85,7 +85,8 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | Message contains | Fix |
 | --- | --- |
 | `no such file or directory` | The config file isn't at that path. Set the program's `CONFIG_PATH` variable. For `opening log file`, create the directory. |
-| `cannot unmarshal` | A value has the wrong type. The message shows the line. Durations need a unit, such as `2s`. |
+| `cannot unmarshal`, `was used where` | A value has the wrong type. `[5:11]` in the message means line 5, column 11. Durations need a unit, such as `2s`. The message doesn't quote the file, because a line near the mistake could hold a password. |
+| `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
 | `address already in use` | Another program uses the port. Stop it, or change `server.port`. |
 
