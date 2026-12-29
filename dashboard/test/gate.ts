@@ -353,15 +353,15 @@ export function readGate() {
 
   if (!list()) {
     expect([rows, summary]).toEqual([[], undefined])
-    expect([header.updated, header.lastAnswerAt]).toEqual([undefined, undefined])
+    expect(header.updated).toBeUndefined()
     expect([header.loading, header.unreachable].toSorted()).toEqual([
       false,
       true,
     ])
-    expect([nothing, header.noAnswer]).toEqual([
-      header.unreachable,
-      header.unreachable,
-    ])
+    expect(nothing).toBe(header.unreachable)
+    expect(
+      [header.noAnswer, header.lastAnswerAt !== undefined].filter(Boolean)
+    ).toHaveLength(header.unreachable ? 1 : 0)
     return state
   }
 
@@ -427,10 +427,15 @@ export function expectUnreachableWithRows() {
   return page
 }
 
-export function expectNoRows() {
+export function expectNoRows(lastAnswerAt?: string) {
   const page = readGate()
-  expect(page.unreachable).toBe(true)
-  expect(page.rows).toEqual([])
+  expect(page).toMatchObject({
+    unreachable: true,
+    loading: false,
+    noAnswer: lastAnswerAt === undefined,
+    rows: [],
+  })
+  expect(page.lastAnswerAt).toBe(lastAnswerAt)
 }
 
 export function expectLoading() {

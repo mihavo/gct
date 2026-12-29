@@ -1,5 +1,6 @@
+import { screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, test } from "vitest"
-import { hideTab } from "./dashboard"
+import { advance, hideTab } from "./dashboard"
 import {
   adrExample,
   classesIn,
@@ -13,6 +14,7 @@ import {
   mixed,
   mixedInOrder,
   names,
+  never,
   openGate,
   readGate,
   route,
@@ -162,6 +164,47 @@ describe("the shapes", () => {
     expect(look("a")[1]).not.toBe(lost)
   })
 
+  function healthOf(name: string) {
+    return row(name).closest("li")!.querySelectorAll("svg")[1]
+  }
+
+  test("are a dashed ring for no target, yellow while it is current", async () => {
+    const { next } = await openGate([kinds["forwarded without a target"]("a")])
+    const ring = () => {
+      const [circle, ...others] = healthOf("a").children
+      expect([circle.tagName, others]).toEqual(["circle", []])
+      expect(circle.getAttribute("stroke-dasharray")).toMatch(/\d/)
+      return circle.getAttribute("class")
+    }
+    expect(ring()).toBe("stroke-unknown")
+    await next(failure)
+    expect(ring()).toBe("stroke-muted-foreground")
+  })
+
+  test("are a short grey line for a checker that isn't used", async () => {
+    const { next } = await openGate(() =>
+      gateReply([kinds["forwarded with unknown health"]("a")], {
+        checker: "not_used",
+      })
+    )
+    for (const answer of [failure, failure]) {
+      const [line, ...others] = healthOf("a").children
+      expect([line.tagName, others]).toEqual(["path", []])
+      expect(line.getAttribute("d")).toMatch(/^M[\d.]+ [\d.]+h[1-7]$/)
+      expect(line.getAttribute("class")).toBe("stroke-muted-foreground")
+      await next(answer)
+    }
+  })
+
+  test("are yellow for the open breaker of a route that is ready to test", async () => {
+    await openGate([kinds["ready to test"]("a"), kinds["breaker open"]("b")])
+    const breaker = (name: string) =>
+      row(name).closest("li")!.lastElementChild!.className
+    expect(breaker("a")).toMatch(/\btext-unknown\b/)
+    expect(breaker("a")).not.toMatch(/destructive/)
+    expect(breaker("b")).toMatch(/\btext-destructive-text\b/)
+  })
+
   test("are red only for a route that is turned away", async () => {
     await openGate(kindNames.map((kind) => kinds[kind](kind)))
     for (const kind of kindNames) {
@@ -267,6 +310,75 @@ describe("the handling", () => {
       expect(expectCurrent().rows[0].handling).toBe("Turned away: breaker open")
       await page.next([ending])
     }
+  })
+})
+
+describe("the exact words", () => {
+  const main = () => screen.getByRole("main").textContent
+  const unknown = kinds["forwarded with unknown health"]("orders")
+
+  test.each<[string, string, string, () => Response]>([
+    [
+      "a route that is forwarded",
+      "1 route is forwarding requests|Forwarded|healthy|closed, 0 of 5",
+      "1 route was forwarding requests|Was forwarded|was healthy|was closed, 0 of 5",
+      () => gateReply([kinds.forwarded("orders")]),
+    ],
+    [
+      "an unhealthy route",
+      "1 of 1 route is turning requests away|Turned away: unhealthy|unhealthy|half-open",
+      "1 of 1 route was turning requests away|Was turned away: unhealthy|was unhealthy|was half-open",
+      () => gateReply([kinds["unhealthy with a half-open breaker"]("orders")]),
+    ],
+    [
+      "a route that is ready to test",
+      "No routes are turning requests away|Ready to test|healthy|open",
+      "No routes were turning requests away|Was ready to test|was healthy|was open",
+      () => gateReply([kinds["ready to test"]("orders")]),
+    ],
+    [
+      "a lost checker",
+      "Forwarding|unknown",
+      "Were forwarding|was unknown",
+      () => gateReply([unknown], { checker: "lost" }),
+    ],
+    [
+      "a checker that isn't used",
+      "Forwarding|not used",
+      "Were forwarding|was not used",
+      () => gateReply([unknown], { checker: "not_used" }),
+    ],
+    [
+      "a route without a target",
+      "Forwarding|no target",
+      "Were forwarding|had no target",
+      () => gateReply([kinds["forwarded without a target"]("orders")]),
+    ],
+  ])("for %s are %j and, when old, %j", async (_, now, before, answer) => {
+    const { next } = await openGate(answer)
+    const shown = within(screen.getByRole("main"))
+    now.split("|").forEach((text) => shown.getByText(text))
+    expect(main()).not.toMatch(/\b(was|were|had)\b/i)
+
+    await next(failure)
+    before.split("|").forEach((text) => shown.getByText(text))
+    shown.getByText("Can't reach the gate")
+    shown.getByText("Last answer at 14:02:19")
+  })
+
+  test("without rows are these", async () => {
+    const { next } = await openGate(never)
+    expect(main()).toBe("GateLoading routes")
+    await advance(5000)
+    expect(main()).toBe(
+      "GateCan't reach the gateNo answer receivedNo routes to show"
+    )
+    await next([])
+    expect(main()).toBe("GateNo routesUpdated nowRouteHealthBreaker")
+    await next(failure)
+    expect(main()).toBe(
+      "GateCan't reach the gateLast answer at 14:02:19No routes to show"
+    )
   })
 })
 

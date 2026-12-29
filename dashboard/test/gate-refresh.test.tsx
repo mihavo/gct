@@ -102,12 +102,15 @@ describe("the Gate page", () => {
     expectCurrent()
   })
 
-  test("says that the gate can't be reached after an answer without routes", async () => {
-    const { next } = await openGate([])
-    expect(readGate().unreachable).toBe(false)
+  test("says that it got no answer until there was a valid one", async () => {
+    const { next } = await openGate(failure)
+    expectNoRows()
+    await next(() => gateReply([], { checker: "gone" }))
+    expectNoRows()
+    await next([])
+    expectCurrent()
     await next(failure)
-    const { unreachable, rows } = readGate()
-    expect([unreachable, rows]).toEqual([true, []])
+    expectNoRows("14:02:19")
   })
 
   test("doesn't let one failure and an answer mix", async () => {
@@ -118,6 +121,90 @@ describe("the Gate page", () => {
       await next(mixed)
       expectCurrent()
     }
+  })
+})
+
+describe("an answer without routes", () => {
+  const empty = (now = "2026-12-29T14:02:19Z") => () => gateReply([], { now })
+
+  test("is current like any other", async () => {
+    await openGate(empty())
+    expect(expectCurrent()).toMatchObject({ rows: [], updated: "now" })
+    await advance(1000)
+    expect(expectCurrent().updated).toBe("1s ago")
+  })
+
+  test("keeps its time through one failure and many", async () => {
+    const { next } = await openGate(empty())
+    for (const answer of [failure, () => gateReply("none"), failure, failure]) {
+      await next(answer)
+      expectNoRows("14:02:19")
+    }
+    await advance(forever)
+    expectNoRows("14:02:19")
+  })
+
+  test("keeps the time of the latest one", async () => {
+    const { next } = await openGate(mixed)
+    await next(empty("2026-12-29T14:02:21Z"))
+    await next(empty("2026-12-29T14:02:23Z"))
+    await next(failure)
+    expectNoRows("14:02:23")
+  })
+
+  test("keeps its time in the browser's time zone", async () => {
+    setTimeZone("Asia/Kolkata")
+    const { next } = await openGate(empty())
+    vi.setSystemTime("1970-01-01")
+    await next(failure)
+    expectNoRows("19:32:19")
+  })
+
+  test("keeps its time when the next one takes too long", async () => {
+    const page = await openGate(empty())
+    page.slowServerBy(forever)
+    await advance(6999)
+    expect(expectCurrent().unreachable).toBe(false)
+    await advance(1)
+    expectNoRows("14:02:19")
+  })
+
+  test.each(["the tab was hidden", "another page was open"])(
+    "keeps its time after %s",
+    async (how) => {
+      const leave = () =>
+        how === "the tab was hidden" ? hideTab() : openPage("Checker")
+      const comeBack = () =>
+        how === "the tab was hidden" ? showTab() : openPage("Gate")
+      const page = await openGate(empty())
+      page.prepare(never)
+      await leave()
+      await advance(10_000)
+      await comeBack()
+      expectLoading()
+      await advance(5000)
+      expectNoRows("14:02:19")
+
+      await leave()
+      await advance(10_000)
+      await comeBack()
+      expectNoRows("14:02:19")
+      page.prepare(empty("2026-12-29T14:03:00Z"))
+      await advance(2000)
+      expect(expectCurrent().rows).toEqual([])
+    }
+  )
+
+  test("gives way to one with routes, whose time and rows then stay", async () => {
+    const { next } = await openGate(empty())
+    await next(failure)
+    await next(() => gateReply(mixed, { now: "2026-12-29T14:02:23Z" }))
+    expect(expectCurrent().updated).toBe("now")
+    await next(failure)
+    expect(expectUnreachableWithRows()).toMatchObject({
+      lastAnswerAt: "14:02:23",
+      selected: "auth",
+    })
   })
 })
 
