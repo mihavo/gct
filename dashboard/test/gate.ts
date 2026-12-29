@@ -156,9 +156,18 @@ export const words = {
     "no target": "had no target",
     "not used": "was not used",
   } as Record<string, string>,
-  breakerReadyToTest: "open",
-  oldBreaker: (breaker: string) => `was ${breaker}`,
+  banner: "Can't reach the gate Last answer from ",
+  strip: "No recent health from the checker. Requests are forwarded",
 }
+
+const breakerNow = /^(closed, \d+ of \d+|half-open|open)$/
+const breakerWithTimeLeft = /^(open), (.+ left)$/
+const breakerBefore = /^was (closed, \d+ of \d+|half-open)$/
+const openBefore = /^was (open), opened at (\d\d:\d\d:\d\d)$/
+const below60 = "(?:[1-9]|[1-5]\\d)"
+const timeLeft = new RegExp(
+  `^(?:less than 1s|[1-9]\\d*h(?: ${below60}m)?(?: ${below60}s)?|${below60}m(?: ${below60}s)?|${below60}s) left$`
+)
 
 const handlings = [
   "Forwarded",
@@ -180,6 +189,22 @@ function presentOf(text: string, all: string[], past: (text: string) => string) 
   const before = all.find((word) => past(word) === text)
   expect(before, `"${text}" is no text of the page`).toBeDefined()
   return { text: before!, old: true }
+}
+
+function readBreaker(text: string) {
+  const now = breakerNow.exec(text) ?? breakerWithTimeLeft.exec(text)
+  const before = breakerBefore.exec(text) ?? openBefore.exec(text)
+  expect(now ?? before, `"${text}" is no breaker`).not.toBeNull()
+  const [, breaker, time] = (now ?? before)!
+  if (now && time) {
+    expect(time).toMatch(timeLeft)
+  }
+  return {
+    breaker,
+    old: !now,
+    left: now ? time : undefined,
+    openedAt: now ? undefined : time,
+  }
 }
 
 function main() {
@@ -238,18 +263,16 @@ function readRow(button: HTMLButtonElement) {
     Object.keys(words.oldHealth),
     (word) => words.oldHealth[word]
   )
-  const state =
-    /(closed, \d+ of \d+|half-open|open)$/.exec(breakerText)?.[0] ??
-    [words.breakerReadyToTest].find((text) => breakerText.endsWith(text))
-  expect(state, `"${breakerText}" is no breaker`).toBeDefined()
-  const breakerSaid = presentOf(breakerText, [state!], words.oldBreaker)
+  const breakerSaid = readBreaker(breakerText)
   expect([healthSaid.old, breakerSaid.old]).toEqual([said.old, said.old])
   return {
     name,
     prefix,
     handling: said.text,
     health: healthSaid.text,
-    breaker: breakerSaid.text,
+    breaker: breakerSaid.breaker,
+    left: breakerSaid.left,
+    openedAt: breakerSaid.openedAt,
     old: said.old,
   }
 }
@@ -309,9 +332,21 @@ function readHeader() {
     .queryAllByRole("alert")
     .map((alert) => alert.textContent ?? "")
   expect(alerts.length).toBeLessThanOrEqual(1)
-  if (alerts[0]) {
-    expect(alerts[0]).toContain(words.unreachable)
+  const inHeader = texts.includes(words.unreachable)
+  const banner = inHeader ? undefined : alerts[0]
+  if (inHeader) {
+    expect(alerts).toEqual([words.unreachable])
   }
+  if (banner !== undefined) {
+    expect(banner).toMatch(
+      /^Can't reach the gate Last answer from [A-Z][a-z]{2} \d{1,2}, \d\d:\d\d:\d\d$/
+    )
+  }
+  const strips = screen
+    .queryAllByRole("status")
+    .map((status) => status.textContent ?? "")
+    .filter((text) => text !== "")
+  expect([[], [words.strip]]).toContainEqual(strips)
   const summary = parts.find(
     ({ textContent }) =>
       textContent === words.noRoutes ||
@@ -319,6 +354,8 @@ function readHeader() {
   )
   return {
     unreachable: alerts.length > 0,
+    banner: banner?.slice(words.banner.length),
+    strip: strips.length > 0,
     loading: texts.includes(words.loading),
     summary,
     updated: texts.find((text) => text.startsWith("Updated "))?.slice(8),
@@ -349,7 +386,10 @@ export function readGate() {
     selected: selected[0]?.textContent ?? undefined,
     old: rows.some(({ old }) => old),
   }
-  expect(main().textContent).not.toMatch(/\bleft\b/)
+  const text = main().textContent ?? ""
+  const counting = rows.filter(({ left }) => left !== undefined)
+  expect(text.match(/\d[hms] left/g) ?? []).toHaveLength(counting.length)
+  expect(counting.map(({ handling }) => handling)).not.toContain("Ready to test")
 
   if (!list()) {
     expect([rows, summary]).toEqual([[], undefined])
@@ -359,6 +399,7 @@ export function readGate() {
       true,
     ])
     expect(nothing).toBe(header.unreachable)
+    expect([header.banner, header.strip]).toEqual([undefined, false])
     expect(
       [header.noAnswer, header.lastAnswerAt !== undefined].filter(Boolean)
     ).toHaveLength(header.unreachable ? 1 : 0)
@@ -370,12 +411,18 @@ export function readGate() {
   expect(rows.filter((row) => row.old !== old)).toEqual([])
   expect(state.summary).toBe(expectedSummary(rows, old))
   if (old) {
+    expect([counting, header.strip]).toEqual([[], false])
+    expect(header.banner !== undefined).toBe(header.unreachable)
+    expect(header.banner?.slice(-8) ?? header.lastAnswerAt).toBe(
+      header.lastAnswerAt
+    )
     expect(header.updated).toBeUndefined()
     expect(header.lastAnswerAt).toMatch(/^\d\d:\d\d:\d\d$/)
     expect(classesIn(list()!)).not.toMatch(loudColor)
     expect(classesIn(summary!)).not.toMatch(loudColor)
   } else {
     expect(header.unreachable).toBe(false)
+    expect(text).not.toMatch(/\d\d:\d\d/)
     expect(header.lastAnswerAt).toBeUndefined()
     expect(header.updated).toMatch(/^(now|\d+[smhd] ago)$/)
     expect(/destructive/.test(classesIn(summary!))).toBe(

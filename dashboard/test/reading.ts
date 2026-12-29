@@ -331,7 +331,7 @@ export function expectCurrent() {
   ).toEqual([])
   expect(page.alert).toBe("")
   expect(page.groups.join()).not.toMatch(/\b(needed|were)\b/i)
-  expect(document.body.textContent).not.toMatch(/\d\d:\d\d/)
+  expect(screen.getByRole("main").textContent).not.toMatch(/\d\d:\d\d/)
   return page
 }
 
@@ -353,7 +353,7 @@ export function expectOld() {
   expect(page.summary).toMatch(/\b(was|were)\b/)
   expect(page.groups).not.toContain("Needs attention")
   expect(page.groups).not.toContain("Healthy")
-  expect(document.body.textContent).not.toMatch(/\bago\b/)
+  expect(screen.getByRole("main").textContent).not.toMatch(/\bago\b/)
   expect(page.latest).toMatch(/ \d\d:\d\d:\d\d$|^No results received$/)
   if (page.filter === "All" && times.length > 0) {
     const newest = times.toSorted().at(-1)!

@@ -9,7 +9,13 @@ import {
   showTab,
 } from "./dashboard"
 import * as gate from "./gate"
-import { readPage, reply, setTimeZone } from "./reading"
+import {
+  expectCurrent,
+  expectOld,
+  readPage,
+  reply,
+  setTimeZone,
+} from "./reading"
 import {
   clickWithMouse,
   failure,
@@ -123,5 +129,38 @@ describe("the Checker and the Gate page", () => {
       selected: "stock",
       groups: [{ title: "Forwarding", names: shared }],
     })
+  })
+
+  test("can both be read while the other one is hidden with its own times", async () => {
+    const { answers } = await openBoth("/gate")
+    answers.gate = () =>
+      gate.gateReply([gate.kinds["breaker open"]("orders")], {
+        checker: "lost",
+      })
+    await advance(2000)
+    expect(gate.expectCurrent()).toMatchObject({
+      strip: true,
+      rows: [{ left: "18s left" }],
+    })
+
+    await openPage("Checker")
+    expect(document.body.textContent).toContain("opened at 14:02:07")
+    expectCurrent()
+    expect(screen.queryByRole("status")).toBeNull()
+    answers.checker = failure
+    await advance(2000)
+    expect(expectOld().alert).toContain("Can't reach the checker")
+
+    await openPage("Gate")
+    expect(gate.expectCurrent()).toMatchObject({
+      unreachable: false,
+      rows: [{ left: "18s left" }],
+    })
+    answers.gate = failure
+    await advance(2000)
+    expect(gate.expectUnreachableWithRows().banner).toBe("Dec 29, 14:02:19")
+    answers.checker = () => reply()
+    await openPage("Checker")
+    expect(expectCurrent().alert).toBe("")
   })
 })
