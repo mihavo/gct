@@ -244,6 +244,8 @@ func TestOnlyGetLinesIsAnswered(t *testing.T) {
 			conn, response := r.request(tt.request + "\r\nHost: tailer\r\nContent-Length: 0\r\n\r\n")
 			if response.StatusCode != tt.status {
 				t.Errorf("%s: status = %d, want %d", tt.request, response.StatusCode, tt.status)
+				conn.Close()
+				continue
 			}
 			if tt.status == 405 && response.Header.Get("Allow") != "GET" {
 				t.Errorf("%s: Allow = %q, want GET", tt.request, response.Header.Get("Allow"))
