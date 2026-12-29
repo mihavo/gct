@@ -424,9 +424,11 @@ describe("the row about a restart", () => {
       tailer.writeTooFast(8)
       await advance(100)
 
-      expect(rows().slice(0, 2)).toEqual(linesOf(first, 1, 2))
-      expect(rows().filter((text) => text === restarted)).toHaveLength(1)
-      expect(rows().slice(-5)).toEqual(linesOf(tailer.run(), 4, 8))
+      expect(rows()).toEqual([
+        ...linesOf(first, 1, 2),
+        restarted,
+        ...linesOf(tailer.run(), 4, 8),
+      ])
     }
   )
 

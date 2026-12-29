@@ -27,10 +27,6 @@ function readRow(text: string) {
   return { run, number: Number(number) }
 }
 
-function isOneRestart(between: (number | "restart")[]) {
-  return between.filter((row) => row === "restart").length === 1
-}
-
 function findMistakes(texts: string[]) {
   const mistakes: string[] = []
   let last: { run: string; number: number } | undefined
@@ -45,7 +41,7 @@ function findMistakes(texts: string[]) {
     const skipped = row.number - (isSameRun ? last!.number : 0) - 1
     const isRight =
       last && !isSameRun
-        ? isOneRestart(between)
+        ? between.join() === "restart"
         : last
           ? between.join() === (skipped === 0 ? "" : String(skipped))
           : ["", "restart", String(skipped)].includes(between.join())
@@ -56,7 +52,7 @@ function findMistakes(texts: string[]) {
     last = row
     between = []
   }
-  if (between.length > 1 && !isOneRestart(between)) {
+  if (between.length > 1) {
     mistakes.push(`[${between.join()}] at the end`)
   }
   return mistakes
@@ -71,6 +67,14 @@ test.each(Array.from({ length: 24 }, (_, index) => index + 1))(
     let isHidden = false
     let isElsewhere = false
     const done: string[] = []
+    let shown: string[] = []
+
+    function check() {
+      const lines = rows().filter((text) => typeof readRow(text) === "object")
+      expect(findMistakes(rows()), done.join()).toEqual([])
+      expect(lines.slice(0, shown.length), done.join()).toEqual(shown)
+      shown = lines
+    }
 
     const actions: Record<string, () => unknown> = {
       write: () => tailer.write(1 + roll(4)),
@@ -105,7 +109,9 @@ test.each(Array.from({ length: 24 }, (_, index) => index + 1))(
       done.push(name)
       await actions[name]()
       await advance(roll(3) * 60)
-      expect(findMistakes(rows()), done.join()).toEqual([])
+      if (!isElsewhere) {
+        check()
+      }
       expect(tailer.openStreams().length).toBeLessThanOrEqual(1)
     }
 
@@ -123,7 +129,7 @@ test.each(Array.from({ length: 24 }, (_, index) => index + 1))(
     expect(tailer.breaksLater()).toBe(false)
     await advance(5000)
 
-    expect(findMistakes(rows()), done.join()).toEqual([])
+    check()
     expect(list()).not.toBeNull()
     expect(rows().at(-1)).toBe(`gate ${tailer.run()} ${tailer.newest()}`)
     expectLive()
