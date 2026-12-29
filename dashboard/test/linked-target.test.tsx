@@ -1,4 +1,4 @@
-import { cleanup } from "@testing-library/react"
+import { cleanup, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import {
   advance,
@@ -313,5 +313,106 @@ describe("a remembered filter", () => {
       selected: "stock",
     })
     showAll()
+  })
+})
+
+describe("an empty target in the address", () => {
+  const empty = [
+    "/checker?target=",
+    "/checker?target",
+    "/?target=",
+    "/checker?x=1&target=&y=2",
+  ]
+
+  test.each(empty)("counts as no name when %s is loaded", async (address) => {
+    const { next } = await open(address, [...mixed, target("")])
+    expect(expectCurrent()).toMatchObject({ selected: first, filter: "All" })
+
+    await next([target(""), target("aaa", "unhealthy", "FAIL"), ...mixed])
+    expect(expectCurrent().selected).toBe(first)
+  })
+
+  test("counts as no name when the first answer is late", async () => {
+    const held = holdAnswers()
+    const { prepare } = await open("/gate")
+    prepare(() => held.program(new Request("http://checker.test")))
+    await followLink("/checker?target=")
+    screen.getByText("Loading targets")
+    expect(readPanel()).toBeUndefined()
+
+    held.requests[0].resolve(reply({ targets: [...mixed, target("")] }))
+    await advance(0)
+    expect(expectCurrent().selected).toBe(first)
+  })
+
+  test.each(empty)(
+    "keeps the remembered selection and filter when %s is followed",
+    async (address) => {
+      const { prepare } = await open("/checker", [...mixed, target("")])
+      clickWithMouse(row("carts"))
+      filterBy("unhealthy")
+      await openPage("Gate")
+      const held = holdAnswers()
+      prepare(() => held.program(new Request("http://checker.test")))
+      await followLink(address)
+
+      expect(expectOld()).toMatchObject({
+        selected: "carts",
+        filter: "unhealthy",
+      })
+      held.requests[0].resolve(
+        reply({ targets: [target(""), ...mixed.toReversed()] })
+      )
+      await advance(0)
+      expect(expectCurrent()).toMatchObject({
+        selected: "carts",
+        filter: "unhealthy",
+      })
+    }
+  )
+
+  test("keeps the selection when it is followed from the page itself", async () => {
+    const { next } = await open("/checker")
+    clickWithMouse(row("stock"))
+    await followLink("/checker?target=")
+    expect(expectCurrent().selected).toBe("stock")
+
+    await next(mixed.toReversed())
+    expect(expectCurrent().selected).toBe("stock")
+  })
+
+  test("keeps the selection when the back button leads to it", async () => {
+    await open("/checker?target=")
+    clickWithMouse(row("fraud"))
+    await openPage("Gate")
+    await goBack()
+
+    expect(window.location.search).toBe("?target=")
+    expect(expectCurrent().selected).toBe("fraud")
+  })
+
+  test("keeps a name from before that is still waited for", async () => {
+    const held = holdAnswers()
+    const { prepare } = await open("/gate")
+    prepare(() => held.program(new Request("http://checker.test")))
+    await followLink(to("stock"))
+    await openPage("Gate")
+    await followLink("/checker?target=")
+    held.requests.at(-1)!.resolve(reply({ targets: mixed }))
+    await advance(0)
+
+    expect(expectCurrent().selected).toBe("stock")
+  })
+
+  test("doesn't bring back a remembered target that is gone", async () => {
+    const { prepare } = await open("/checker")
+    clickWithMouse(row("stock"))
+    await openPage("Gate")
+    prepare(() =>
+      reply({ targets: mixed.filter(({ name }) => name !== "stock") })
+    )
+    await followLink("/checker?target=")
+
+    expect(expectCurrent().selected).toBe(first)
   })
 })

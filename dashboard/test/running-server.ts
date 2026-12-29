@@ -93,6 +93,18 @@ function whenClosed(emitter: EventEmitter) {
   })
 }
 
+export async function askRaw(port: number, target: string) {
+  const { socket, closed } = await openConnection(
+    port,
+    `GET ${target} HTTP/1.1\r\nHost: dashboard\r\nConnection: close\r\n\r\n`
+  )
+  const chunks: Buffer[] = []
+  socket.on("data", (chunk: Buffer) => chunks.push(chunk))
+  await closed
+  const answer = Buffer.concat(chunks).toString()
+  return { status: Number(/^HTTP\/1\.1 (\d{3}) /.exec(answer)?.[1]), answer }
+}
+
 export type Asked = {
   request: IncomingMessage
   response: ServerResponse
@@ -160,13 +172,16 @@ export async function ask(port: number, target: string, options: Options = {}) {
   const [response] = (await once(send(port, target, options), "response")) as [
     IncomingMessage,
   ]
-  let body = ""
+  const chunks: Buffer[] = []
   for await (const chunk of response) {
-    body += chunk
+    chunks.push(chunk)
   }
+  const bytes = Buffer.concat(chunks)
+  const body = bytes.toString()
   return {
     status: response.statusCode,
     headers: response.headers,
+    bytes,
     body,
     raw: response.rawHeaders.join("\n") + body,
   }
