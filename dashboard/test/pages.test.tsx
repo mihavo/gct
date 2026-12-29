@@ -334,6 +334,18 @@ describe("coming back to the Checker page", () => {
     expect(names()).toEqual(["auth", "carts"])
   })
 
+  test("leaves the list scrolled to where it was", async () => {
+    await open("/", () => reply({ targets: mixed }))
+    const list = screen.getByRole("region", { name: "Targets" })
+    list.scrollTop = 120
+    await openPage("Gate")
+    await openPage("Checker")
+    await advance(2000)
+
+    expect(screen.getByRole("region", { name: "Targets" })).toBe(list)
+    expect(list.scrollTop).toBe(120)
+  })
+
   test("picks the first target when the selected one is gone", async () => {
     const { answers } = await open("/", () => reply({ targets: mixed }))
     clickWithMouse(row("stock"))

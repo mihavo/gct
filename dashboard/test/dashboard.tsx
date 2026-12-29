@@ -227,7 +227,9 @@ export function holdStreams() {
 
 export async function openPage(name: string) {
   const navigation = screen.getByRole("navigation", { name: "Pages" })
-  fireEvent.click(within(navigation).getByRole("link", { name }))
+  if (fireEvent.click(within(navigation).getByRole("link", { name }))) {
+    throw new Error(`the link to ${name} loads the document again`)
+  }
   await advance(0)
 }
 
