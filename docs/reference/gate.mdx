@@ -68,6 +68,14 @@ Absolute `http` or `https` URL, such as `http://localhost:9091`. Base URL of a c
 
 Duration. Default `2s`. How often the gate asks the checker for [health](/learn/checking#health-in-the-gate), and how long it waits for each answer. `0s` means the default. A negative value stops the gate from starting, even without `checker_url`.
 
+### `status_server.port`
+
+Whole number, 1 to 65535. Required with a `status_server` block. The gate serves its [status](#status) on this port. Without the block, it serves no status. The number must differ from [`server.port`](#server-port), even if the two listen on different addresses. The gate doesn't start if they are the same, if the block has no port, or if it can't open the port.
+
+### `status_server.listen_address`
+
+Text. Default: every address of the machine. The address that the [status](#status) port listens on.
+
 ### `routes`
 
 List. At least one [route](/learn/routing) is required.
@@ -119,7 +127,7 @@ Duration. Default `30s`. How long the [breaker](/learn/retries-and-breaker#the-b
 
 ### Settings with no effect
 
-The gate reads `server.enable_ssl` and `server.health_probe_timeout` from the file, but does nothing with them. It always serves plain HTTP.
+The gate reads `enable_ssl` and `health_probe_timeout` in the `server` and `status_server` blocks, but does nothing with them. It always serves plain HTTP.
 
 ## Answers
 
@@ -145,6 +153,71 @@ The gate's own errors have a JSON body with one `error` field:
 Both `503` answers have a `Retry-After` header, in whole seconds, rounded up. From the breaker it's the [open duration](#routes-proxy_breaker_open_duration), and for an unhealthy target it's the [poll interval](#health_poll_interval). A `429` has none.
 
 Every other answer comes from the upstream and is passed on as it is, including its own `503`.
+
+## Status
+
+With a [`status_server`](#status_server-port) block, the gate serves its status on a second port. Asking for it changes nothing: it doesn't move a [breaker](/learn/retries-and-breaker#the-breaker) and doesn't use up a breaker probe. The status needs no Redis, and requests for it aren't in the log.
+
+### `GET /routes`
+
+Returns every route in the order of the config file, with what the gate does with its next request:
+
+```json
+{
+  "now": "2026-12-29T14:02:19Z",
+  "checker": "fresh",
+  "rate_limit": { "bucket_size": 10, "refill_tokens": 1, "refill_per_ms": 1000 },
+  "routes": [
+    {
+      "name": "payments",
+      "prefix": "/payments",
+      "handling": "turned_away",
+      "reason": "breaker_open",
+      "health": "healthy",
+      "breaker": { "state": "open", "opened_at": "2026-12-29T14:02:07Z" },
+      "settings": {
+        "upstream_timeout_ms": 10000,
+        "retries": 2,
+        "retry_delay_ms": 100,
+        "breaker_failure_threshold": 5,
+        "breaker_open_ms": 30000
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `now` | The gate's time when it answered |
+| `checker` | `fresh` when the gate has a recent answer from the checker, `lost` when it has none, or `not_used` without [`checker_url`](#checker_url) |
+| `rate_limit` | The [`limiter`](#limiter-bucket_size) settings: the size of a bucket, and how many tokens come back per interval |
+| `name` | Name of the route |
+| `prefix` | Path prefix of the route |
+| `handling` | What the gate does with the next request. See the next table. |
+| `reason` | Why requests are turned away: `unhealthy` or `breaker_open`. Only there when `handling` is `turned_away`. |
+| `health` | `healthy`, `unhealthy` or `unknown`, as the checker reports it, or `no_target` when the checker has no target with the route's name. Always `unknown` unless `checker` is `fresh`. |
+| `breaker.state` | `closed`, `open` or `half-open` |
+| `breaker.failed_in_a_row` | How many requests have failed in a row. Only there while the breaker is closed. |
+| `breaker.opened_at` | When the breaker opened: `now` minus the time it has been open. Only there while it's open. It moves with the gate's clock if that is set in the meantime. |
+| `settings` | The route's timeout, retries, retry delay and breaker settings that the gate works with. A setting that isn't in the config shows its default. |
+
+| `handling` | Meaning |
+| --- | --- |
+| `forwarded` | The request goes to the upstream |
+| `turned_away` | The gate answers `503` itself, because the target is unhealthy or the breaker is open |
+| `ready_to_test` | The breaker is still open, but its open duration is over. The next request becomes the breaker probe. |
+| `testing` | The breaker is half-open |
+
+An unhealthy target comes first: its route is `turned_away` whatever the breaker's state is. `handling` doesn't include the token check or the rate limit, which come before it.
+
+Times are in UTC and can have fractions of a second. Fields that end in `_ms` are whole milliseconds, rounded up.
+
+The answer has no upstream addresses and no addresses of callers.
+
+<Warning>
+  The status port has no authentication and shows the name, prefix and state of every route. Don't expose it outside your private network.
+</Warning>
 
 ## Headers the upstream receives
 
@@ -178,6 +251,7 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `rate limiter failed` | Redis didn't answer, and the request [went through](/learn/failures#redis) |
 | `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
 | `request denied, signed token has no subject` or `no usable subject` | Sent with a `401`. The signature is right, but the token names no client. |
+| `status server failed` | The [status](#status) port stopped working while the gate was running, or didn't close in time when the gate stopped. `err` has the cause. Clients aren't affected. |
 | `panic while serving request` | Sent with a `500` |
 | `writing response failed` | The gate couldn't send its own answer in full, usually because the client had left. `err` has the cause. |
 
@@ -187,4 +261,4 @@ The log doesn't explain any other `401`, or a `429` with `Too many retries for r
 
 ## Stopping
 
-The gate stops on `Ctrl+C` or `SIGTERM`. It takes no new requests and gives the running ones up to 8 seconds to finish.
+The gate stops on `Ctrl+C` or `SIGTERM`. It takes no new requests and gives the running ones up to 8 seconds to finish. The [status](#status) port closes in the same 8 seconds.
