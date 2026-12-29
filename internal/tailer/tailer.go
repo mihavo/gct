@@ -3,6 +3,8 @@ package tailer
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -18,12 +20,24 @@ type Tailer struct {
 	config  config.TailerConfig
 	readers []*bufio.Reader
 	files   []*os.File
-	lines   chan string
+	lines   chan line
 	Out     io.Writer
 	outFile *os.File
+
+	run           string
+	memory        *memory
+	pages         openPages
+	now           func() time.Time
+	aliveInterval time.Duration
+	stallLimit    time.Duration
+	stopLimit     time.Duration
 }
 
 func NewTailer(config config.TailerConfig) (*Tailer, error) {
+	if err := config.CheckServer(); err != nil {
+		return nil, err
+	}
+
 	readers := make([]*bufio.Reader, len(config.Sources))
 	files := make([]*os.File, len(config.Sources))
 
@@ -62,14 +76,29 @@ func NewTailer(config config.TailerConfig) (*Tailer, error) {
 		outFile = file
 	}
 
-	return &Tailer{
-		config:  config,
-		readers: readers,
-		files:   files,
-		lines:   make(chan string),
-		Out:     out,
-		outFile: outFile,
-	}, nil
+	t := &Tailer{
+		config:        config,
+		readers:       readers,
+		files:         files,
+		lines:         make(chan line),
+		Out:           out,
+		outFile:       outFile,
+		now:           time.Now,
+		aliveInterval: defaultAliveInterval,
+		stallLimit:    defaultStallLimit,
+		stopLimit:     defaultStopLimit,
+	}
+	if config.Server != nil {
+		t.run = newRun()
+		t.memory = newMemory()
+	}
+	return t, nil
+}
+
+func newRun() string {
+	run := make([]byte, 4)
+	rand.Read(run)
+	return hex.EncodeToString(run)
 }
 
 func (t *Tailer) Close() error {
@@ -112,23 +141,23 @@ func (t *Tailer) Stream(ctx context.Context, idx int) {
 	pending := ""
 	var timer *time.Timer
 	for {
-		line, err := t.readers[idx].ReadString('\n')
+		text, err := t.readers[idx].ReadString('\n')
 		switch {
 		case err == nil:
 			select {
 			case <-ctx.Done():
 				return
-			case t.lines <- fmt.Sprintf("[%s] %s%s", t.config.Sources[idx].Name, pending, line):
+			case t.lines <- line{source: t.config.Sources[idx].Name, text: pending + text, readAt: t.now()}:
 			}
 			pending = ""
 			continue
-		case len(line) > 0 && err == io.EOF:
+		case len(text) > 0 && err == io.EOF:
 			if rerr := t.reopenIfRotated(idx); rerr != nil {
 				slog.Error("Rotation check failed", "source", t.config.Sources[idx].Name, "error", rerr)
 			}
-			pending += line
+			pending += text
 			timer = time.NewTimer(time.Duration(200 * time.Millisecond))
-		case len(line) == 0 && err == io.EOF:
+		case len(text) == 0 && err == io.EOF:
 			if rerr := t.reopenIfRotated(idx); rerr != nil {
 				slog.Error("Rotation check failed", "source", t.config.Sources[idx].Name, "error", rerr)
 			}
@@ -182,6 +211,9 @@ func (t *Tailer) reopenIfRotated(idx int) error {
 
 func (t *Tailer) Print() {
 	for line := range t.lines {
-		fmt.Fprint(t.Out, line)
+		fmt.Fprint(t.Out, "["+line.source+"] "+line.text)
+		if t.memory != nil {
+			t.memory.add(line.forPages())
+		}
 	}
 }

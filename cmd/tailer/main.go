@@ -25,6 +25,7 @@ func main() {
 	slog.Debug("tailer config loaded", "config", cfg)
 
 	notifyCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	tailer, err := tailer.NewTailer(*cfg)
 
 	if err != nil {
@@ -32,6 +33,7 @@ func main() {
 	}
 	defer tailer.Close()
 
-	tailer.StreamAll(notifyCtx)
-	defer stop()
+	if err := tailer.Run(notifyCtx); err != nil {
+		log.Fatalf("tailer server: %v", err)
+	}
 }

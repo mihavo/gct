@@ -30,7 +30,27 @@ Then start it:
 go run ./cmd/tailer
 ```
 
+## Serve the lines
+
+With a port set, other programs can read the latest lines and follow the new ones:
+
+```yaml tailer.yml
+server:
+  listen_address: "localhost"
+  port: 9093
+```
+
+```bash
+curl -N localhost:9093/lines
+```
+
+You see an event for each of the [newest 2,000 lines](/reference/tailer#get-%2Flines), and then one for every new line. What the tailer prints stays the same.
+
+<Warning>
+  Everyone who can reach this port can read whole log lines without a login. Don't expose it outside your private network.
+</Warning>
+
 ## Next
 
 - [Rotate the logs](/guides/rotate-logs) without losing lines
-- [Every setting of the tailer](/reference/tailer)
+- [Every setting and event of the tailer](/reference/tailer)

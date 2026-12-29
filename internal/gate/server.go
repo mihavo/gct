@@ -23,8 +23,9 @@ import (
 )
 
 type Gate struct {
-	Config config.GateConfig
-	Server *http.Server
+	Config       config.GateConfig
+	Server       *http.Server
+	StatusServer *http.Server
 }
 
 type Handler struct {
@@ -45,7 +46,8 @@ type ClientId struct {
 }
 
 type RoutingTable struct {
-	routes []Route
+	routes        []Route
+	inConfigOrder []Route
 }
 
 type Route struct {
@@ -53,6 +55,8 @@ type Route struct {
 	Prefix   string
 	Upstream *url.URL
 	Proxy    *httputil.ReverseProxy
+	settings routeSettings
+	breaker  *breaker
 }
 
 type retryTransport struct {
@@ -65,6 +69,13 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 
 	if len(gateConfig.Routes) == 0 {
 		return nil, errors.New("no routes declared")
+	}
+
+	if err := gateConfig.CheckStatusServer(); err != nil {
+		return nil, err
+	}
+	if gateConfig.StatusServer != nil && gateConfig.StatusServer.Port == gateConfig.Server.Port {
+		return nil, fmt.Errorf("server.port and status_server.port are both %d, but they must differ", gateConfig.Server.Port)
 	}
 
 	routes, err := buildRoutingTable(gateConfig.Routes)
@@ -114,11 +125,17 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		Handler: handler,
 	}
 
+	var statusServer *http.Server
+	if gateConfig.StatusServer != nil {
+		statusServer = newStatusServer(*gateConfig.StatusServer, newStatusHandler(&routes, poller, gateConfig.Limiter))
+	}
+
 	go poller.Run(ctx)
 
 	return &Gate{
-		Config: gateConfig,
-		Server: &server,
+		Config:       gateConfig,
+		Server:       &server,
+		StatusServer: statusServer,
 	}, nil
 }
 
