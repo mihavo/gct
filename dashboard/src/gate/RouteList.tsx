@@ -19,7 +19,12 @@ import {
 const columns =
   "grid grid-cols-[16px_minmax(0,1.87fr)_minmax(0,1fr)_minmax(0,1.25fr)] gap-x-3 px-2"
 
-type RowProps = { selected?: Route; checker: Checker; old: boolean }
+type RowProps = {
+  selected?: Route
+  checker: Checker
+  old: boolean
+  timeLeft: (route: Route) => number | undefined
+}
 
 export function RouteList({
   routes,
@@ -39,7 +44,7 @@ export function RouteList({
       names: routes.map(({ name }) => name),
     })),
     selected: props.selected?.name,
-    layout: `${routes.length} ${stateName}`,
+    layout: `${routes.length} ${stateName} ${props.checker}`,
     onSelect,
   })
   return (
@@ -80,10 +85,11 @@ function RouteRow({
   selected,
   checker,
   old,
+  timeLeft,
   rows,
   headId,
 }: { route: Route; rows: Rows; headId: string } & RowProps) {
-  const { name, prefix, handling, health, breaker, settings } = route
+  const { name, prefix, handling, health, breaker } = route
   const id = useId()
   const isSelected = route === selected
   const forwarded = isForwarded(route)
@@ -128,8 +134,8 @@ function RouteRow({
         className={`flex items-center gap-2 text-xs ${breakerColor(route, old)}`}
       >
         <BreakerIcon state={breaker.state} />
-        <span id={`${id}-breaker`}>
-          {describeBreaker(breaker, settings.breaker_failure_threshold, old)}
+        <span id={`${id}-breaker`} className="whitespace-nowrap">
+          {describeBreaker(route, timeLeft(route), old)}
         </span>
       </span>
     </li>

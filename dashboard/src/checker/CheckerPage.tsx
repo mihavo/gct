@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import { groupTargets } from "@/checker/groups"
 import {
   afterHiding,
@@ -9,7 +8,7 @@ import {
 import { summarize } from "@/checker/summary"
 import { TargetDetails } from "@/checker/TargetDetails"
 import { TargetList } from "@/checker/TargetList"
-import { ClockIcon } from "@/components/icons"
+import { BannerStrip } from "@/components/BannerStrip"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
 import type { PageProps } from "@/pages"
@@ -159,16 +158,4 @@ function Banner({ state }: { state: PageState }) {
     default:
       return null
   }
-}
-
-function BannerStrip({ children }: { children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="flex h-9 shrink-0 items-center gap-2.5 bg-foreground px-4 text-card"
-    >
-      <ClockIcon />
-      {children}
-    </div>
-  )
 }

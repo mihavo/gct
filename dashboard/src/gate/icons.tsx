@@ -28,6 +28,20 @@ export function HandlingIcon({ handling }: { handling: Route["handling"] }) {
   )
 }
 
+export function WarningIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-4 shrink-0 fill-none stroke-unknown stroke-[1.4]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 2.2 14.4 13.4H1.6zM8 6.5v3.2M8 11.6v.1" />
+    </svg>
+  )
+}
+
 const breakerLevers: Record<Breaker["state"], ReactNode> = {
   closed: <path d="M7.9 8h8.2" />,
   open: <path d="m7.4 6.7 7-5.9" />,

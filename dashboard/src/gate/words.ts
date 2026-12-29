@@ -1,12 +1,12 @@
 import { isForwarded } from "@/gate/groups"
 import type {
-  Breaker,
   Checker,
   Reason,
   RequestHandling,
   Route,
   RouteHealth,
 } from "@/gate/routes"
+import { formatTime } from "@/times"
 
 const reasons: Record<Reason, string> = {
   unhealthy: "unhealthy",
@@ -64,13 +64,38 @@ export function describeHealth(
 }
 
 export function describeBreaker(
-  breaker: Breaker,
-  threshold: number,
+  { breaker, settings }: Route,
+  timeLeft: number | undefined,
   old: boolean
 ) {
-  const count =
-    breaker.state === "closed"
-      ? `, ${breaker.failed_in_a_row} of ${threshold}`
-      : ""
-  return `${old ? "was " : ""}${breaker.state}${count}`
+  const was = old ? "was " : ""
+  switch (breaker.state) {
+    case "closed":
+      return `${was}closed, ${breaker.failed_in_a_row} of ${settings.breaker_failure_threshold}`
+    case "half-open":
+      return `${was}half-open`
+    case "open":
+      if (old) {
+        return `was open, opened at ${formatTime(Date.parse(breaker.opened_at))}`
+      }
+      return timeLeft === undefined
+        ? "open"
+        : `open, ${formatTimeLeft(timeLeft)}`
+  }
+}
+
+function formatTimeLeft(milliseconds: number) {
+  if (milliseconds < 1000) {
+    return "less than 1s left"
+  }
+  const seconds = Math.floor(milliseconds / 1000)
+  const parts = [
+    [Math.floor(seconds / 3600), "h"],
+    [Math.floor(seconds / 60) % 60, "m"],
+    [seconds % 60, "s"],
+  ] as const
+  const shown = parts
+    .filter(([amount]) => amount > 0)
+    .map(([amount, unit]) => `${amount}${unit}`)
+  return `${shown.join(" ")} left`
 }

@@ -1,6 +1,8 @@
+import { BannerStrip } from "@/components/BannerStrip"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
 import { groupRoutes } from "@/gate/groups"
+import { WarningIcon } from "@/gate/icons"
 import {
   afterHiding,
   pageState,
@@ -8,15 +10,17 @@ import {
   type StateWithRows,
 } from "@/gate/pageState"
 import { RouteList } from "@/gate/RouteList"
-import { fetchRoutes } from "@/gate/routes"
+import { fetchRoutes, type Route } from "@/gate/routes"
+import { timeLeft } from "@/gate/timeLeft"
 import { summarize } from "@/gate/words"
 import type { PageProps } from "@/pages"
-import { formatAge, formatTime, useNow } from "@/times"
+import { formatAge, formatDateAndTime, formatTime, useNow } from "@/times"
 import { useAnswers } from "@/useAnswers"
 import { useSelection } from "@/useSelection"
 
 export function GatePage({ opened }: PageProps) {
   const state = pageState(useAnswers(fetchRoutes, afterHiding))
+  const now = useNow(state.name === "current")
   const rows = "old" in state ? state : undefined
   const routes = rows?.received.answer.routes ?? []
   const [selected, select] = useSelection({
@@ -27,12 +31,16 @@ export function GatePage({ opened }: PageProps) {
     first: groupRoutes(routes)[0]?.routes[0],
   })
 
+  function timeLeftNow(route: Route) {
+    return rows && !rows.old ? timeLeft(route, rows.received, now) : undefined
+  }
+
   return (
     <PagePanel
       name="Gate"
       header={
         <>
-          {state.name.startsWith("unreachable") && (
+          {state.name === "unreachable" && (
             <Badge size="pill" render={<p role="alert" />}>
               Can't reach the gate
             </Badge>
@@ -43,10 +51,12 @@ export function GatePage({ opened }: PageProps) {
             </Badge>
           )}
           {rows && <Summary {...rows} />}
-          {state.name !== "loading" && <LatestAnswer state={state} />}
+          {state.name !== "loading" && <LatestAnswer state={state} now={now} />}
         </>
       }
     >
+      <Banner state={state} />
+      <CheckerStrip state={state} />
       {state.name === "unreachable" && (
         <NothingToShow>No routes to show</NothingToShow>
       )}
@@ -58,6 +68,7 @@ export function GatePage({ opened }: PageProps) {
           onSelect={select}
           checker={rows.received.answer.checker}
           old={rows.old}
+          timeLeft={timeLeftNow}
         />
       )}
     </PagePanel>
@@ -81,10 +92,11 @@ function Summary({ received, old }: StateWithRows) {
 
 function LatestAnswer({
   state,
+  now,
 }: {
   state: Exclude<PageState, { name: "loading" }>
+  now: number
 }) {
-  const now = useNow(state.name === "current")
   return (
     <p className="ml-auto text-muted-foreground">
       {!state.received ? (
@@ -100,6 +112,37 @@ function LatestAnswer({
         </>
       )}
     </p>
+  )
+}
+
+function Banner({ state }: { state: PageState }) {
+  if (state.name !== "unreachable with rows") {
+    return null
+  }
+  const lastAnswer = Date.parse(state.received.answer.now)
+  return (
+    <BannerStrip>
+      <strong className="font-semibold">Can't reach the gate</strong>
+      <span> Last answer from {formatDateAndTime(lastAnswer)}</span>
+    </BannerStrip>
+  )
+}
+
+function CheckerStrip({ state }: { state: PageState }) {
+  const lost =
+    state.name === "current" && state.received.answer.checker === "lost"
+  return (
+    <div role="status" className="shrink-0">
+      {lost && (
+        <p className="flex h-9 items-center gap-2.5 bg-unknown-soft px-4">
+          <WarningIcon />
+          <strong className="font-semibold">
+            No recent health from the checker.
+          </strong>
+          <span> Requests are forwarded</span>
+        </p>
+      )}
+    </div>
   )
 }
 
