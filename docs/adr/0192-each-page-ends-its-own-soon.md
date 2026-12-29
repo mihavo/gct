@@ -1,6 +1,6 @@
 # ADR-0192: Each page ends its own "Soon"
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0231](0231-the-buttons-between-the-pages-come-after-both-pages.md) (the buttons between the pages are turned on together, after both pages work)
 - Date: 2026-12-29
 - Component: dashboard
 - Amends: [ADR-0169](0169-the-navigation-shows-gate-and-tailer-as-disabled.md), [ADR-0178](0178-disabled-pages-say-soon.md), [ADR-0183](0183-the-show-in-tailer-button-says-soon.md)

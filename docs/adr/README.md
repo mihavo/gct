@@ -253,7 +253,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0189 | [Each dashboard page has its own address](0189-each-dashboard-page-has-its-own-address.md) | Accepted | 2026-12-29 |
 | 0190 | [A link to a dashboard page carries what to show in the address](0190-a-link-to-a-dashboard-page-carries-what-to-show-in-the-address.md) | Accepted (amended) | 2026-12-29 |
 | 0191 | [The dashboard needs only the checker's address to start](0191-the-dashboard-needs-only-the-checkers-address-to-start.md) | Accepted | 2026-12-29 |
-| 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted | 2026-12-29 |
+| 0192 | [Each page ends its own "Soon"](0192-each-page-ends-its-own-soon.md) | Accepted (amended) | 2026-12-29 |
 | 0193 | [The Gate and Tailer pages are for desktop only](0193-the-gate-and-tailer-pages-are-for-desktop-only.md) | Accepted | 2026-12-29 |
 | 0194 | [A page asks for data only while it is open, and remembers its place](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) | Accepted (amended) | 2026-12-29 |
 | 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
@@ -287,6 +287,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0226 | [Nothing moves on the Tailer page while someone has scrolled up](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) | Accepted | 2026-12-29 |
 | 0227 | [With a text filter, a round shows the target that matches](0227-with-a-text-filter-a-round-shows-the-target-that-matches.md) | Accepted | 2026-12-29 |
 | 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
+| 0231 | [The buttons between the pages come after both pages](0231-the-buttons-between-the-pages-come-after-both-pages.md) | Accepted | 2026-12-29 |
 
 ## infra
 
