@@ -69,7 +69,7 @@ func TestTheTableHasNoPassword(t *testing.T) {
 		if strings.HasSuffix(r.URL.Path, "/moved") {
 			panic(http.ErrAbortHandler)
 		}
-		http.Redirect(w, r, "/moved", http.StatusFound)
+		http.Redirect(w, r, "moved", http.StatusFound)
 	}))
 	t.Cleanup(redirecting.Close)
 	moved := strings.TrimPrefix(redirecting.URL, "http://")
@@ -85,6 +85,15 @@ func TestTheTableHasNoPassword(t *testing.T) {
 		{"no scheme and no password", "localhost/x", "ERROR", `Get "localhost/x": unsupported protocol scheme ""`},
 		{"no answer", "http://user:s3cret@" + broken + "/x", "ERROR", `Get "http://user:***@` + broken + `/x": EOF`},
 		{"no answer after a redirect", "http://user:s3cret@" + moved + "/x", "ERROR", `Get "http://user:***@` + moved + `/moved": EOF`},
+		{"no answer after a redirect, looks like a password", "http://" + moved + "/made-up/sample@" + moved, "ERROR", `Get "http://127.0.0.1:***@` + moved + `": EOF`},
+		{"no answer after a redirect, another host", "http://" + moved + "/made-up/sample@users/a", "ERROR", `Get "http://127.0.0.1:***@users/a": ` + reasonNotShown},
+		{"no answer after a redirect, hidden query", "http://" + moved + "?made-up@" + moved, "ERROR", `Get "http://127.0.0.1:***@` + moved + `": EOF`},
+		{"no answer after a redirect, hidden fragment", "http://" + moved + "#made-up@" + moved, "ERROR", `Get "http://127.0.0.1:***@` + moved + `": EOF`},
+		{"no answer after a redirect without a password", "http://" + moved + "/a/x", "ERROR", `Get "http://` + moved + `/a/moved": EOF`},
+		{"another scheme with a user", "ftp://user@host/x", "ERROR", `Get "ftp:***@host/x": unsupported protocol scheme "ftp"`},
+		{"another scheme with a password", "ftp://user:s3cret@host/x", "ERROR", `Get "ftp:***@host/x": unsupported protocol scheme "ftp"`},
+		{"another scheme without a user", "ftp://host/x", "ERROR", `Get "ftp://host/x": unsupported protocol scheme "ftp"`},
+		{"IPv6 host without its bracket", "http://[::1/x", "INVALID", `parse "http://[:***": missing ']' in host`},
 		{"timeout", "http://user:s3cret@" + slow + "/x", "TIMEOUT", `Get "http://user:***@` + slow + `/x": ` + deadline},
 		{"timeout, looks like a password", "http://" + slow + "/s3cret@users", "TIMEOUT", `Get "http://127.0.0.1:***@users": ` + reasonNotShown},
 		{"timeout without a password", "http://" + slow + "/x", "TIMEOUT", `Get "http://` + slow + `/x": ` + deadline},
@@ -111,7 +120,7 @@ func TestTheTableHasNoPassword(t *testing.T) {
 					t.Errorf("column %d of the row = %q, want %q", i, row[i], want[i])
 				}
 			}
-			if part := passwordPart(strings.Join(row, " "), "s3cret", "s3%2Fcret%22", `s3/cret"`); part != "" {
+			if part := passwordPart(strings.Join(row, " "), "s3cret", "s3%2Fcret%22", `s3/cret"`, "made-up/sample"); part != "" {
 				t.Errorf("the row shows %q of the password: %q", part, row)
 			}
 		})

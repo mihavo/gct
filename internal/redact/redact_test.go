@@ -349,3 +349,59 @@ func TestACutOffPasswordIsHidden(t *testing.T) {
 		}
 	}
 }
+
+func TestAJoinedURLShowsNoHiddenText(t *testing.T) {
+	refused := errors.New("connection refused")
+	const hidden = "made-up/sample"
+	for _, tt := range []struct{ raw, shown, reason string }{
+		{"http://host:80/made-up/sample@host:80/..", "http://host:***@host:80/..", "connection refused"},
+		{"http://host:80/made-up/sample@users/..", "http://host:***@users/..", reasonNotShown},
+		{"http://host:80/made-up/sample@users/a/../..", "http://host:***@users/a/../..", reasonNotShown},
+		{"http://host:80/made-up/sample@users/%2e%2e", "http://host:***@users/%2e%2e/keys", reasonNotShown},
+		{"http://host:80/made-up/./sample@users/a", "http://host:***@users/a", reasonNotShown},
+		{"http://host:80/made-up//sample@users/a", "http://host:***@users/a", reasonNotShown},
+		{"http://host:80/made-up/../sample@users/a", "http://host:***@users/a", reasonNotShown},
+		{"http://host:80/made-up/%2e%2e/sample@users/a", "http://host:***@users/a/keys", reasonNotShown},
+		{"http://host:80?made-up/sample@users/..", "http://host:***@users/..", reasonNotShown},
+		{"http://host:80#made-up/sample@users/..", "http://host:***@users/..", reasonNotShown},
+		{"http://host:80/made-up/sample@users/..?a=1", "http://host:***@users/..?a=1", reasonNotShown},
+		{"http://host:80/made-up/sample@users/a", "http://host:***@users/a/keys", reasonNotShown},
+		{"http://user:made-up@host/..", "http://user:***@host/keys", "connection refused"},
+		{"http://user:made-up@host/a/../b?c=d", "http://user:***@host/b/keys?c=d", "connection refused"},
+		{"http://host:80/a/..", "http://host:80/keys", "connection refused"},
+		{"http://user@host/a//b/./c", "http://user@host/a/b/c/keys", "connection refused"},
+		{"http://host/a@b/..", "http://host/keys", "connection refused"},
+	} {
+		joined, err := url.JoinPath(tt.raw, "/keys")
+		if err != nil {
+			t.Fatalf("joining the path to %q: %v", tt.raw, err)
+		}
+		if got := URLOfRewritten(tt.raw, joined); got != tt.shown {
+			t.Errorf("URLOfRewritten(%q, %q) = %q, want %q", tt.raw, joined, got, tt.shown)
+		}
+		failed := ErrorOfRewritten(tt.raw, joined, requestError(joined, refused))
+		if got, want := failed.Error(), fmt.Sprintf("Get %q: %s", tt.shown, tt.reason); got != want {
+			t.Errorf("ErrorOfRewritten(%q) = %q, want %q", tt.raw, got, want)
+		}
+		if part := passwordPart(failed.Error()+URLOfRewritten(tt.raw, joined), hidden); part != "" {
+			t.Errorf("%q: the text shows %q of the hidden part", tt.raw, part)
+		}
+		if !errors.Is(failed, refused) {
+			t.Errorf("%q: errors.Is doesn't find the cause", tt.raw)
+		}
+	}
+}
+
+func TestAnEmptyPortWithoutAPasswordIsNotHidden(t *testing.T) {
+	joined, err := url.JoinPath("http://host:", "/keys")
+	if err != nil {
+		t.Fatalf("joining the path: %v", err)
+	}
+	if got := URLOfRewritten("http://host:", joined); got != joined {
+		t.Errorf("URLOfRewritten() = %q, want %q", got, joined)
+	}
+	failed := requestError(joined, errors.New("connection refused"))
+	if got := ErrorOfRewritten("http://host:", joined, failed); got != failed {
+		t.Errorf("ErrorOfRewritten() = %v, want the same error", got)
+	}
+}

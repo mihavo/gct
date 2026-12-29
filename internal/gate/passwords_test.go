@@ -141,9 +141,15 @@ func TestStartupErrorAboutTheIssuerURLHasNoPassword(t *testing.T) {
 		{"user:pa55w0rd@host/x", "user:***@host/x", `unsupported protocol scheme "user"`},
 		{dead + "/pa55w0rd@host", "http://127.0.0.1:***@host", reasonNotShown},
 		{dead, dead, "connection refused"},
+		{dead + "/phony/sample@" + deadHost + "/..", `Get "http://127.0.0.1:***@` + deadHost + `/..": `, "connection refused"},
+		{dead + "/phony/sample@users/..", `Get "http://127.0.0.1:***@users/..": `, reasonNotShown},
+		{dead + "/phony/./sample@users/a", `Get "http://127.0.0.1:***@users/a": `, reasonNotShown},
+		{dead + "/a/..", `Get "` + dead + `/jwks": `, "connection refused"},
+		{"ftp://user@host/x", `Get "ftp:***@host/x/jwks": `, `unsupported protocol scheme "ftp"`},
+		{"ftp://user:pa55w0rd@host/x", `Get "ftp:***@host/x": `, `unsupported protocol scheme "ftp"`},
 	} {
 		err := start(tt.raw)
-		if part := passwordPart(err.Error(), "pa55w0rd", "pa55%2Fw0rd"); part != "" {
+		if part := passwordPart(err.Error(), "pa55w0rd", "pa55%2Fw0rd", "phony/sample"); part != "" {
 			t.Errorf("issuer_url %q: error shows %q of the password: %v", tt.raw, part, err)
 		}
 		if !strings.Contains(err.Error(), tt.shown) || !strings.Contains(err.Error(), tt.reason) {
@@ -205,6 +211,22 @@ func TestUpstreamErrorLinesHaveNoPassword(t *testing.T) {
 	}
 }
 
+func TestUpstreamLineNamesAnUnsupportedScheme(t *testing.T) {
+	for _, u := range []struct{ location, shown string }{
+		{"ftp://user@host/x", "ftp:***@host/x"},
+		{"ftp://user:phony-pw@host/x", "ftp:***@host/x"},
+		{"ftp://host/x", "ftp://host/x"},
+	} {
+		h, _ := newBreakerGate(t, config.RoutesConfig{Name: "orders-svc", Prefix: "/orders", Location: u.location, ProxyUpstreamTimeout: 10 * time.Second, ProxyRetryBaseDelay: time.Millisecond})
+		buf := captureDefaultLog(t)
+		checkGatewayError(t, breakerGet(h, "/orders/x"), http.StatusBadGateway, "service unavailable")
+		checkUpstreamErrorLines(t, buf, wantUpstreamLine{level: "ERROR", msg: "upstream request failed", route: "orders-svc", upstream: u.shown, err: `unsupported protocol scheme "ftp"`, errWrapped: true, attrs: []string{"route", "upstream", "err"}})
+		if part := passwordPart(buf.String(), "phony-pw"); part != "" {
+			t.Errorf("the log shows %q of the password: %s", part, buf)
+		}
+	}
+}
+
 func cmpOr(value, fallback time.Duration) time.Duration {
 	if value != 0 {
 		return value
@@ -226,6 +248,13 @@ func TestPollLineHasNoPassword(t *testing.T) {
 		{"looks like a password", dead + "/s3cret@checker", `Get "http://127.0.0.1:***@checker/health": ` + reasonNotShown, time.Minute},
 		{"timeout", withUser(t, stalled, "user:s3cret"), `Get "http://user:***@` + stalledHost + `/health": context deadline exceeded`, 250 * time.Millisecond},
 		{"no password", dead, `Get "` + dead + `/health": dial tcp ` + deadHost + ": connect: connection refused", time.Minute},
+		{"dots at the end", dead + "/phony/sample@" + deadHost + "/..", `Get "http://127.0.0.1:***@` + deadHost + `/..": dial tcp ` + deadHost + ": connect: connection refused", time.Minute},
+		{"dots at the end and another host", dead + "/phony/sample@users/..", `Get "http://127.0.0.1:***@users/..": ` + reasonNotShown, time.Minute},
+		{"encoded dots at the end", dead + "/phony/sample@users/%2e%2e", `Get "http://127.0.0.1:***@users/%2e%2e/health": ` + reasonNotShown, time.Minute},
+		{"dots in the middle", dead + "/phony/../sample@users/a", `Get "http://127.0.0.1:***@users/a": ` + reasonNotShown, time.Minute},
+		{"query", dead + "/a?phony/sample@users/..", `Get "http://127.0.0.1:***@users/..": ` + reasonNotShown, time.Minute},
+		{"password and dots", withUser(t, dead, "user:s3cret") + "/a/..", `Get "http://user:***@` + deadHost + `/health": dial tcp ` + deadHost + ": connect: connection refused", time.Minute},
+		{"dots without a password", dead + "/a/..", `Get "` + dead + `/health": dial tcp ` + deadHost + ": connect: connection refused", time.Minute},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := mustHealthPoller(t, healthConfig(tt.checkerURL, tt.interval, "orders"))
@@ -238,10 +267,32 @@ func TestPollLineHasNoPassword(t *testing.T) {
 			if lines[0]["level"] != "WARN" || lines[0]["err"] != tt.want {
 				t.Errorf("line = %v, want WARN with err %q", lines[0], tt.want)
 			}
-			if part := passwordPart(buf.String(), "s3cret", "s3%2Fcret"); part != "" {
+			if part := passwordPart(buf.String(), "s3cret", "s3%2Fcret", "phony/sample"); part != "" {
 				t.Errorf("the log shows %q of the password: %s", part, buf)
 			}
 		})
+	}
+}
+
+type refusingTransport struct{}
+
+func (refusingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("connection refused")
+}
+
+func TestPollLineOfAnEmptyPortNamesTheJoinedURL(t *testing.T) {
+	for _, tt := range []struct{ checkerURL, want string }{
+		{"http://host:", `Get "http://host/health": connection refused`},
+		{"http://host:80", `Get "http://host:80/health": connection refused`},
+	} {
+		p := mustHealthPoller(t, healthConfig(tt.checkerURL, time.Minute, "orders"))
+		p.client.Transport = refusingTransport{}
+		buf := captureDefaultLog(t)
+		p.poll(t.Context())
+		lines := logLinesWith(t, buf, "polling the checker failed")
+		if len(lines) != 1 || lines[0]["err"] != tt.want {
+			t.Errorf("checker_url %q: lines = %v, want one with err %q", tt.checkerURL, lines, tt.want)
+		}
 	}
 }
 
@@ -301,6 +352,7 @@ func startPasswordGate(t *testing.T, path, userinfo string) passwordGate {
 	issuer.Config.SetKeepAlivesEnabled(false)
 	issuer.Start()
 	t.Cleanup(issuer.Close)
+	path = strings.ReplaceAll(path, "HOST", strings.TrimPrefix(issuer.URL, "http://"))
 	issuerURL := issuer.URL
 	if userinfo != "" {
 		issuerURL = withUser(t, issuer.URL, userinfo)
@@ -308,8 +360,8 @@ func startPasswordGate(t *testing.T, path, userinfo string) passwordGate {
 	upstream, _ := newHeaderEchoUpstream(t)
 	mr := miniredis.RunT(t)
 	buf := captureDefaultLog(t)
-	cfg := gateConfigFor(issuerURL+path, withUser(t, upstream.URL, "user:s3cret"))
-	cfg.CheckerURL = "http://user:s3cret@" + strings.TrimPrefix(deadUpstreamURL(t), "http://")
+	cfg := gateConfigFor(issuerURL+path, withUser(t, upstream.URL, "user:phony-pw"))
+	cfg.CheckerURL = "http://user:phony-pw@" + strings.TrimPrefix(deadUpstreamURL(t), "http://")
 	cfg.HealthPollInterval = time.Hour
 	g, err := NewGate(t.Context(), newClient(t, mr.Addr()), cfg)
 	if err != nil {
@@ -350,10 +402,13 @@ func TestRefreshLineOfTheKeyLibraryHasNoPassword(t *testing.T) {
 		login                string
 		wantURL, wantReason  string
 	}{
-		{"password", "", "user:s3cret", "user s3cret", "http://user:***@HOST" + JWKSPath, "EOF"},
-		{"encoded password", "", "us%40er:s3%2Fcret", "us@er s3/cret", "http://us%40er:***@HOST" + JWKSPath, "EOF"},
-		{"looks like a password", "/s3cret@keys", "", " ", "http://127.0.0.1:***@keys" + JWKSPath, reasonNotShown},
+		{"password", "", "user:phony-pw", "user phony-pw", "http://user:***@HOST" + JWKSPath, "EOF"},
+		{"encoded password", "", "us%40er:phony%2Fpw", "us@er phony/pw", "http://us%40er:***@HOST" + JWKSPath, "EOF"},
+		{"looks like a password", "/phony-pw@keys", "", " ", "http://127.0.0.1:***@keys" + JWKSPath, reasonNotShown},
 		{"no password", "", "", " ", "http://HOST" + JWKSPath, "EOF"},
+		{"dots at the end", "/phony/sample@HOST/..", "", " ", "http://127.0.0.1:***@HOST/..", "EOF"},
+		{"dots at the end and another host", "/phony/sample@keys/..", "", " ", "http://127.0.0.1:***@keys/..", reasonNotShown},
+		{"password and dots", "/a/..", "user:phony-pw", "user phony-pw", "http://user:***@HOST" + JWKSPath, "EOF"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			g := startPasswordGate(t, tt.path, tt.userinfo)
@@ -374,6 +429,9 @@ func TestRefreshLineOfTheKeyLibraryHasNoPassword(t *testing.T) {
 			if !strings.HasSuffix(text, tt.wantReason) || tt.wantReason == "EOF" && !strings.HasPrefix(text, cause+`Get "`) {
 				t.Errorf("error = %q, want the library's text with the reason %q", text, tt.wantReason)
 			}
+			if named := strings.ReplaceAll(wantURL, "%40", "@"); !strings.Contains(text, `Get "`+named+`": `) {
+				t.Errorf("error = %q, want it to name %q", text, named)
+			}
 			if lines[0]["level"] != "ERROR" {
 				t.Errorf("level = %v, want ERROR", lines[0]["level"])
 			}
@@ -384,7 +442,7 @@ func TestRefreshLineOfTheKeyLibraryHasNoPassword(t *testing.T) {
 					}
 				}
 			}
-			if part := passwordPart(g.log.String(), "s3cret", "s3%2Fcret", "s3/cret"); part != "" {
+			if part := passwordPart(g.log.String(), "phony-pw", "phony%2Fpw", "phony/pw", "phony/sample"); part != "" {
 				t.Errorf("the log shows %q of the password: %s", part, g.log)
 			}
 			if got, want := g.logins(), []string{tt.login, tt.login}; !slices.Equal(got, want) {
@@ -395,7 +453,7 @@ func TestRefreshLineOfTheKeyLibraryHasNoPassword(t *testing.T) {
 }
 
 func TestALoggedGateHasNoPasswordsWhileItServes(t *testing.T) {
-	g := startPasswordGate(t, "", "user:s3cret")
+	g := startPasswordGate(t, "", "user:phony-pw")
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
@@ -413,10 +471,10 @@ func TestALoggedGateHasNoPasswordsWhileItServes(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if part := passwordPart(g.log.String(), "s3cret"); part != "" {
+	if part := passwordPart(g.log.String(), "phony-pw"); part != "" {
 		t.Errorf("the log shows %q of the password: %s", part, g.log)
 	}
-	if got := g.gate.Config.Routes[0].Location; !strings.HasPrefix(got, "http://user:s3cret@") {
+	if got := g.gate.Config.Routes[0].Location; !strings.HasPrefix(got, "http://user:phony-pw@") {
 		t.Errorf("the gate's location is %q after logging it, want its password kept", got)
 	}
 
@@ -428,7 +486,7 @@ func TestALoggedGateHasNoPasswordsWhileItServes(t *testing.T) {
 			t.Errorf("the line about the gate is %s, want it to have %q", text.String(), want)
 		}
 	}
-	if part := passwordPart(text.String(), "s3cret"); part != "" {
+	if part := passwordPart(text.String(), "phony-pw"); part != "" {
 		t.Errorf("the line about the gate shows %q of the password: %s", part, text.String())
 	}
 }
