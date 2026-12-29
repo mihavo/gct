@@ -303,6 +303,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0241 | ["No target" and "not used" have their own shapes on the Gate page](0241-no-target-and-not-used-have-their-own-shapes-on-the-gate-page.md) | Accepted | 2026-12-29 |
 | 0243 | [An old open breaker says "was open" and when it opened](0243-an-old-open-breaker-says-was-open-and-when-it-opened.md) | Accepted | 2026-12-29 |
 | 0244 | [An open breaker whose time is over shows no time](0244-an-open-breaker-whose-time-is-over-shows-no-time.md) | Accepted | 2026-12-29 |
+| 0246 | [The Gate page's countdown may go up when an answer arrives late](0246-the-gate-pages-countdown-may-go-up-when-an-answer-arrives-late.md) | Accepted | 2026-12-29 |
 
 ## infra
 
