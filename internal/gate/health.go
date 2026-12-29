@@ -47,12 +47,13 @@ type healthAnswer struct {
 }
 
 type healthPoller struct {
-	url      string
-	interval time.Duration
-	routes   []string
-	client   *http.Client
-	now      func() time.Time
-	latest   atomic.Pointer[healthAnswer]
+	checkerURL string
+	url        string
+	interval   time.Duration
+	routes     []string
+	client     *http.Client
+	now        func() time.Time
+	latest     atomic.Pointer[healthAnswer]
 
 	failing bool
 	last    map[string]healthState
@@ -86,9 +87,10 @@ func newHealthPoller(gateConfig config.GateConfig) (*healthPoller, error) {
 	}
 
 	return &healthPoller{
-		url:      healthURL,
-		interval: interval,
-		routes:   routes,
+		checkerURL: gateConfig.CheckerURL,
+		url:        healthURL,
+		interval:   interval,
+		routes:     routes,
 		client: &http.Client{
 			Transport: &http.Transport{
 				Proxy:               http.ProxyFromEnvironment,
@@ -156,11 +158,11 @@ func (p *healthPoller) fetch(ctx context.Context) (map[string]healthState, error
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url, nil)
 	if err != nil {
-		return nil, redact.Error(p.url, err)
+		return nil, redact.ErrorOfRewritten(p.checkerURL, p.url, err)
 	}
 	res, err := p.client.Do(req)
 	if err != nil {
-		return nil, redact.Error(p.url, err)
+		return nil, redact.ErrorOfRewritten(p.checkerURL, p.url, err)
 	}
 	defer res.Body.Close()
 

@@ -96,7 +96,7 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 	}, keyfunc.Override{
 		RefreshInterval:           time.Duration(gateConfig.JWKSRefreshIntervalMinutes) * time.Minute,
 		NoErrorReturnFirstHTTPReq: &noErrorOnFirstFetch,
-		RefreshErrorHandlerFunc:   logRefreshError,
+		RefreshErrorHandlerFunc:   logRefreshError(gateConfig.IssuerURL),
 	})
 
 	if err != nil {
@@ -129,12 +129,14 @@ func (g *Gate) LogValue() slog.Value {
 	return slog.AnyValue(&shown)
 }
 
-func logRefreshError(jwksURL string) func(ctx context.Context, err error) {
-	return func(ctx context.Context, err error) {
-		slog.Default().ErrorContext(ctx, "Failed to refresh HTTP JWK Set from remote HTTP resource.",
-			"error", redact.Error(jwksURL, err),
-			"url", redact.URL(jwksURL),
-		)
+func logRefreshError(issuerURL string) func(jwksURL string) func(ctx context.Context, err error) {
+	return func(jwksURL string) func(ctx context.Context, err error) {
+		return func(ctx context.Context, err error) {
+			slog.Default().ErrorContext(ctx, "Failed to refresh HTTP JWK Set from remote HTTP resource.",
+				"error", redact.ErrorOfRewritten(issuerURL, jwksURL, err),
+				"url", redact.URLOfRewritten(issuerURL, jwksURL),
+			)
+		}
 	}
 }
 

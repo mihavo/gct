@@ -55,7 +55,26 @@ func hide(raw string) (shown, parseable string) {
 	return shown, shown
 }
 
+func URLOfRewritten(raw, rewritten string) string {
+	safe := URL(raw)
+	if safe == raw {
+		return rewritten
+	}
+	start, end, ok := passwordSpan(raw)
+	if !ok || strings.HasSuffix(safe, mask) {
+		return safe
+	}
+	if strings.ContainsAny(raw[start:end], "/?#") && !strings.HasPrefix(rewritten, raw[:end+1]) {
+		return safe
+	}
+	return URL(rewritten)
+}
+
 func Error(raw string, err error) error {
+	return ErrorOfRewritten(raw, raw, err)
+}
+
+func ErrorOfRewritten(raw, rewritten string, err error) error {
 	safe, parseable := hide(raw)
 	if err == nil || safe == raw {
 		return err
@@ -66,43 +85,29 @@ func Error(raw string, err error) error {
 		return &hiddenError{text: fmt.Sprintf("parse %q: %s", safe, parseReason(safeErr)), err: err}
 	}
 
+	cause := err
 	urlErr, isURLErr := errors.AsType[*url.Error](err)
+	if isURLErr {
+		cause = urlErr.Err
+	}
+	namesOnlyScheme := cause != nil && cause.Error() == fmt.Sprintf("unsupported protocol scheme %q", parsed.Scheme)
 	hostIsHidden := safeErr != nil || safeParsed.Host != parsed.Host
-	if hostIsHidden || isURLErr && urlErr.Op == "parse" {
+	if hostIsHidden && !namesOnlyScheme || isURLErr && urlErr.Op == "parse" {
 		if isURLErr {
-			return &hiddenError{text: fmt.Sprintf("%s %q: %s", urlErr.Op, safe, hiddenReason), err: err}
+			return &hiddenError{text: fmt.Sprintf("%s %q: %s", urlErr.Op, URLOfRewritten(raw, rewritten), hiddenReason), err: err}
 		}
 		return &hiddenError{text: hiddenReason, err: err}
 	}
 
-	text := err.Error()
-	if parseable != safe {
-		text = hideRequested(text, *parsed, safe)
-	}
-	urls := []string{raw, parsed.String()}
+	urls := []string{raw, parsed.String(), rewritten}
 	if isURLErr {
 		urls = append(urls, urlErr.URL)
 	}
-	text = hidePasswords(text, urls)
+	text := hidePasswords(err.Error(), raw, urls)
 	if text == err.Error() {
 		return err
 	}
 	return &hiddenError{text: text, err: err}
-}
-
-func ErrorOfRewritten(raw, rewritten string, err error) error {
-	safe := URL(raw)
-	if err == nil || safe == raw || URL(rewritten) != rewritten {
-		return Error(rewritten, err)
-	}
-	text := err.Error()
-	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		if urlErr.Op == "parse" {
-			return &hiddenError{text: fmt.Sprintf("%s %q: %s", urlErr.Op, safe, hiddenReason), err: err}
-		}
-		text = replace(text, urlErr.URL, safe)
-	}
-	return &hiddenError{text: replace(text, rewritten, safe), err: err}
 }
 
 func passwordSpan(raw string) (int, int, bool) {
@@ -148,23 +153,16 @@ func parseReason(err error) string {
 	return hiddenReason
 }
 
-func hideRequested(text string, requested url.URL, safe string) string {
-	requested.Host = strings.TrimSuffix(requested.Host, ":")
-	full := requested.String()
-	withoutPassword := strings.Replace(full, requested.User.String()+"@", requested.User.Username()+":"+mask+"@", 1)
-	return replace(replace(text, full, safe), withoutPassword, safe)
-}
-
-func hidePasswords(text string, urls []string) string {
+func hidePasswords(text, raw string, urls []string) string {
 	slices.SortFunc(urls, func(a, b string) int {
 		return cmp.Compare(len(b), len(a))
 	})
-	for _, raw := range urls {
-		text = replace(text, raw, URL(raw))
+	for _, u := range urls {
+		text = replace(text, u, URLOfRewritten(raw, u))
 	}
-	for _, raw := range urls {
-		if start, end, ok := passwordSpan(raw); ok {
-			text = replace(text, ":"+raw[start:end]+"@", ":"+mask+"@")
+	for _, u := range urls {
+		if start, end, ok := passwordSpan(u); ok {
+			text = replace(text, ":"+u[start:end]+"@", ":"+mask+"@")
 		}
 	}
 	return text
