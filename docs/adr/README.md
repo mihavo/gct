@@ -80,6 +80,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
 | 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
+| 0242 | [The gate refuses the same port number for clients and status](0242-the-gate-refuses-the-same-port-number-for-clients-and-status.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -295,6 +296,10 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0232 | [A row on the Tailer page shows the date as well](0232-a-row-on-the-tailer-page-shows-the-date-as-well.md) | Accepted | 2026-12-29 |
 | 0234 | [A name in the address doesn't change the health or handling filter](0234-a-name-in-the-address-doesnt-change-the-health-or-handling-filter.md) | Accepted | 2026-12-29 |
 | 0237 | [An empty target in the address counts as no name](0237-an-empty-target-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
+| 0238 | [An empty route in the address counts as no name](0238-an-empty-route-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
+| 0239 | [The Tailer page's header says "Loading lines" and "No lines received"](0239-the-tailer-pages-header-says-loading-lines-and-no-lines-received.md) | Accepted | 2026-12-29 |
+| 0240 | [A line the tailer cut says "Cut at 16 KB"](0240-a-line-the-tailer-cut-says-cut-at-16-kb.md) | Accepted | 2026-12-29 |
+| 0241 | ["No target" and "not used" have their own shapes on the Gate page](0241-no-target-and-not-used-have-their-own-shapes-on-the-gate-page.md) | Accepted | 2026-12-29 |
 
 ## infra
 

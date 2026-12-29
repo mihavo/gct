@@ -51,6 +51,12 @@ type breaker struct {
 	onChange     func(from, to breakerState)
 }
 
+type breakerReading struct {
+	state    breakerState
+	failures int
+	openedAt time.Time
+}
+
 func newBreaker(threshold int, openDuration time.Duration, onChange func(from, to breakerState)) (*breaker, error) {
 	if threshold <= 0 {
 		return nil, errors.New("breaker threshold should be greater than zero")
@@ -79,7 +85,7 @@ func (b *breaker) Allow() (Ticket, bool) {
 	case stateClosed:
 		return Ticket{generation: b.generation}, true
 	case stateOpen:
-		if b.now().Sub(b.openedAt) < b.openDuration {
+		if !b.openTimeOver(b.now().Sub(b.openedAt)) {
 			return Ticket{}, false
 		}
 		b.transition(stateHalfOpen)
@@ -93,6 +99,17 @@ func (b *breaker) Allow() (Ticket, bool) {
 		return Ticket{generation: b.generation}, true
 	}
 	return Ticket{}, false
+}
+
+func (b *breaker) read() breakerReading {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return breakerReading{state: b.state, failures: b.failures, openedAt: b.openedAt}
+}
+
+func (b *breaker) openTimeOver(openFor time.Duration) bool {
+	return openFor >= b.openDuration
 }
 
 func (b *breaker) Report(t Ticket, r Result) {

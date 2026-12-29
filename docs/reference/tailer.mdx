@@ -1,6 +1,6 @@
 ---
 title: "Tailer reference"
-description: "Every setting and variable of the tailer."
+description: "Every setting, variable and endpoint of the tailer."
 sidebarTitle: "Tailer"
 ---
 
@@ -33,3 +33,70 @@ Path of the file to follow. The file must exist when the tailer starts. See [log
 ### `out`
 
 Path of a file to append the [stream](/learn/log-streams) to. Without it, the stream goes to the terminal. The tailer creates the file, but not its directory.
+
+### `server`
+
+Block. Turns on the [endpoint](#endpoint), which serves the latest lines of every source to other programs. Without it, the tailer only prints. The printed stream is the same with and without it.
+
+### `server.port`
+
+Whole number, 1 to 65535. Required in the `server` block. The port of the [endpoint](#endpoint). The tailer doesn't start when the block has no port, or when it can't open the port. If the server fails later, the tailer logs one error, ends every open connection to it and keeps printing.
+
+### `server.listen_address`
+
+Text. Default: every address of the machine. The address that the [endpoint](#endpoint) listens on.
+
+### Settings with no effect
+
+The tailer reads `server.enable_ssl` and `server.health_probe_timeout`, but does nothing with them.
+
+## Endpoint
+
+### `GET /lines`
+
+Sends the newest 2,000 lines of all sources together, and then every new line as the tailer reads it. The answer is a stream of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) that stays open:
+
+```text
+event: hello
+data: {"run":"0198f3c2","now":"2026-12-29T14:02:07Z","sources":["gate","checker"]}
+
+id: 0198f3c2-4712
+event: line
+data: {"source":"gate","read_at":"2026-12-29T14:02:07.120Z","text":"2026/12/29 14:02:07 WARN route is unhealthy route=orders"}
+
+event: alive
+data: {"now":"2026-12-29T14:02:09Z"}
+```
+
+| Event | When |
+| --- | --- |
+| `hello` | First on every connection |
+| `line` | Once for every line, in the order the tailer read them |
+| `alive` | Every 2 seconds, also when there are no new lines |
+
+| Field | Meaning |
+| --- | --- |
+| `run` | A text that is different after every start of the tailer |
+| `now` | The tailer's time when it sent the event |
+| `sources` | The name of every [source](#sources) in the config, also of one without lines |
+| `id` | The `run`, a `-` and the number of the line. The number goes up by one for every line of a run. |
+| `source` | Name of the source the line is from |
+| `read_at` | When the tailer read the line |
+| `text` | The line as it is in the log, without the source in front and without the line break |
+| `cut` | `true` when the line is longer than 16 KB (16,384 bytes). `text` then has only its start. Left out otherwise. |
+
+Times are in UTC and can have fractions of a second. Bytes that aren't valid UTF-8 become the replacement character (`U+FFFD`) in `text`. The printed stream has every line in full and unchanged.
+
+The tailer prints a line before it sends it. While its output is blocked, for example because someone selects text in the terminal, no new lines are sent, but `alive` still is.
+
+The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none. It ends a connection that falls more than 2,000 lines behind, and one that takes no data for a minute. A connection that reads only a few KB a second can be ended too. A new connection starts with the newest 2,000 lines again.
+
+Any other path answers `404`, and any other method `405`.
+
+<Warning>
+  The endpoint has no authentication and shows whole log lines, with the IP addresses, paths, URLs and error texts in them. Don't expose it outside your private network.
+</Warning>
+
+## Stopping
+
+The tailer stops on `Ctrl+C` or `SIGTERM`. It ends every open connection, which takes up to 2 seconds. If its output is blocked, it stops only when the output takes data again.

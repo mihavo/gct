@@ -1,6 +1,6 @@
 # ADR-0190: A link to a dashboard page carries what to show in the address
 
-- Status: Accepted, amended by [ADR-0194](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) (a page that is opened again without a name in its address uses the selection from before), and by [ADR-0237](0237-an-empty-target-in-the-address-counts-as-no-name.md) (an empty target counts as no name)
+- Status: Accepted, amended by [ADR-0194](0194-a-page-asks-for-data-only-while-it-is-open-and-remembers-its-place.md) (a page that is opened again without a name in its address uses the selection from before), and by [ADR-0237](0237-an-empty-target-in-the-address-counts-as-no-name.md) (an empty target counts as no name), and by [ADR-0238](0238-an-empty-route-in-the-address-counts-as-no-name.md) (so does an empty route)
 - Date: 2026-12-29
 - Component: dashboard
 - Amends: [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md)
