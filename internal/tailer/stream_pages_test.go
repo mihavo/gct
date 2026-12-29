@@ -3,6 +3,7 @@ package tailer
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,15 +22,10 @@ func TestAPageStartsWithTheNewestLines(t *testing.T) {
 				p := r.connect()
 				p.readAll()
 				synctest.Wait()
-				p.requireNumbers(tt.first, tt.written)
+				p.requireNoGap(tt.first, tt.written)
 				for next := tt.written + 1; next <= tt.written+3; next++ {
 					r.writeAndWait("gate", numberedLines(next, next))
-					p.requireNumbers(tt.first, next)
-				}
-				for _, e := range p.named("line") {
-					if got, want := e.line(t).Text, fmt.Sprintf("line %d", e.number(t)); got != want {
-						t.Fatalf("line %d has text %q, want %q", e.number(t), got, want)
-					}
+					p.requireNoGap(tt.first, next)
 				}
 			})
 		})
@@ -110,24 +106,22 @@ func TestReadersOfTheMemoryNeverMissALineSilently(t *testing.T) {
 
 func TestAPageThatSawAnEmptyMemoryNeverSkipsSilently(t *testing.T) {
 	for _, tt := range []struct {
-		written, last int
-		open          bool
-	}{{2000, 2000, true}, {2001, 0, false}, {5000, 0, false}} {
+		written int
+		gaps    []gap
+	}{{2000, nil}, {2001, []gap{{1, 1}}}, {5000, []gap{{1, 3000}}}} {
 		t.Run(fmt.Sprint(tt.written), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				r := startRig(t, "gate")
 				p := r.connect()
-				p.mustNext()
 				time.Sleep(defaultAliveInterval + time.Second)
 				r.writeAndWait("gate", numberedLines(1, tt.written))
 				p.readAll()
 				synctest.Wait()
-				p.requireNumbers(1, tt.last)
-				if p.isOpen() != tt.open {
-					t.Errorf("the page is open: %v, want %v", p.isOpen(), tt.open)
+				if gaps := p.requireEveryLineOrGap(1, tt.written); !slices.Equal(gaps, tt.gaps) {
+					t.Errorf("gaps %v, want %v", gaps, tt.gaps)
 				}
-				if n := openHandlers(); (n == 1) != tt.open {
-					t.Errorf("%d streams are open", n)
+				if !p.isOpen() {
+					t.Error("the page was disconnected")
 				}
 			})
 		})
@@ -139,23 +133,20 @@ func TestAPageThatFallsBehindTheMemoryNeverSkipsSilently(t *testing.T) {
 		r := startRig(t, "gate")
 		r.writeAndWait("gate", numberedLines(1, 10))
 		p := r.connect()
-		for range 11 {
-			p.mustNext()
-		}
 		r.writeAndWait("gate", numberedLines(11, 1000))
 		r.writeAndWait("gate", numberedLines(1001, 4000))
 		p.readAll()
 		synctest.Wait()
-		if p.isOpen() {
-			t.Error("the page is still open after it missed lines")
+		gaps := p.requireEveryLineOrGap(1, 4000)
+		if len(gaps) != 1 || gaps[0].first <= 10 || gaps[0].first > 1001 || gaps[0].first+gaps[0].lines != 2001 {
+			t.Errorf("gaps %v, want one that starts between 11 and 1001 and ends before 2001", gaps)
 		}
-		lines := p.named("line")
-		if len(lines) == 0 {
-			t.Fatal("the page got none of the lines sent before it fell behind")
+		if !p.isOpen() {
+			t.Error("the page was disconnected")
 		}
-		p.requireNumbers(11, 10+len(lines))
-		if len(lines) > 990 {
-			t.Errorf("the page got %d lines, more than were still there", len(lines))
+		r.writeAndWait("gate", numberedLines(4001, 4003))
+		if again := p.requireEveryLineOrGap(1, 4003); !slices.Equal(again, gaps) {
+			t.Errorf("gaps %v after the page caught up, want %v", again, gaps)
 		}
 	})
 }
@@ -275,7 +266,7 @@ func TestASlowPageThatStillReadsIsNotDropped(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the page was dropped after %s: %v", time.Since(begin), err)
 			}
-			time.Sleep(time.Second)
+			time.Sleep(defaultStallLimit / 60)
 		}
 		if took := time.Since(begin); took < 4*defaultStallLimit {
 			t.Fatalf("the page took %s, too fast for this test", took)

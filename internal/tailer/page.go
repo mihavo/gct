@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,6 +26,10 @@ type lineEvent struct {
 	ReadAt string `json:"read_at"`
 	Text   string `json:"text"`
 	Cut    bool   `json:"cut,omitempty"`
+}
+
+type missingEvent struct {
+	Lines uint64 `json:"lines"`
 }
 
 type aliveEvent struct {
@@ -98,12 +104,12 @@ func (t *Tailer) stream(w http.ResponseWriter, r *http.Request) {
 	for i, source := range t.config.Sources {
 		sources[i] = source.Name
 	}
+	last, started := t.startingPoint(r.URL.Query().Get("after"))
 	if p.send("hello", "", helloEvent{Run: t.run, Now: t.now().UTC(), Sources: sources}) != nil || p.flush() != nil {
 		return
 	}
 	_ = p.controller.SetReadDeadline(time.Time{})
 
-	last, started := uint64(0), false
 	for r.Context().Err() == nil {
 		select {
 		case <-alive.C:
@@ -114,10 +120,10 @@ func (t *Tailer) stream(w http.ResponseWriter, r *http.Request) {
 		}
 
 		next, number, changed := t.memory.next(last)
-		skipped := started && number != last+1
+		skipped := started && number > last+1
 		started = true
 		if changed == nil {
-			if skipped {
+			if skipped && p.send("missing", "", missingEvent{Lines: number - last - 1}) != nil {
 				return
 			}
 			if t.sendLine(p, next, number) != nil {
@@ -141,6 +147,19 @@ func (t *Tailer) stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (t *Tailer) startingPoint(after string) (uint64, bool) {
+	_, digits, _ := strings.Cut(after, "-")
+	number, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil || t.lineID(number) != after || !t.memory.reached(number) {
+		return 0, false
+	}
+	return number, true
+}
+
+func (t *Tailer) lineID(number uint64) string {
+	return fmt.Sprintf("%s-%d", t.run, number)
+}
+
 func (t *Tailer) sendAlive(p *page) error {
 	if err := p.send("alive", "", aliveEvent{Now: t.now().UTC()}); err != nil {
 		return err
@@ -149,7 +168,7 @@ func (t *Tailer) sendAlive(p *page) error {
 }
 
 func (t *Tailer) sendLine(p *page, l line, number uint64) error {
-	return p.send("line", fmt.Sprintf("%s-%d", t.run, number), lineEvent{
+	return p.send("line", t.lineID(number), lineEvent{
 		Source: l.source,
 		ReadAt: l.readAt.UTC().Format(readAtFormat),
 		Text:   l.text,
