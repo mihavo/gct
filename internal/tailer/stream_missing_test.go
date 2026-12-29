@@ -222,9 +222,9 @@ func TestPagesOfDifferentSpeedsGetEveryLineOrItsNumber(t *testing.T) {
 				continue
 			}
 			before := p.named("hello")[0].at
-		if len(p.named("alive")) == 0 {
-			t.Errorf("page %d had no sign of life", i)
-		}
+			if len(p.named("alive")) == 0 {
+				t.Errorf("page %d had no sign of life", i)
+			}
 			for _, e := range p.named("alive") {
 				if wait := e.at.Sub(before); wait > 5*time.Second {
 					t.Errorf("page %d had no sign of life for %s", i, wait)
