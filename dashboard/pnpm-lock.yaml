@@ -21,6 +21,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^6.0.1
         version: 6.0.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
@@ -136,6 +139,9 @@ packages:
 
   '@fontsource-variable/inter@6.0.1':
     resolution: {integrity: sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw==}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-pEUszzkFWBr/FrxImOcZTdfCiTFD1iZZzgQUfz78UpTJdCBpvJvixxseHjzBzlwPRW31JtKlJ8xT7jCurnUqOg==}
 
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
@@ -1052,6 +1058,8 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/inter@6.0.1': {}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1': {}
 
   '@hono/node-server@2.2.0(hono@5.0.6)':
     dependencies:

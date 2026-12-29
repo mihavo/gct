@@ -1,12 +1,27 @@
-import { describe, test } from "vitest"
-import { expectSoonAt, expectSoonInNavigation } from "./soon"
+import { screen, within } from "@testing-library/react"
+import { expect, test, vi } from "vitest"
+import { holdStreams, openDashboard, openDashboardAt, openPage } from "./dashboard"
+import { reply } from "./reading"
 
-describe("the Tailer page", () => {
-  test("is in the navigation, says it comes soon and can't be opened", async () => {
-    await expectSoonInNavigation("Tailer")
-  })
+test("the Tailer page opens from the navigation", async () => {
+  const tailer = holdStreams()
+  await openDashboardAt("/", { checker: () => reply(), tailer: tailer.program })
+  expect(tailer.streams).toHaveLength(0)
 
-  test("says it comes soon at its own address and asks no program", async () => {
-    await expectSoonAt("/tailer", "Tailer")
+  await openPage("Tailer")
+
+  within(screen.getByRole("main")).getByRole("heading", {
+    level: 1,
+    name: "Tailer",
   })
+  expect(tailer.openStreams()).toHaveLength(1)
+})
+
+test("the Tailer page no longer says that it comes soon", async () => {
+  const checker = vi.fn(() => reply())
+  await openDashboard(checker)
+
+  const navigation = screen.getByRole("navigation", { name: "Pages" })
+  const button = within(navigation).getByRole("button", { name: /^Tailer/ })
+  expect(button.textContent).toMatch(/Not set up$/)
 })
