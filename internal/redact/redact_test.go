@@ -356,6 +356,7 @@ func TestAJoinedURLShowsNoHiddenText(t *testing.T) {
 	for _, tt := range []struct{ raw, shown, reason string }{
 		{"http://host:80/made-up/sample@host:80/..", "http://host:***@host:80/..", "connection refused"},
 		{"http://host:80/made-up/sample@users/..", "http://host:***@users/..", reasonNotShown},
+		{"http://host:80/made-up/@users/..", "http://host:***@users/..", reasonNotShown},
 		{"http://host:80/made-up/sample@users/a/../..", "http://host:***@users/a/../..", reasonNotShown},
 		{"http://host:80/made-up/sample@users/%2e%2e", "http://host:***@users/%2e%2e/keys", reasonNotShown},
 		{"http://host:80/made-up/./sample@users/a", "http://host:***@users/a", reasonNotShown},
