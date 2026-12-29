@@ -1,0 +1,10 @@
+@import "@fontsource-variable/jetbrains-mono";
+
+.log-lines {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  font-variant-ligatures: none;
+  tab-size: 8;
+  white-space: pre;
+}

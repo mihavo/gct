@@ -1,6 +1,43 @@
 ---
 title: "Tailer page"
-description: "The dashboard's page for the tailer."
+description: "The dashboard's page that shows the lines of every source as they arrive."
 ---
 
-The [dashboard](/dashboard) doesn't have a page for the [tailer](/tailer) yet.
+The Tailer page of the [dashboard](/dashboard) shows the latest lines of all the [tailer's](/tailer) sources as one live stream. Open it from the navigation or at `/tailer`. It needs a tailer that serves its lines, and that tailer's address in [`TAILER_URL`](/dashboard#tailer_url).
+
+<Warning>
+  The dashboard has no login. Whoever can open it can read the logs: whole lines, with the IP addresses, paths, URLs and error texts in them.
+</Warning>
+
+## Read the page
+
+Each line is one row, with its source in front and its text as the program wrote it. The newest line is at the bottom. The order is the one the tailer read the lines in, so the times inside the lines can jump a little.
+
+The page opens with the lines from before, up to the newest 2,000 of all sources together, and then adds new ones as they arrive. It keeps the newest 2,000, and older ones drop off at the top.
+
+The list follows the newest line. If you scroll up it stops following, and it goes on when you scroll back to the end. While you are scrolled up, lines still drop off at the top.
+
+A line that is wider than the window isn't cut off. The whole list scrolls sideways. The tailer itself cuts a text over 16 KB, and that row then says "Cut at 16 KB".
+
+The header says how many sources the tailer follows and how long ago it read the last line. That age comes from the tailer's clock, so it is right even when the clock of your computer is wrong.
+
+## When no lines arrive
+
+A quiet system is normal and not an error. The tailer sends a sign of life every two seconds, also without lines, so the page can tell a quiet system from a tailer that is gone.
+
+| You see | Meaning |
+| --- | --- |
+| Live, and "Last line 12m ago" | The tailer works, and no source has written anything for 12 minutes |
+| No lines yet | The tailer works, but has had no line since it started |
+| Loading lines | You opened the page or came back to it, and the tailer hasn't answered yet. Lines from before stay on the page. |
+| Can't reach the tailer | The tailer or the dashboard's own server isn't running, answers with an error, or has sent nothing for five seconds. The lines from before stay on the page, and the banner says when the tailer read the last one, in your browser's time zone. |
+| No lines to show | The same, but the page has no lines from before |
+
+After a failure the page tries again by itself every few seconds.
+
+While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back. After each new connection, the lines the tailer has at that moment replace the ones from before. The old ones stay until the first new line arrives, or until the tailer shows with a sign of life that it has none.
+
+## Next
+
+- [How the tailer follows files](/learn/log-streams)
+- [Every setting of the tailer](/reference/tailer)
