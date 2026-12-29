@@ -96,6 +96,8 @@ The tailer prints a line before it sends it. While its output is blocked, for ex
 
 The tailer keeps the 2,000 lines in memory only, so after a restart it starts with none.
 
+Any other path answers `404`, and any other method `405`.
+
 #### Continue after a line
 
 To get only what came after a line you already have, pass its `id`:
@@ -104,7 +106,7 @@ To get only what came after a line you already have, pass its `id`:
 curl -N 'localhost:9093/lines?after=0198f3c2-4712'
 ```
 
-If some of the lines after it are no longer in memory, `missing` comes right after `hello` and says how many. The oldest line in memory follows.
+If some of the lines after it are no longer in memory, `missing` comes before the first line and says how many. The oldest line in memory follows.
 
 The tailer sends everything it has, without `missing`, when the `id` is from an earlier run, can't be read, or is higher than the newest line. The answer is `200` in these cases too. After a restart, `hello` has a new `run`. The tailer doesn't know how many lines were written while it was down.
 
@@ -113,8 +115,6 @@ The tailer sends everything it has, without `missing`, when the `id` is from an 
 A connection that reads slowly holds up neither the printed stream nor other connections. When it falls more than 2,000 lines behind, it gets `missing` between two lines and continues with the oldest line in memory.
 
 The tailer ends a connection when no data can be sent on it for 10 minutes. The operating system reports progress only in steps of several hundred KB or more, so a connection that reads very slowly can be ended too. On macOS, that is one that reads less than about 1 KB a second.
-
-Any other path answers `404`, and any other method `405`.
 
 <Warning>
   The endpoint has no authentication and shows whole log lines, with the IP addresses, paths, URLs and error texts in them. Don't expose it outside your private network.
