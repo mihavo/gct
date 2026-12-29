@@ -336,20 +336,23 @@ func TestStatusHasEveryRouteOnceInConfigOrderWithItsOwnValues(t *testing.T) {
 
 func TestStatusDecidesEverythingFromBeforeItsTime(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		setup func(t *testing.T, f *statusFixture, b *breaker)
-		after func(t *testing.T, f *statusFixture, b *breaker)
+		name     string
+		setup    func(t *testing.T, f *statusFixture, b *breaker)
+		after    func(t *testing.T, f *statusFixture, b *breaker)
+		checker  checkerState
+		state    string
+		handling requestHandling
 	}{
 		{"a breaker opens", func(t *testing.T, f *statusFixture, b *breaker) { failBreaker(t, b, breakerTestThreshold-1) },
-			func(t *testing.T, f *statusFixture, b *breaker) { failBreaker(t, b, 1) }},
+			func(t *testing.T, f *statusFixture, b *breaker) { failBreaker(t, b, 1) }, "lost", "closed", "forwarded"},
 		{"a probe starts", func(t *testing.T, f *statusFixture, b *breaker) {
 			tripBreaker(t, b, f.clock)
 			f.clock.advance(breakerTestOpen)
-		}, func(t *testing.T, f *statusFixture, b *breaker) { mustAllowBreaker(t, b) }},
+		}, func(t *testing.T, f *statusFixture, b *breaker) { mustAllowBreaker(t, b) }, "lost", "open", "ready_to_test"},
 		{"the first health arrives", func(*testing.T, *statusFixture, *breaker) {},
 			func(t *testing.T, f *statusFixture, _ *breaker) {
 				f.health.latest.Store(&healthAnswer{health: map[string]healthState{"orders": healthUnhealthy}, arrivedAt: f.clock.now()})
-			}},
+			}, "lost", "closed", "forwarded"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			route := plainRoute("orders")
@@ -357,11 +360,11 @@ func TestStatusDecidesEverythingFromBeforeItsTime(t *testing.T) {
 			f := newStatusFixture(t, "http://checker", limiterConfig(1, 1, time.Second), route)
 			b := routeBreaker(t, f.table, "orders")
 			tt.setup(t, f, b)
-			asked := false
+			asked, before := 0, f.clock.now()
 			f.health.now = func() time.Time {
 				now := f.clock.now()
-				if !asked {
-					asked = true
+				asked++
+				if asked == 1 {
 					f.clock.advance(time.Second)
 					tt.after(t, f, b)
 				}
@@ -369,8 +372,12 @@ func TestStatusDecidesEverythingFromBeforeItsTime(t *testing.T) {
 			}
 			got := newStatusHandlerForTest(f).status()
 			checkStatusAgreesWithItself(t, got, breakerTestThreshold, breakerTestOpen)
-			if !asked {
-				t.Fatal("the status didn't ask for the time")
+			if asked != 1 {
+				t.Errorf("the status asked %d times for the time, want once", asked)
+			}
+			shown := got.Routes[0]
+			if !got.Now.Equal(before) || got.Checker != tt.checker || shown.Health != healthUnknown || shown.Breaker.State != tt.state || shown.Handling != tt.handling {
+				t.Errorf("answer at %v is %+v, want %s, %s and %s at %v", got.Now, got, tt.checker, tt.state, tt.handling, before)
 			}
 		})
 	}

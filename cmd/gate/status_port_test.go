@@ -110,9 +110,15 @@ func askOnce(addr, path, token string) string {
 func runBoth(t *testing.T, clients, status watchedServer) (stop func(), result <-chan error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- run(ctx, &gate.Gate{Server: clients.server, StatusServer: status.server}) }()
-	t.Cleanup(cancel)
+	done, ended := make(chan error, 1), make(chan struct{})
+	go func() {
+		defer close(ended)
+		done <- run(ctx, &gate.Gate{Server: clients.server, StatusServer: status.server})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		within(t, "the end of the gate", ended)
+	})
 	return cancel, done
 }
 
