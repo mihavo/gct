@@ -16,7 +16,11 @@ const (
 	hiddenReason = "reason not shown, because it can hold a part of the password (percent-encode special characters in it)"
 )
 
-var httpScheme = regexp.MustCompile(`^(?i:https?)://`)
+var (
+	httpScheme     = regexp.MustCompile(`^(?i:https?)://`)
+	anyScheme      = regexp.MustCompile(`^(?i:[a-z][a-z0-9+.-]*:)?//`)
+	mistypedScheme = regexp.MustCompile(`^(?is:.?h.?t.?t.?p.?s?.?:.?/.?/?)`)
+)
 
 type hiddenError struct {
 	text string
@@ -32,11 +36,13 @@ func (e *hiddenError) Unwrap() error {
 }
 
 func URL(raw string) string {
-	start, end, ok := passwordSpan(raw)
-	if !ok {
-		return raw
+	if start, end, ok := passwordSpan(raw); ok {
+		raw = raw[:start] + mask + raw[end:]
 	}
-	return raw[:start] + mask + raw[end:]
+	if start, ok := invalidPort(raw); ok {
+		raw = raw[:start] + mask
+	}
+	return raw
 }
 
 func Error(raw string, err error) error {
@@ -50,28 +56,20 @@ func Error(raw string, err error) error {
 		return &hiddenError{text: fmt.Sprintf("parse %q: %s", safe, parseReason(safeErr)), err: err}
 	}
 
-	urls := []string{raw, parsed.String()}
 	urlErr, isURLErr := errors.AsType[*url.Error](err)
-	if isURLErr {
-		urls = append(urls, urlErr.URL)
-	}
-
-	_, hasPassword := parsed.User.Password()
-	hostIsHidden := hasPassword && (safeErr != nil || safeParsed.Host != parsed.Host)
+	hostIsHidden := safeErr != nil || safeParsed.Host != parsed.Host
 	if hostIsHidden || isURLErr && urlErr.Op == "parse" {
 		if isURLErr {
-			return &hiddenError{text: fmt.Sprintf("%s %q: %s", urlErr.Op, URL(urlErr.URL), hiddenReason), err: err}
+			return &hiddenError{text: fmt.Sprintf("%s %q: %s", urlErr.Op, safe, hiddenReason), err: err}
 		}
 		return &hiddenError{text: hiddenReason, err: err}
 	}
 
-	text := err.Error()
-	if host, ok := strings.CutSuffix(parsed.Host, ":"); ok {
-		requested := *parsed
-		requested.Host = host
-		text = replace(text, requested.String(), safe)
+	urls := []string{raw, parsed.String()}
+	if isURLErr {
+		urls = append(urls, urlErr.URL)
 	}
-	text = hidePasswords(text, urls)
+	text := hidePasswords(err.Error(), urls)
 	if text == err.Error() {
 		return err
 	}
@@ -84,9 +82,35 @@ func passwordSpan(raw string) (int, int, bool) {
 	if colon < 0 {
 		return 0, 0, false
 	}
-	start := from + colon + 1
-	end := strings.LastIndex(raw, "@")
+	start, end := from+colon+1, strings.LastIndex(raw, "@")
 	return start, end, start < end
+}
+
+func invalidPort(raw string) (int, bool) {
+	from := len(anyScheme.FindString(raw))
+	if from == 0 {
+		from = len(mistypedScheme.FindString(raw))
+	}
+	authority := raw[from:]
+	if i := strings.IndexAny(authority, "/?#"); i >= 0 {
+		authority = authority[:i]
+	}
+	if i := strings.LastIndex(authority, "@"); i >= 0 {
+		from += i + 1
+		authority = authority[i+1:]
+	}
+	if i := strings.LastIndex(authority, "]"); i >= 0 && strings.HasPrefix(authority, "[") {
+		from += i + 1
+		authority = authority[i+1:]
+		if authority != "" && authority[0] != ':' {
+			return from, true
+		}
+	}
+	_, port, _ := strings.Cut(authority, ":")
+	if strings.Trim(port, "0123456789") == "" {
+		return 0, false
+	}
+	return from + len(authority) - len(port), true
 }
 
 func parseReason(err error) string {
@@ -97,17 +121,16 @@ func parseReason(err error) string {
 }
 
 func hidePasswords(text string, urls []string) string {
-	var passwords []string
-	for _, raw := range urls {
-		if start, end, ok := passwordSpan(raw); ok {
-			passwords = append(passwords, raw[start:end])
-		}
-	}
-	slices.SortFunc(passwords, func(a, b string) int {
+	slices.SortFunc(urls, func(a, b string) int {
 		return cmp.Compare(len(b), len(a))
 	})
-	for _, password := range passwords {
-		text = replace(text, ":"+password+"@", ":"+mask+"@")
+	for _, raw := range urls {
+		text = replace(text, raw, URL(raw))
+	}
+	for _, raw := range urls {
+		if start, end, ok := passwordSpan(raw); ok {
+			text = replace(text, ":"+raw[start:end]+"@", ":"+mask+"@")
+		}
 	}
 	return text
 }

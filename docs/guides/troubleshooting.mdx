@@ -101,7 +101,8 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `must be an absolute URL such as` | Start the route's `location` with `http://` or `https://` |
 | `parsing checker_url`, or `checker_url` with `must be an absolute http or https URL` | Write [`checker_url`](/reference/gate#checker_url) with `http://` or `https://` and a host |
 | `parsing issuer_url` | Correct [`issuer_url`](/reference/gate#issuer_url) |
-| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the URL's password, such as `%2F` for `/` |
+| `invalid port ":***"` | Use a number for the port in the URL. If the URL has a password, put quotes around the URL, because a `,` or ` #` can cut it off, and percent-encode special characters in the password. |
+| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the URL's password, such as `%2F` for `/`. If the URL has a port and an `@` later on, write the `@` as `%40`. |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
 | `duplicate name` | Two routes have the same [`name`](/reference/gate#routes-name). Give each its own. |
 | `name must not be empty` | Add a [`name`](/reference/gate#routes-name) to the route with the prefix in the message |
@@ -144,7 +145,8 @@ The [`RESULT` column](/reference/checker#results) says what went wrong.
 | --- | --- |
 | Every target is `FAIL` with status `401` | The targets point at the gate. Point them at your services. |
 | `ERROR` with `unsupported protocol scheme` | Start the target's `url` with `http://` or `https://` |
-| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the password of the target's `url`, such as `%2F` for `/` |
+| `INVALID` with `invalid port ":***"` | Use a number for the port in the URL. If the URL has a password, put quotes around the URL, because a `,` or ` #` can cut it off, and percent-encode special characters in the password. |
+| `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the password of the target's `url`, such as `%2F` for `/`. If the URL has a port and an `@` later on, write the `@` as `%40`. |
 | `UNREACHABLE` in a container | `localhost` is the container itself. Use the service's name. |
 | `GET /health` answers `no recent probe results` | No target probe has finished lately. Restart the checker and read its log. |
 

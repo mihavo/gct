@@ -21,7 +21,7 @@ const hiddenWord = "(not shown, because it can hold a password)"
 var (
 	faultyWord      = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|alias name .+$`)
 	faultyCharacter = regexp.MustCompile(`((?:tag|escape) character )('.+')$|('.') is a reserved character`)
-	cutOffPassword  = regexp.MustCompile(`^//[^/:\s]+:(\s*[^\d\s].*)`)
+	cutOffPassword  = regexp.MustCompile(`^//[^/:\s\[]+:(\s*(?:[^\d\s/?#]|\d+[^\d\s/?#"',}\]]).*)`)
 )
 
 type parseError struct {
@@ -85,7 +85,7 @@ func canHoldPassword(word, source string) bool {
 	if word == "" {
 		return false
 	}
-	if redact.URL(word) != word {
+	if looksLikePassword(word) {
 		return true
 	}
 	hasPassword := false
@@ -105,6 +105,23 @@ func canHoldPassword(word, source string) bool {
 		}
 	}
 	return hasPassword
+}
+
+func looksLikePassword(word string) bool {
+	if strings.Contains(word, "@") && redact.URL(word) != word {
+		return true
+	}
+	for _, field := range strings.Fields(word) {
+		if i := strings.Index(field, "http"); i >= 0 {
+			field = field[i:]
+		}
+		field = strings.TrimLeft(field, `"'{`)
+		field = strings.TrimRight(field, `"'},`)
+		if redact.URL(field) != field {
+			return true
+		}
+	}
+	return false
 }
 
 func passwordSpan(line string) (int, int, bool) {
