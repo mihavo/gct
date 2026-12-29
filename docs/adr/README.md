@@ -77,7 +77,9 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
 | 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted (amended) | 2026-12-29 |
 | 0229 | [A server block without a port stops the start of the gate and the tailer](0229-a-server-block-without-a-port-stops-the-start-of-the-gate-and-the-tailer.md) | Accepted | 2026-12-29 |
-| 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted | 2026-12-29 |
+| 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
+| 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
+| 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 
 ## limiter
 
@@ -187,7 +189,9 @@ The health checker: workers, scheduling, results and output.
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 | 0187 | [The checker refuses a target without a name](0187-the-checker-refuses-a-target-without-a-name.md) | Accepted | 2026-12-29 |
 | 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted (amended) | 2026-12-29 |
-| 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted | 2026-12-29 |
+| 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
+| 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
+| 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 
 ## tailer
 
@@ -289,6 +293,8 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
 | 0231 | [The buttons between the pages come after both pages](0231-the-buttons-between-the-pages-come-after-both-pages.md) | Accepted | 2026-12-29 |
 | 0232 | [A row on the Tailer page shows the date as well](0232-a-row-on-the-tailer-page-shows-the-date-as-well.md) | Accepted | 2026-12-29 |
+| 0234 | [A name in the address doesn't change the health or handling filter](0234-a-name-in-the-address-doesnt-change-the-health-or-handling-filter.md) | Accepted | 2026-12-29 |
+| 0237 | [An empty target in the address counts as no name](0237-an-empty-target-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
 
 ## infra
 

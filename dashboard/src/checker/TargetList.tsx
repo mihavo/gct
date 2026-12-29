@@ -54,10 +54,6 @@ export function TargetList({
   )
 
   useLayoutEffect(() => {
-    list.current!.scrollTop = 0
-  }, [filter])
-
-  useLayoutEffect(() => {
     const before = inOrderBefore.current
     inOrderBefore.current = inOrder
     if (!lostFocus.current) {
@@ -65,6 +61,9 @@ export function TargetList({
     }
     const { row } = lostFocus.current
     lostFocus.current = undefined
+    if (document.activeElement !== document.body) {
+      return
+    }
     const name =
       [row, selected?.name, ...neighborsOf(row, before)].find(isShown) ??
       tabStop
@@ -82,6 +81,13 @@ export function TargetList({
     () => showFocus(list.current!),
     [order, targets.length, selected?.name, stateName]
   )
+
+  function changeFilter(health?: Health) {
+    if (health !== filter) {
+      list.current!.scrollTop = 0
+      setFilter(health)
+    }
+  }
 
   function pick(name: string) {
     onSelect(name)
@@ -133,7 +139,7 @@ export function TargetList({
           targets={targets}
           filter={filter}
           old={old}
-          onFilter={setFilter}
+          onFilter={changeFilter}
         />
       </div>
       <section
@@ -158,7 +164,7 @@ export function TargetList({
             filter={filter}
             old={old}
             lostFocus={lostFocus}
-            onShowAll={() => setFilter(undefined)}
+            onShowAll={() => changeFilter(undefined)}
           />
         )}
       </section>

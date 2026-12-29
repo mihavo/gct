@@ -2,7 +2,12 @@ import type { Server } from "node:http"
 import { fileURLToPath } from "node:url"
 import { serve } from "@hono/node-server"
 import { createApp } from "./app.ts"
-import { parseCheckerUrl, parseHost } from "./config.ts"
+import {
+  parseCheckerUrl,
+  parseGateUrl,
+  parseHost,
+  parseTailerUrl,
+} from "./config.ts"
 
 const shutdownTimeoutMs = 6000
 
@@ -15,6 +20,8 @@ function readSettings() {
   try {
     return {
       checkerUrl: parseCheckerUrl(process.env.CHECKER_URL),
+      gateUrl: parseGateUrl(process.env.GATE_URL),
+      tailerUrl: parseTailerUrl(process.env.TAILER_URL),
       host: parseHost(process.env.HOST),
     }
   } catch (error) {
@@ -22,11 +29,12 @@ function readSettings() {
   }
 }
 
-const { checkerUrl, host } = readSettings()
+const { checkerUrl, gateUrl, tailerUrl, host } = readSettings()
 
 const app = createApp(
   checkerUrl,
-  fileURLToPath(new URL("../dist", import.meta.url))
+  fileURLToPath(new URL("../dist", import.meta.url)),
+  { gateUrl, tailerUrl }
 )
 
 const server = serve(

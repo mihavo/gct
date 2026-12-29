@@ -10,6 +10,7 @@ type GateConfig struct {
 	CheckerURL                 string         `yaml:"checker_url"`
 	HealthPollInterval         time.Duration  `yaml:"health_poll_interval"`
 	Routes                     []RoutesConfig `yaml:"routes"`
+	StatusServer               *ServerConfig  `yaml:"status_server"`
 }
 
 type IssuerConfig struct {
@@ -63,6 +64,7 @@ type TargetConfig struct {
 type TailerConfig struct {
 	Sources []SourceConfig `yaml:"sources"`
 	Out     string         `yaml:"out"`
+	Server  *ServerConfig  `yaml:"server"`
 }
 
 type SourceConfig struct {

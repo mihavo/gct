@@ -1,14 +1,40 @@
 import { useState } from "react"
 import { groupTargets } from "@/checker/groups"
-import type { Target } from "@/targets"
+import type { Received } from "@/checker/pageState"
 
-export function useSelectedTarget(targets: Target[]) {
-  const [name, select] = useState<string>()
-  const selected =
-    targets.find((target) => target.name === name) ??
-    groupTargets(targets)[0]?.targets[0]
-  if (selected?.name !== name) {
-    select(selected?.name)
+type Choice = {
+  opened: URLSearchParams
+  name?: string
+  linkedAfter?: { received?: Received }
+}
+
+export function useSelectedTarget(
+  opened: URLSearchParams,
+  received?: Received
+) {
+  const [choice, setChoice] = useState(() => openWith(opened, received))
+  const targets = received?.answer.targets ?? []
+  let next = choice.opened === opened ? choice : openWith(opened, received, choice)
+  const named = targets.find(({ name }) => name === next.name)
+  const selected = named ?? groupTargets(targets)[0]?.targets[0]
+  const waiting =
+    !named && next.linkedAfter && next.linkedAfter.received === received
+  if (!waiting && (next.linkedAfter || next.name !== selected?.name)) {
+    next = { opened, name: selected?.name }
   }
-  return [selected, select] as const
+  if (next !== choice) {
+    setChoice(next)
+  }
+  return [selected, (name: string) => setChoice({ opened, name })] as const
+}
+
+function openWith(
+  opened: URLSearchParams,
+  received?: Received,
+  before?: Choice
+): Choice {
+  const linked = opened.get("target")
+  return linked
+    ? { opened, name: linked, linkedAfter: { received } }
+    : { ...before, opened }
 }

@@ -25,7 +25,9 @@
           "issuer",
           "checker",
           "tailer",
-          "dashboard"
+          "dashboard",
+          "dashboard/gate",
+          "dashboard/tailer"
         ]
       },
       {
