@@ -44,8 +44,8 @@ On a quiet route, "Testing" and "Ready to test" can stay for hours, because both
 | You see | Meaning |
 | --- | --- |
 | healthy, unhealthy | What the checker says about the [target](/learn/checking#health-in-the-gate) with the route's name |
-| unknown | The checker doesn't know yet, or the gate has no recent answer from it. The gate forwards the requests. |
-| no target | The checker has no target with the route's name. The gate forwards the requests. |
+| unknown | The checker doesn't know yet, or the gate has no recent answer from it. The route isn't turned away for its health. |
+| no target | The checker has no target with the route's name. The route isn't turned away for its health. |
 | not used | The gate runs without a checker |
 
 A route can be healthy while its breaker is open. The checker asks the target itself, and the breaker counts the clients' requests that failed.
