@@ -21,7 +21,7 @@ const hiddenWord = "(not shown, because it can hold a password)"
 var (
 	faultyWord      = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|alias name .+$`)
 	faultyCharacter = regexp.MustCompile(`((?:tag|escape) character )('.+')$|('.') is a reserved character`)
-	cutOffPassword  = regexp.MustCompile(`^//[^/:\s\[][^/:\s]*:(\s*(?:[^\d\s/?#]|\d+[^\d\s/?#"',}\]]).*)`)
+	cutOffPassword  = regexp.MustCompile(`^//[^/:\s\[][^/:\s]*:(\s*(?:[^\d\s]|\d+[^\d\s/?#"',}\]]).*)`)
 )
 
 type parseError struct {

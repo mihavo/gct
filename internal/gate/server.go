@@ -100,7 +100,7 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 	})
 
 	if err != nil {
-		return nil, redact.Error(jwksURL, err)
+		return nil, redact.ErrorOfRewritten(gateConfig.IssuerURL, jwksURL, err)
 	}
 
 	handler = Chain(handler,
