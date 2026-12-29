@@ -296,6 +296,8 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0234 | [A name in the address doesn't change the health or handling filter](0234-a-name-in-the-address-doesnt-change-the-health-or-handling-filter.md) | Accepted | 2026-12-29 |
 | 0237 | [An empty target in the address counts as no name](0237-an-empty-target-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
 | 0238 | [An empty route in the address counts as no name](0238-an-empty-route-in-the-address-counts-as-no-name.md) | Accepted | 2026-12-29 |
+| 0239 | [The Tailer page's header says "Loading lines" and "No lines received"](0239-the-tailer-pages-header-says-loading-lines-and-no-lines-received.md) | Accepted | 2026-12-29 |
+| 0240 | [A line the tailer cut says "Cut at 16 KB"](0240-a-line-the-tailer-cut-says-cut-at-16-kb.md) | Accepted | 2026-12-29 |
 
 ## infra
 
