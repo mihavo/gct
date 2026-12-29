@@ -1,25 +1,40 @@
 import { useEffect, useState } from "react"
-import {
-  afterAnswer,
-  afterFailure,
-  afterHiding,
-  pageState,
-  type Known,
-} from "@/checker/pageState"
-import { fetchTargets } from "@/targets"
+
+export type Received<Answer> = { answer: Answer; at: number }
+
+export type Known<Answer> = {
+  contact: "waiting" | "answered" | "failed"
+  received?: Received<Answer>
+}
 
 const intervalMs = 2000
 const answerLimitMs = 5000
 
-type Update = (known: Known) => Known
+type Update<Answer> = (known: Known<Answer>) => Known<Answer>
 
-export function useTargets() {
-  const [known, setKnown] = useState<Known>({ contact: "waiting" })
-  useEffect(() => watchTargets(setKnown), [])
-  return pageState(known)
+type Fetch<Answer> = (signal: AbortSignal) => Promise<Answer>
+
+export function useAnswers<Answer>(
+  fetchAnswer: Fetch<Answer>,
+  afterHiding: Update<Answer>
+) {
+  const [known, setKnown] = useState<Known<Answer>>({ contact: "waiting" })
+  useEffect(
+    () => watchAnswers(fetchAnswer, afterHiding, setKnown),
+    [fetchAnswer, afterHiding]
+  )
+  return known
 }
 
-function watchTargets(learn: (update: Update) => void) {
+function afterFailure<Answer>({ received }: Known<Answer>): Known<Answer> {
+  return { contact: "failed", received }
+}
+
+function watchAnswers<Answer>(
+  fetchAnswer: Fetch<Answer>,
+  afterHiding: Update<Answer>,
+  learn: (update: Update<Answer>) => void
+) {
   const requests = new Set<AbortController>()
   let asked = 0
   let settled = 0
@@ -34,7 +49,7 @@ function watchTargets(learn: (update: Update) => void) {
     }, answerLimitMs)
     requests.add(request)
 
-    function settle(update: Update) {
+    function settle(update: Update<Answer>) {
       clearTimeout(limit)
       requests.delete(request)
       if (turn > settled) {
@@ -43,10 +58,10 @@ function watchTargets(learn: (update: Update) => void) {
       }
     }
 
-    fetchTargets(request.signal).then(
+    fetchAnswer(request.signal).then(
       (answer) => {
         const received = { answer, at: performance.now() }
-        settle(() => afterAnswer(received))
+        settle(() => ({ contact: "answered", received }))
       },
       () => settle(afterFailure)
     )

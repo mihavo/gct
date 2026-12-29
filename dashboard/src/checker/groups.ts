@@ -1,3 +1,4 @@
+import { byName } from "@/names"
 import type { Target } from "@/targets"
 
 const groups = [
@@ -7,12 +8,6 @@ const groups = [
 ] as const
 
 type Title = (typeof groups)[number]["title"]
-
-const collator = new Intl.Collator("en", { numeric: true })
-
-export function byName(a: Target, b: Target) {
-  return collator.compare(a.name, b.name)
-}
 
 export function groupTargets(targets: Target[]) {
   const sorted = targets.toSorted(

@@ -1,6 +1,7 @@
+import { fetchAnswer, isObject, isTime } from "@/answer"
+
 const healths = ["healthy", "unhealthy", "unknown"] as const
 const resultsWithStatus: unknown[] = ["OK", "FAIL"]
-const utcTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
 export type Health = (typeof healths)[number]
 
@@ -21,19 +22,8 @@ export type Answer = {
   targets: Target[]
 }
 
-export async function fetchTargets(signal: AbortSignal): Promise<Answer> {
-  const response = await fetch("/api/targets", {
-    signal,
-    cache: "no-store",
-  })
-  if (!response.ok) {
-    throw new Error(`the dashboard server answered ${response.status}`)
-  }
-  const answer: unknown = await response.json()
-  if (!isAnswer(answer)) {
-    throw new Error("the answer isn't valid")
-  }
-  return answer
+export function fetchTargets(signal: AbortSignal) {
+  return fetchAnswer("/api/targets", isAnswer, signal)
 }
 
 function isAnswer(value: unknown): value is Answer {
@@ -61,17 +51,5 @@ function isTarget(value: unknown): value is Target {
       value.duration_ms === undefined &&
       value.probed_at === undefined) ||
       (typeof value.duration_ms === "number" && isTime(value.probed_at)))
-  )
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
-}
-
-function isTime(value: unknown) {
-  return (
-    typeof value === "string" &&
-    utcTime.test(value) &&
-    !Number.isNaN(Date.parse(value))
   )
 }

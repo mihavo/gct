@@ -1,0 +1,477 @@
+import { screen, within } from "@testing-library/react"
+import { expect } from "vitest"
+import { advance, openDashboardAt, type FakeProgram } from "./dashboard"
+import { reply } from "./reading"
+
+const settings = {
+  upstream_timeout_ms: 10000,
+  retries: 2,
+  retry_delay_ms: 100,
+  breaker_failure_threshold: 5,
+  breaker_open_ms: 30000,
+}
+
+export type FakeRoute = {
+  name: string
+  prefix: string
+  handling: string
+  reason?: string
+  health: string
+  breaker: { state: string; failed_in_a_row?: number; opened_at?: string }
+  settings: typeof settings
+}
+
+const closed = (failed_in_a_row = 0) => ({ state: "closed", failed_in_a_row })
+const open = (opened_at = "2026-12-29T14:02:07Z") => ({
+  state: "open",
+  opened_at,
+})
+const halfOpen = { state: "half-open" }
+
+export function route(name: string, changes: Partial<FakeRoute> = {}): FakeRoute {
+  return {
+    name,
+    prefix: `/${name}`,
+    handling: "forwarded",
+    health: "healthy",
+    breaker: closed(),
+    settings,
+    ...changes,
+  }
+}
+
+const unhealthy = {
+  handling: "turned_away",
+  reason: "unhealthy",
+  health: "unhealthy",
+}
+
+export const kinds = {
+  forwarded: (name: string) => route(name),
+  "forwarded after failures": (name: string) =>
+    route(name, { breaker: closed(3) }),
+  "forwarded with unknown health": (name: string) =>
+    route(name, { health: "unknown" }),
+  "forwarded without a target": (name: string) =>
+    route(name, { health: "no_target" }),
+  unhealthy: (name: string) =>
+    route(name, { ...unhealthy, breaker: closed(2) }),
+  "unhealthy with an open breaker": (name: string) =>
+    route(name, { ...unhealthy, breaker: open() }),
+  "unhealthy with a half-open breaker": (name: string) =>
+    route(name, { ...unhealthy, breaker: halfOpen }),
+  "breaker open": (name: string) =>
+    route(name, {
+      handling: "turned_away",
+      reason: "breaker_open",
+      breaker: open(),
+    }),
+  testing: (name: string) =>
+    route(name, { handling: "testing", breaker: halfOpen }),
+  "ready to test": (name: string) =>
+    route(name, {
+      handling: "ready_to_test",
+      breaker: open("2026-12-29T14:00:07Z"),
+    }),
+}
+
+export type Kind = keyof typeof kinds
+
+export const kindNames = Object.keys(kinds) as Kind[]
+
+export const mixed = [
+  kinds.forwarded("stock"),
+  kinds["breaker open"]("payments"),
+  kinds.testing("search"),
+  kinds["forwarded after failures"]("billing"),
+  kinds.unhealthy("orders"),
+  kinds["ready to test"]("auth"),
+]
+
+export const mixedInOrder = [
+  "auth",
+  "orders",
+  "payments",
+  "search",
+  "billing",
+  "stock",
+]
+
+export const adrExample = `{
+  "now": "2026-12-29T14:02:19Z",
+  "checker": "fresh",
+  "rate_limit": { "bucket_size": 10, "refill_tokens": 1, "refill_per_ms": 1000 },
+  "routes": [
+    {
+      "name": "payments",
+      "prefix": "/payments",
+      "handling": "turned_away",
+      "reason": "breaker_open",
+      "health": "healthy",
+      "breaker": { "state": "open", "opened_at": "2026-12-29T14:02:07Z" },
+      "settings": {
+        "upstream_timeout_ms": 10000,
+        "retries": 2,
+        "retry_delay_ms": 100,
+        "breaker_failure_threshold": 5,
+        "breaker_open_ms": 30000
+      }
+    }
+  ]
+}`
+
+export function gateAnswer(routes: unknown = mixed, changes: object = {}) {
+  return {
+    now: "2026-12-29T14:02:19Z",
+    checker: "fresh",
+    rate_limit: { bucket_size: 10, refill_tokens: 1, refill_per_ms: 1000 },
+    routes,
+    ...changes,
+  }
+}
+
+export function gateReply(routes: unknown = mixed, changes: object = {}) {
+  return Response.json(gateAnswer(routes, changes))
+}
+
+export const failure = () => new Response("broke", { status: 500 })
+
+export const never = () => new Promise<Response>(() => {})
+
+export const words = {
+  loading: "Loading routes",
+  noRoutes: "No routes",
+  nothingToShow: "No routes to show",
+  unreachable: "Can't reach the gate",
+  noAnswer: "No answer received",
+  lastAnswerAt: "Last answer at ",
+  oneTurnedAway: (old: boolean) =>
+    `1 of 1 route ${old ? "was" : "is"} turning requests away`,
+  oneForwarding: (old: boolean) =>
+    `1 route ${old ? "was" : "is"} forwarding requests`,
+  oldHealth: {
+    healthy: "was healthy",
+    unhealthy: "was unhealthy",
+    unknown: "was unknown",
+    "no target": "had no target",
+    "not used": "was not used",
+  } as Record<string, string>,
+  breakerReadyToTest: "open",
+  oldBreaker: (breaker: string) => `was ${breaker}`,
+}
+
+const handlings = [
+  "Forwarded",
+  "Turned away: unhealthy",
+  "Turned away: breaker open",
+  "Testing",
+  "Ready to test",
+]
+
+function inThePast(handling: string) {
+  return `Was ${handling[0].toLowerCase()}${handling.slice(1)}`
+}
+
+function presentOf(text: string, all: string[], past: (text: string) => string) {
+  const present = all.find((word) => word === text)
+  if (present) {
+    return { text, old: false }
+  }
+  const before = all.find((word) => past(word) === text)
+  expect(before, `"${text}" is no text of the page`).toBeDefined()
+  return { text: before!, old: true }
+}
+
+function main() {
+  return screen.getByRole("main")
+}
+
+function list() {
+  return within(main()).queryByRole("region", { name: "Routes" })
+}
+
+export function rowButtons() {
+  return within(main())
+    .queryAllByRole("listitem")
+    .map((row) => within(row).getByRole<HTMLButtonElement>("button"))
+}
+
+export function row(name: string) {
+  return rowButtons().find((button) => button.textContent === name)!
+}
+
+export function names() {
+  return rowButtons().map((button) => button.textContent)
+}
+
+export function focused() {
+  const element = document.activeElement
+  return rowButtons().some((button) => button === element)
+    ? element!.textContent
+    : element
+}
+
+function textsOf(button: HTMLElement, attribute: string) {
+  return button
+    .getAttribute(attribute)!
+    .split(" ")
+    .map((id) => {
+      const found = document.querySelectorAll(`[id="${id}"]`)
+      expect(found).toHaveLength(1)
+      return found[0].textContent ?? ""
+    })
+}
+
+function readRow(button: HTMLButtonElement) {
+  const [name, handling, ...none] = textsOf(button, "aria-labelledby")
+  expect(none).toEqual([])
+  expect(name).toBe(button.textContent)
+  expect(button.title).toBe(name)
+  const [prefix, health, healthText, breaker, breakerText, ...rest] = textsOf(
+    button,
+    "aria-describedby"
+  )
+  expect([health, breaker, ...rest]).toEqual(["Health", "Breaker"])
+  const said = presentOf(handling, handlings, inThePast)
+  const healthSaid = presentOf(
+    healthText,
+    Object.keys(words.oldHealth),
+    (word) => words.oldHealth[word]
+  )
+  const state =
+    /(closed, \d+ of \d+|half-open|open)$/.exec(breakerText)?.[0] ??
+    [words.breakerReadyToTest].find((text) => breakerText.endsWith(text))
+  expect(state, `"${breakerText}" is no breaker`).toBeDefined()
+  const breakerSaid = presentOf(breakerText, [state!], words.oldBreaker)
+  expect([healthSaid.old, breakerSaid.old]).toEqual([said.old, said.old])
+  return {
+    name,
+    prefix,
+    handling: said.text,
+    health: healthSaid.text,
+    breaker: breakerSaid.text,
+    old: said.old,
+  }
+}
+
+function readGroups() {
+  const region = list()
+  if (!region) {
+    return []
+  }
+  return within(region)
+    .queryAllByRole("list")
+    .map((group) => {
+      const [title] = textsOf(group, "aria-labelledby")
+      const buttons = within(group).getAllByRole<HTMLButtonElement>("button")
+      return { title, rows: buttons.map(readRow) }
+    })
+}
+
+function expectedSummary(shown: { handling: string }[], old: boolean) {
+  const having = (start: string) =>
+    shown.filter(({ handling }) => handling.startsWith(start)).length
+  const turnedAway = having("Turned away")
+  const total = shown.length
+  const are = old ? "were" : "are"
+  if (total === 0) {
+    return words.noRoutes
+  }
+  if (turnedAway > 0) {
+    if (total === 1) {
+      return words.oneTurnedAway(old)
+    }
+    const be = turnedAway === 1 ? (old ? "was" : "is") : are
+    return `${turnedAway} of ${total} routes ${be} turning requests away`
+  }
+  if (having("Forwarded") < total) {
+    return `No routes ${are} turning requests away`
+  }
+  return total === 1
+    ? words.oneForwarding(old)
+    : `All ${total} routes ${are} forwarding requests`
+}
+
+const collator = new Intl.Collator("en", { numeric: true })
+const loudColor = /destructive|unknown|healthy/
+
+export function classesIn(element: Element) {
+  return [element, ...element.querySelectorAll("*")]
+    .map((part) => part.getAttribute("class") ?? "")
+    .join(" ")
+}
+
+function readHeader() {
+  const [heading, ...parts] = main().querySelector("header")!.children
+  expect(heading.textContent).toBe("Gate")
+  const texts = parts.map((part) => part.textContent ?? "")
+  const alerts = screen
+    .queryAllByRole("alert")
+    .map((alert) => alert.textContent ?? "")
+  expect(alerts.length).toBeLessThanOrEqual(1)
+  if (alerts[0]) {
+    expect(alerts[0]).toContain(words.unreachable)
+  }
+  const summary = parts.find(
+    ({ textContent }) =>
+      textContent === words.noRoutes ||
+      /\b(turning|forwarding) requests\b/.test(textContent ?? "")
+  )
+  return {
+    unreachable: alerts.length > 0,
+    loading: texts.includes(words.loading),
+    summary,
+    updated: texts.find((text) => text.startsWith("Updated "))?.slice(8),
+    lastAnswerAt: texts
+      .find((text) => text.startsWith(words.lastAnswerAt))
+      ?.slice(words.lastAnswerAt.length),
+    noAnswer: texts.includes(words.noAnswer),
+  }
+}
+
+export function readGate() {
+  const { summary, ...header } = readHeader()
+  const groups = readGroups()
+  const rows = groups.flatMap((group) => group.rows)
+  const nothing = within(main()).queryByText(words.nothingToShow) !== null
+  const buttons = rowButtons()
+  const selected = buttons.filter((button) =>
+    button.hasAttribute("aria-current")
+  )
+  const state = {
+    ...header,
+    summary: summary?.textContent ?? undefined,
+    groups: groups.map(({ title, rows }) => ({
+      title,
+      names: rows.map(({ name }) => name),
+    })),
+    rows,
+    selected: selected[0]?.textContent ?? undefined,
+    old: rows.some(({ old }) => old),
+  }
+  expect(main().textContent).not.toMatch(/\bleft\b/)
+
+  if (!list()) {
+    expect([rows, summary]).toEqual([[], undefined])
+    expect(header.updated).toBeUndefined()
+    expect([header.loading, header.unreachable].toSorted()).toEqual([
+      false,
+      true,
+    ])
+    expect(nothing).toBe(header.unreachable)
+    expect(
+      [header.noAnswer, header.lastAnswerAt !== undefined].filter(Boolean)
+    ).toHaveLength(header.unreachable ? 1 : 0)
+    return state
+  }
+
+  const { old } = state
+  expect(header.loading || header.noAnswer || nothing).toBe(false)
+  expect(rows.filter((row) => row.old !== old)).toEqual([])
+  expect(state.summary).toBe(expectedSummary(rows, old))
+  if (old) {
+    expect(header.updated).toBeUndefined()
+    expect(header.lastAnswerAt).toMatch(/^\d\d:\d\d:\d\d$/)
+    expect(classesIn(list()!)).not.toMatch(loudColor)
+    expect(classesIn(summary!)).not.toMatch(loudColor)
+  } else {
+    expect(header.unreachable).toBe(false)
+    expect(header.lastAnswerAt).toBeUndefined()
+    expect(header.updated).toMatch(/^(now|\d+[smhd] ago)$/)
+    expect(/destructive/.test(classesIn(summary!))).toBe(
+      rows.some(({ handling }) => handling.startsWith("Turned away"))
+    )
+  }
+
+  const forwarded = rows.filter(({ handling }) => handling === "Forwarded")
+  const others = rows.filter(({ handling }) => handling !== "Forwarded")
+  const sorted = (some: typeof rows) =>
+    some.map(({ name }) => name).toSorted(collator.compare)
+  expect(state.groups).toEqual(
+    [
+      {
+        title: old ? "Needed attention" : "Needs attention",
+        names: sorted(others),
+      },
+      {
+        title: old ? "Were forwarding" : "Forwarding",
+        names: sorted(forwarded),
+      },
+    ].filter(({ names }) => names.length > 0)
+  )
+
+  expect(selected).toHaveLength(rows.length === 0 ? 0 : 1)
+  const region = list()!
+  const stops = [region, ...region.querySelectorAll<HTMLElement>("*")].filter(
+    ({ tabIndex }) => tabIndex >= 0
+  )
+  expect(stops).toEqual(selected)
+  return state
+}
+
+export function expectCurrent() {
+  const page = readGate()
+  expect(page.updated).toBeDefined()
+  return page
+}
+
+export function expectOld() {
+  const page = readGate()
+  expect(page.old).toBe(true)
+  return page
+}
+
+export function expectUnreachableWithRows() {
+  const page = expectOld()
+  expect(page.unreachable).toBe(true)
+  return page
+}
+
+export function expectNoRows(lastAnswerAt?: string) {
+  const page = readGate()
+  expect(page).toMatchObject({
+    unreachable: true,
+    loading: false,
+    noAnswer: lastAnswerAt === undefined,
+    rows: [],
+  })
+  expect(page.lastAnswerAt).toBe(lastAnswerAt)
+}
+
+export function expectLoading() {
+  expect(readGate().loading).toBe(true)
+}
+
+type Answering = ReturnType<FakeProgram>
+
+export async function openGate(
+  first: FakeRoute[] | (() => Answering) = mixed,
+  { address = "/gate", serverDelay = 0 } = {}
+) {
+  const asked: Request[] = []
+  let answer: () => Answering
+
+  function prepare(following: FakeRoute[] | (() => Answering)) {
+    answer =
+      typeof following === "function" ? following : () => gateReply(following)
+  }
+
+  prepare(first)
+  const page = await openDashboardAt(address, {
+    serverDelay,
+    checker: () => reply(),
+    gate: (request) => {
+      asked.push(request)
+      return answer()
+    },
+  })
+  return {
+    ...page,
+    asked,
+    prepare,
+    next: async (following: FakeRoute[] | (() => Answering)) => {
+      prepare(following)
+      await advance(2000)
+    },
+  }
+}

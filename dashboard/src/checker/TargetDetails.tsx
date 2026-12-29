@@ -1,9 +1,9 @@
 import type { ReactNode } from "react"
 import { ResultBadge } from "@/checker/ResultBadge"
-import { formatDuration } from "@/checker/times"
 import { HealthShape } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
 import type { Target } from "@/targets"
+import { formatDuration } from "@/times"
 
 const mostBars = 8
 
