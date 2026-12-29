@@ -1,7 +1,12 @@
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
 import { groupRoutes } from "@/gate/groups"
-import { afterHiding, pageState, type StateWithRows } from "@/gate/pageState"
+import {
+  afterHiding,
+  pageState,
+  type PageState,
+  type StateWithRows,
+} from "@/gate/pageState"
 import { RouteList } from "@/gate/RouteList"
 import { fetchRoutes } from "@/gate/routes"
 import { summarize } from "@/gate/words"
@@ -12,7 +17,7 @@ import { useSelection } from "@/useSelection"
 
 export function GatePage({ opened }: PageProps) {
   const state = pageState(useAnswers(fetchRoutes, afterHiding))
-  const rows = "received" in state ? state : undefined
+  const rows = "old" in state ? state : undefined
   const routes = rows?.received.answer.routes ?? []
   const [selected, select] = useSelection({
     opened,
@@ -38,7 +43,7 @@ export function GatePage({ opened }: PageProps) {
             </Badge>
           )}
           {rows && <Summary {...rows} />}
-          {state.name !== "loading" && <LatestAnswer rows={rows} />}
+          {state.name !== "loading" && <LatestAnswer state={state} />}
         </>
       }
     >
@@ -74,19 +79,23 @@ function Summary({ received, old }: StateWithRows) {
   )
 }
 
-function LatestAnswer({ rows }: { rows?: StateWithRows }) {
-  const now = useNow(rows?.name === "current")
+function LatestAnswer({
+  state,
+}: {
+  state: Exclude<PageState, { name: "loading" }>
+}) {
+  const now = useNow(state.name === "current")
   return (
     <p className="ml-auto text-muted-foreground">
-      {!rows ? (
+      {!state.received ? (
         "No answer received"
-      ) : rows.old ? (
-        `Last answer at ${formatTime(Date.parse(rows.received.answer.now))}`
+      ) : state.name !== "current" ? (
+        `Last answer at ${formatTime(Date.parse(state.received.answer.now))}`
       ) : (
         <>
           Updated{" "}
           <span className="inline-block min-w-10">
-            {describeAge(now - rows.received.at)}
+            {describeAge(now - state.received.at)}
           </span>
         </>
       )}
