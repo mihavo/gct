@@ -103,7 +103,7 @@ func (t *Tailer) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = p.controller.SetReadDeadline(time.Time{})
 
-	last := uint64(0)
+	last, started := uint64(0), false
 	for r.Context().Err() == nil {
 		select {
 		case <-alive.C:
@@ -114,8 +114,10 @@ func (t *Tailer) stream(w http.ResponseWriter, r *http.Request) {
 		}
 
 		next, number, changed := t.memory.next(last)
+		skipped := started && number != last+1
+		started = true
 		if changed == nil {
-			if last != 0 && number != last+1 {
+			if skipped {
 				return
 			}
 			if t.sendLine(p, next, number) != nil {
