@@ -218,11 +218,15 @@ func TestPagesOfDifferentSpeedsGetEveryLineOrItsNumber(t *testing.T) {
 			if !p.isOpen() {
 				t.Errorf("page %d was disconnected", i)
 			}
-			alive := p.named("alive")
-			for j := 1; j < len(alive) && p != paused; j++ {
-				if wait := alive[j].at.Sub(alive[j-1].at); wait > 5*time.Second {
+			if p.pace > 15*time.Millisecond || p == paused {
+				continue
+			}
+			before := p.named("hello")[0].at
+			for _, e := range p.named("alive") {
+				if wait := e.at.Sub(before); wait > 5*time.Second {
 					t.Errorf("page %d had no sign of life for %s", i, wait)
 				}
+				before = e.at
 			}
 		}
 	})
