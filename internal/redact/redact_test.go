@@ -89,8 +89,12 @@ func TestURLHidesWhatCanBeAPassword(t *testing.T) {
 		{"http://user:s3cret%40host/", "http://user:***"},
 		{"http://host:808O/api", "http://host:***"},
 		{"http://[::1]:808O/api", "http://[::1]:***"},
+		{"http://[::1]808O/api", "http://[::1]***"},
 		{"http://user:?s3", "http://user:***"},
 		{"http://user:/s3", "http://user:***"},
+		{"|http://user:s3", "|http://user:***"},
+		{"http:/user:s3", "http:/user:***"},
+		{"\"http://user:s3", "\"http://user:***"},
 		{"http://user:#s3", "http://user:***"},
 		{"http://host:/path", "http://host:***"},
 		{"http://user@host:/path", "http://user@host:***"},
@@ -128,6 +132,9 @@ func TestURLWithoutAPasswordStaysAsItIs(t *testing.T) {
 		"http://localhost/x?next=http://other:8082/y",
 		"http://localhost/a:b",
 		"ftp://localhost:21/x",
+		"http://local host/",
+		"http://localhost/%zz",
+		"http://localhost/\n",
 	} {
 		if got := URL(raw); got != raw {
 			t.Errorf("URL(%q) = %q, want it unchanged", raw, got)
@@ -297,6 +304,7 @@ func TestNoErrorShowsAPartOfThePassword(t *testing.T) {
 		"ftp://user:%s@localhost/x",
 		"http:/user:%s@localhost",
 		" http://user:%s@localhost",
+		"http://localhost/user:%s@users",
 	}
 	for _, shape := range shapes {
 		for _, password := range passwords {

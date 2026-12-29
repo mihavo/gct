@@ -181,6 +181,7 @@ func TestAURLAsADurationNeverShowsThePassword(t *testing.T) {
 		"http://user:s3/cret@host/",
 		"user:s3cret@host/x",
 		"http://user:s3",
+		"user:s3cret",
 		"5shttp://user:s3cret@host",
 		"s3cret@host",
 		"5s3cret@host",
@@ -228,6 +229,40 @@ func TestAWordWithoutAPasswordIsStillNamed(t *testing.T) {
 				t.Errorf("without passwords in the file, error = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestACharacterFromAPasswordIsNotNamed(t *testing.T) {
+	for _, tt := range []struct{ source, want string }{
+		{`issuer_url: "http://user:s3\qret@host"`, "[1:29] found unknown escape character " + wordNotShown},
+		{`issuer_url: "http://user:s3cret@host/\q"`, "[1:39] found unknown escape character 'q'"},
+	} {
+		for _, program := range programLoaders() {
+			if got := program.load(t, tt.source+"\n"); got != tt.want {
+				t.Errorf("%s with %s: error = %q, want %q", program.name, tt.source, got, tt.want)
+			}
+		}
+	}
+}
+
+func TestAWordFromAPasswordIsOnlyNamedWhenItStandsElsewhere(t *testing.T) {
+	const inFile = "http://user:ord@host"
+	for _, tt := range []struct {
+		name, word, source string
+		want               bool
+	}{
+		{"only in the password", "ord", "url: " + inFile + "\n", true},
+		{"part of another word", "ord", "url: " + inFile + "\nname: orders\nprefix: border\n", true},
+		{"a word of its own", "ord", "url: " + inFile + "\nname: ord\n", false},
+		{"on the password's line", "ord", "{url: " + inFile + ", name: ord}\n", false},
+		{"in two passwords", "ord", "url: " + inFile + "\nurl: " + inFile + "\n", true},
+		{"after a cut", "cret", "url: http://user:s3 *cret\n", true},
+		{"in no line", "cret", "url: " + inFile + "\n", true},
+		{"no password in the file", "cret", "url: http://host:8081\n", false},
+	} {
+		if got := canHoldPassword(tt.word, tt.source); got != tt.want {
+			t.Errorf("%s: canHoldPassword(%q, %q) = %v, want %v", tt.name, tt.word, tt.source, got, tt.want)
+		}
 	}
 }
 
