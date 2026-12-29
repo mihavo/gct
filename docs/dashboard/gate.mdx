@@ -23,6 +23,12 @@ The page is about routes. A single request can still be refused because of its t
 
 On the right the header says how long ago the last answer from the gate arrived.
 
+### No recent health from the checker
+
+A yellow strip under the header says "No recent health from the checker. Requests are forwarded" when the gate has a checker but no recent answer from it. The health of every route is then unknown, so no route is turned away for its health, even if its upstream is down. An open breaker still turns requests away.
+
+A gate that runs without a checker shows no strip, and a route without a target doesn't cause one. The strip is the page's only warning. It doesn't warn when the gate can't reach Redis or the issuer.
+
 ## The list
 
 Routes that need attention come first, then the ones the gate forwards. Inside each group, the order is by name, and `api-2` comes before `api-10`. A group without routes isn't shown.
@@ -55,8 +61,11 @@ A route can be healthy while its breaker is open. The checker asks the target it
 | You see | Meaning |
 | --- | --- |
 | closed, 2 of 5 | Two requests in a row have failed, and the breaker opens at five |
-| open | No request goes to the upstream, until the route is ready to test |
+| open, 18s left | No request goes to the upstream for another 18 seconds. Then the route is ready to test, unless it is unhealthy. |
+| open | The time is over. The route is ready to test, or it is turned away because it is unhealthy. |
 | half-open | Only the breaker probe goes to the upstream |
+
+The time left comes from the gate's own times, so a wrong clock on your computer doesn't change it. When it ends before the next answer from the gate, the page says "open, less than 1s left". It says "Ready to test" only when the gate does.
 
 An unhealthy route is turned away whatever its breaker says. The requests turned away for that don't change the breaker, but one that was already on its way to the upstream still can.
 
@@ -72,9 +81,11 @@ When you come back from another page, your selection is as you left it. A reload
 
 The page never shows old data as if it were current. When it is old, all shapes and labels are grey, and the words are in the past, such as "Was turned away" and "was healthy". The header then says when the last answer was given, by the gate's clock and in your browser's time zone.
 
+A breaker that was open shows when it opened, such as "was open, opened at 14:01:55", and no time left. The strip for the checker isn't shown, because the page doesn't know whether the gate has recent health again.
+
 | You see | Meaning |
 | --- | --- |
-| Can't reach the gate | The gate or the dashboard's own server isn't running, answers with an error, or takes longer than five seconds. The last rows stay on the page. |
-| No routes to show | The same, but the page has no earlier rows |
+| Can't reach the gate. Last answer from Dec 29, 14:02:19 | The gate or the dashboard's own server isn't running, answers with an error, or takes longer than five seconds. The last rows stay on the page. |
+| Can't reach the gate, and "No routes to show" | The same, but the page has no earlier rows |
 
-When you come back to a hidden tab or from another page, the rows are marked as old until the first answer arrives. The page goes back to normal by itself with the next good answer.
+When you come back to a hidden tab or from another page, the rows are marked as old until the first answer arrives. The page goes back to normal by itself with the next good answer. After a restart of the gate, all breakers are closed again, and the page shows that too.

@@ -19,7 +19,6 @@ import {
   readGate,
   route,
   row,
-  words,
   type FakeRoute,
   type Kind,
 } from "./gate"
@@ -27,27 +26,43 @@ import { setTimeZone } from "./reading"
 
 beforeEach(() => setTimeZone("UTC"))
 
-const texts: Record<Kind, [handling: string, health: string, breaker: string]> =
-  {
-    forwarded: ["Forwarded", "healthy", "closed, 0 of 5"],
-    "forwarded after failures": ["Forwarded", "healthy", "closed, 3 of 5"],
-    "forwarded with unknown health": ["Forwarded", "unknown", "closed, 0 of 5"],
-    "forwarded without a target": ["Forwarded", "no target", "closed, 0 of 5"],
-    unhealthy: ["Turned away: unhealthy", "unhealthy", "closed, 2 of 5"],
-    "unhealthy with an open breaker": [
-      "Turned away: unhealthy",
-      "unhealthy",
-      "open",
-    ],
-    "unhealthy with a half-open breaker": [
-      "Turned away: unhealthy",
-      "unhealthy",
-      "half-open",
-    ],
-    "breaker open": ["Turned away: breaker open", "healthy", "open"],
-    testing: ["Testing", "healthy", "half-open"],
-    "ready to test": ["Ready to test", "healthy", words.breakerReadyToTest],
-  }
+const texts: Record<
+  Kind,
+  [
+    handling: string,
+    health: string,
+    breaker: string,
+    left?: string,
+    openedAt?: string,
+  ]
+> = {
+  forwarded: ["Forwarded", "healthy", "closed, 0 of 5"],
+  "forwarded after failures": ["Forwarded", "healthy", "closed, 3 of 5"],
+  "forwarded with unknown health": ["Forwarded", "unknown", "closed, 0 of 5"],
+  "forwarded without a target": ["Forwarded", "no target", "closed, 0 of 5"],
+  unhealthy: ["Turned away: unhealthy", "unhealthy", "closed, 2 of 5"],
+  "unhealthy with an open breaker": [
+    "Turned away: unhealthy",
+    "unhealthy",
+    "open",
+    "18s left",
+    "14:02:07",
+  ],
+  "unhealthy with a half-open breaker": [
+    "Turned away: unhealthy",
+    "unhealthy",
+    "half-open",
+  ],
+  "breaker open": [
+    "Turned away: breaker open",
+    "healthy",
+    "open",
+    "18s left",
+    "14:02:07",
+  ],
+  testing: ["Testing", "healthy", "half-open"],
+  "ready to test": ["Ready to test", "healthy", "open", undefined, "14:00:07"],
+}
 
 function look(name: string) {
   const item = row(name).closest("li")!
@@ -76,6 +91,7 @@ describe("a route", () => {
           handling: "Turned away: breaker open",
           health: "healthy",
           breaker: "open",
+          left: "18s left",
         },
       ],
     })
@@ -84,14 +100,16 @@ describe("a route", () => {
   test.each(kindNames)(
     "that is %s says so while the data is current and when it is old",
     async (kind) => {
-      const [handling, health, breaker] = texts[kind]
+      const [handling, health, breaker, left, openedAt] = texts[kind]
       const { next } = await openGate([kinds[kind]("orders")])
       const said = { name: "orders", handling, health, breaker }
-      expect(expectCurrent().rows).toMatchObject([{ ...said, old: false }])
+      expect(expectCurrent().rows).toMatchObject([
+        { ...said, left, openedAt: undefined, old: false },
+      ])
 
       await next(failure)
       expect(expectUnreachableWithRows().rows).toMatchObject([
-        { ...said, old: true },
+        { ...said, left: undefined, openedAt, old: true },
       ])
     }
   )
@@ -333,8 +351,14 @@ describe("the exact words", () => {
     [
       "a route that is ready to test",
       "No routes are turning requests away|Ready to test|healthy|open",
-      "No routes were turning requests away|Was ready to test|was healthy|was open",
+      "No routes were turning requests away|Was ready to test|was healthy|was open, opened at 14:00:07",
       () => gateReply([kinds["ready to test"]("orders")]),
+    ],
+    [
+      "a route with an open breaker",
+      "1 of 1 route is turning requests away|Turned away: breaker open|healthy|open, 18s left",
+      "1 of 1 route was turning requests away|Was turned away: breaker open|was healthy|was open, opened at 14:02:07",
+      () => gateReply([kinds["breaker open"]("orders")]),
     ],
     [
       "a lost checker",
