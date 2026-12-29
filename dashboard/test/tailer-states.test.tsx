@@ -153,6 +153,47 @@ describe("the way from one state to another", () => {
   })
 })
 
+describe.each([
+  ["a hidden tab", hideTab, showTab],
+  ["another page", () => openPage("Checker"), () => openPage("Tailer")],
+] as const)("coming back to a lost page from %s", (_, leave, comeBack) => {
+  test.each([
+    ["with lines", [line(1, "one")], ["gate one"]],
+    ["without lines", [], []],
+  ])("says that it's loading, %s", async (_, sent, kept) => {
+    const { streams, answers, hold } = await openTailer()
+    await say(streams[0], hello(), ...sent)
+    streams[0].end()
+    await advance(0)
+    expectLost()
+
+    for (let time = 1; time <= 2; time++) {
+      await leave()
+      await advance(60_000)
+      answers.tailer = hold
+      await comeBack()
+      expectLoading()
+      expect(rows()).toEqual(kept)
+      await advance(4800)
+      expectLoading()
+
+      await advance(300)
+      expectLost()
+      expect(rows()).toEqual(kept)
+      answers.tailer = failure
+      await advance(2000)
+      expectLost()
+      answers.tailer = hold
+      await advance(2000)
+      expectLost()
+    }
+
+    await say(streams.at(-1)!, hello(), line(1, "one"))
+    expectLive()
+    expect(rows()).toEqual(["gate one"])
+  })
+})
+
 describe("five silent seconds", () => {
   test.each([
     ["before hello", []],

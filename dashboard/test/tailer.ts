@@ -87,7 +87,9 @@ export function readState() {
   const heading = within(main).getByRole("heading", { level: 1, name: "Tailer" })
   const header = heading.closest("header")!.textContent.slice("Tailer".length)
   const alerts = screen.queryAllByRole("alert").map((alert) => alert.textContent)
-  return { header, alerts, text: main.textContent }
+  const withoutLines = main.cloneNode(true) as HTMLElement
+  withoutLines.querySelector("[aria-label='Lines']")?.remove()
+  return { header, alerts, text: withoutLines.textContent }
 }
 
 export function expectLive() {
