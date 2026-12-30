@@ -71,17 +71,62 @@ An unhealthy route is turned away whatever its breaker says. The requests turned
 
 ## Select a route
 
-When the page opens, the first route in the list is selected. Click a row to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. The selected route stays selected when it moves to the other group.
+When the page opens, the first route in the list is selected. Click a row to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. The selected route stays selected when it moves to the other group. If it's removed from the gate's config, the page selects the first route again.
 
 `/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address.
 
 When you come back from another page, your selection is as you left it. A reload forgets it.
 
+## Details of a route
+
+The panel on the right shows the selected route: its name and prefix, what the gate does with the next request, and `503` when that is the gate's answer. It says the same as the route's row in the list.
+
+### Request path
+
+Five steps show the order in which the gate looks at a request, and how far it gets.
+
+| Step | You see |
+| --- | --- |
+| Rate limit | Always an empty circle. Whether a request passes depends on its [caller](/learn/rate-limiting), so the page can't say it. |
+| Route | The route's prefix |
+| Health | The route's [health](#health). Only "unhealthy" stops requests. They pass with "unknown", "no target" and "not used". |
+| Breaker | "closed", "open", "half-open" or "ready to test" |
+| Upstream | Whether requests get there. While the route is testing, it says "one request". |
+
+| Shape | Meaning |
+| --- | --- |
+| Circle with a check mark | Requests pass this step |
+| Filled square with an arrow back | Requests stop here |
+| Yellow circle with a dashed arrow | Only the breaker probe passes |
+| Yellow circle with a triangle | Ready to test: the next request becomes the breaker probe |
+| Empty circle | The step doesn't say whether requests pass, or the gate runs without a checker |
+| Dashed circle | Not reached |
+
+Health comes before the breaker. An unhealthy route stops at health, and its breaker isn't reached, even if it is open. The [token](/learn/tokens) check comes before all five steps and isn't shown.
+
+### Breaker, rate limit and settings
+
+The box shows the state of the breaker, and next to it the failures in a row or the time left. A half-open breaker has neither. On an unhealthy route it says "not in use", such as "Closed, not in use", because the gate turns requests away before they get to the breaker.
+
+The rate limit is shown as its rule. "Burst of 10, then 1 per second" means that a caller can send 10 requests in a row, and then one per second. The rule is the same for every route. The page doesn't show who the callers are.
+
+The settings are the ones the gate works with, so a setting that isn't in the config shows its default.
+
+| You see | Setting |
+| --- | --- |
+| Upstream timeout | [`proxy_upstream_timeout`](/reference/gate#routes-proxy_upstream_timeout) |
+| Retries | [`proxy_retry_attempts`](/reference/gate#routes-proxy_retry_attempts) |
+| Retry delay | [`proxy_retry_base_delay`](/reference/gate#routes-proxy_retry_base_delay) |
+| Breaker opens after | [`proxy_breaker_failure_threshold`](/reference/gate#routes-proxy_breaker_failure_threshold) |
+| Stays open for | [`proxy_breaker_open_duration`](/reference/gate#routes-proxy_breaker_open_duration) |
+
+The upstream's address isn't shown, because the gate doesn't include it in its status.
+
 ## Old data
 
 The page never shows old data as if it were current. When it is old, all shapes and labels are grey, and the words are in the past, such as "Was turned away" and "was healthy". The header then says when the last answer was given, by the gate's clock and in your browser's time zone.
 
-A breaker that was open shows when it opened, such as "was open, opened at 14:01:55", and no time left. The strip for the checker isn't shown, because the page doesn't know whether the gate has recent health again.
+A breaker that was open shows when it opened, such as "was open, opened at 14:01:55", and no time left. The details of the selected route are grey and in the past too. The strip for the checker isn't shown, because the page doesn't know whether the gate has recent health again.
 
 | You see | Meaning |
 | --- | --- |
