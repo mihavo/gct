@@ -7,8 +7,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/mihavo/gct/internal/config"
 )
@@ -80,6 +82,9 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 	for i, target := range config.Targets {
 		if target.Name == "" {
 			return nil, fmt.Errorf("target %d: name must not be empty", i+1)
+		}
+		if strings.ContainsFunc(target.Name, unicode.IsControl) {
+			return nil, fmt.Errorf("target %d: name %q must not contain control characters", i+1, target.Name)
 		}
 		if _, ok := names[target.Name]; ok {
 			return nil, fmt.Errorf("duplicate target name %q", target.Name)

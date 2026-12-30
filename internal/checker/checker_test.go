@@ -185,6 +185,14 @@ func TestNamesFromAConfigFile(t *testing.T) {
 		{"empty list item", "", missing},
 		{"tilde in quotes", "{name: \"~\", url: 'http://localhost/b'}", ""},
 		{"zero", "{name: 0, url: 'http://localhost/b'}", ""},
+		{"line break", "{name: \"b\\nc\", url: 'http://localhost/b'}", `target 2: name "b\nc" must not contain control characters`},
+		{"line break at the end of block text", "\n    name: |\n      b\n    url: 'http://localhost/b'", `target 2: name "b\n" must not contain control characters`},
+		{"tab", "{name: \"b\\tc\", url: 'http://localhost/b'}", `target 2: name "b\tc" must not contain control characters`},
+		{"escape character", "{name: \"b\\e[31m\", url: 'http://localhost/b'}", `target 2: name "b\x1b[31m" must not contain control characters`},
+		{"delete character", "{name: \"b\\x7f\", url: 'http://localhost/b'}", `target 2: name "b\x7f" must not contain control characters`},
+		{"control character above ASCII", "{name: \"b\\u0085c\", url: 'http://localhost/b'}", `target 2: name "b\u0085c" must not contain control characters`},
+		{"spaces", "{name: 'b and c', url: 'http://localhost/b'}", ""},
+		{"letters of other languages", "{name: 'πληρωμές 支払い é', url: 'http://localhost/b'}", ""},
 	}
 
 	for _, tt := range tests {
