@@ -9,7 +9,7 @@ gct is a set of small Go programs that protect, watch and log the HTTP services 
 | [Checker](https://gct.mintlify.site/checker) | Watches whether your services are up |
 | [Tailer](https://gct.mintlify.site/tailer) | Shows several log files as one live stream |
 
-The [dashboard](https://gct.mintlify.site/dashboard) is a read-only web page that shows what the checker knows about your services.
+The [dashboard](https://gct.mintlify.site/dashboard) is a read-only web app that shows the health of your services, what the gate does with their requests, and the latest log lines.
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ The demo runs every program in front of six small test services. You need Docker
 
 The `users` service answers with the request it received. It includes `X-Client-Id: billing-service`, which the gate added.
 
-Open `http://127.0.0.1:3000` to see the health of the six services on the dashboard. Run `docker compose logs -f tailer` to watch the logs, and `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
+Open `http://127.0.0.1:3000` to see the dashboard: the health of the six services, the gate's routes and the logs. Run `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
 
 ## Development
 

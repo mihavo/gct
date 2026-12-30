@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -413,6 +414,64 @@ func TestComposeDoesNotPublishTheCheckerPort(t *testing.T) {
 				t.Errorf("service %q publishes port 9091: %v", name, port)
 			}
 		}
+	}
+}
+
+func TestComposeConnectsTheDashboardToEveryProgram(t *testing.T) {
+	type composeFile struct {
+		Services map[string]struct {
+			Environment map[string]string `yaml:"environment"`
+			Ports       []any             `yaml:"ports"`
+		} `yaml:"services"`
+	}
+
+	dir := filepath.Join("..", "..", "examples", "compose")
+	compose, err := LoadYAML[composeFile](filepath.Join(dir, "compose.yaml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(compose.yaml) error = %v", err)
+	}
+	checker, err := LoadYAML[CheckerConfig](filepath.Join(dir, "checker.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(checker.yml) error = %v", err)
+	}
+	gate, err := LoadYAML[GateConfig](filepath.Join(dir, "gate.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(gate.yml) error = %v", err)
+	}
+	tailer, err := LoadYAML[TailerConfig](filepath.Join(dir, "tailer.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(tailer.yml) error = %v", err)
+	}
+
+	programs := []struct {
+		service, variable string
+		server            *ServerConfig
+		published         []any
+	}{
+		{"checker", "CHECKER_URL", &checker.Server, nil},
+		{"gate", "GATE_URL", gate.StatusServer, []any{"8080:8080"}},
+		{"tailer", "TAILER_URL", tailer.Server, nil},
+	}
+	for _, program := range programs {
+		t.Run(program.service, func(t *testing.T) {
+			if program.server == nil {
+				t.Fatal("its config has no server for the dashboard")
+			}
+			if program.server.ListenAddress != "0.0.0.0" {
+				t.Errorf("it listens on %q, which other containers can't reach", program.server.ListenAddress)
+			}
+			want := "http://" + program.service + ":" + strconv.Itoa(program.server.Port)
+			if got := compose.Services["dashboard"].Environment[program.variable]; got != want {
+				t.Errorf("%s = %q, want %q", program.variable, got, want)
+			}
+			service, ok := compose.Services[program.service]
+			if !ok {
+				t.Fatal("compose.yaml has no such service")
+			}
+			if !slices.Equal(service.Ports, program.published) {
+				t.Errorf("it publishes ports %v, want %v", service.Ports, program.published)
+			}
+		})
 	}
 }
 
