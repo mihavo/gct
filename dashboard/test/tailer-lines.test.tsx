@@ -3,16 +3,20 @@ import { describe, expect, test } from "vitest"
 import { advance, hideTab, openPage, showTab } from "./dashboard"
 import {
   alive,
+  askedAfter,
   expectLive,
   expectLoading,
   expectLost,
   hello,
   line,
+  lineOf,
   list,
   manyLines,
   openTailer,
   readState,
+  restarted,
   rows,
+  run,
   say,
   timeAt,
 } from "./tailer"
@@ -79,22 +83,24 @@ describe("the lines", () => {
 })
 
 describe("a new connection", () => {
-  test("replaces the lines and shows none twice", async () => {
+  test("adds what comes after the last line and shows none twice", async () => {
     const { streams } = await openTailer()
     await say(streams[0], hello(), manyLines(1, 5))
     await hideTab()
     await showTab()
     await advance(0)
-    await say(streams[1], hello() + manyLines(3, 5), manyLines(6, 7))
-    expect(rows()).toEqual(numbers(3, 7))
+    expect(askedAfter(streams[1])).toBe(`${run}-5`)
+    await say(streams[1], hello(), manyLines(6, 7))
+    expect(rows()).toEqual(numbers(1, 7))
 
     streams[1].end()
     await advance(2000)
-    await say(streams[2], hello(), manyLines(5, 8))
-    expect(rows()).toEqual(numbers(5, 8))
+    expect(askedAfter(streams[2])).toBe(`${run}-7`)
+    await say(streams[2], hello(), manyLines(8, 8))
+    expect(rows()).toEqual(numbers(1, 8))
   })
 
-  test("to a restarted tailer shows the lines of the new run", async () => {
+  test("to a restarted tailer keeps the lines from before", async () => {
     const { streams } = await openTailer()
     await say(streams[0], hello(), line(1, "before"), line(2, "before"))
     streams[0].end()
@@ -102,31 +108,41 @@ describe("a new connection", () => {
     await say(
       streams[1],
       hello({ run: "0198f3c3", sources: ["issuer"] }),
-      line(1, "after", { source: "issuer" }).replace("0198f3c2", "0198f3c3")
+      lineOf("0198f3c3", 1, "after", { source: "issuer" })
     )
-    expect(rows()).toEqual(["issuer after"])
+    expect(rows()).toEqual([
+      "gate before",
+      "gate before",
+      restarted,
+      "issuer after",
+    ])
     expect(readState().header).toMatch(/^Live, 1 source(?!s)/)
   })
 
-  test("to a tailer without lines leaves none after a sign of life", async () => {
+  test("to a restarted tailer without lines says so at once", async () => {
     const { streams } = await openTailer()
     await say(streams[0], hello(), line(1, "one"))
     streams[0].end()
     await advance(2000)
     await say(streams[1], hello({ run: "0198f3c3" }))
-    expect(rows()).toEqual(["gate one"])
+    expect(rows()).toEqual(["gate one", restarted])
     expectLive()
 
     await say(streams[1], alive(2000))
-    expect(rows()).toEqual([])
+    expect(rows()).toEqual(["gate one", restarted])
     expectLive()
-    expect(readState().text).toContain("No lines yet")
+    expect(readState().header).toContain("Last line 2s ago")
+    expect(readState().text).not.toContain("No lines yet")
 
-    await say(streams[1], line(1, "new"), line(2, "newer"))
-    expect(rows()).toEqual(["gate new", "gate newer"])
+    await say(
+      streams[1],
+      lineOf("0198f3c3", 1, "new"),
+      lineOf("0198f3c3", 2, "newer")
+    )
+    expect(rows()).toEqual(["gate one", restarted, "gate new", "gate newer"])
   })
 
-  test("keeps the lines from before until its first one, however late", async () => {
+  test("keeps the lines from before, however late its first one", async () => {
     const { streams } = await openTailer()
     await say(streams[0], hello(), manyLines(1, 5))
     const before = list()
@@ -137,10 +153,10 @@ describe("a new connection", () => {
     expect(rows()).toEqual(numbers(1, 5))
     expect(readState().text).not.toContain("No lines")
 
-    await say(streams[1], manyLines(4, 6))
-    expect(rows()).toEqual(numbers(4, 6))
+    await say(streams[1], manyLines(6, 6))
+    expect(rows()).toEqual(numbers(1, 6))
     await say(streams[1], alive(6000), manyLines(7, 7))
-    expect(rows()).toEqual(numbers(4, 7))
+    expect(rows()).toEqual(numbers(1, 7))
     expect(list()).toBe(before)
   })
 
@@ -150,6 +166,7 @@ describe("a new connection", () => {
     streams[0].end()
     for (const [number, wait] of [0, 50, 100, 1000].entries()) {
       await advance(2000)
+      expect(askedAfter(streams[number + 1])).toBe(`${run}-5`)
       streams[number + 1].send(hello())
       await advance(wait)
       streams[number + 1].breakOff()
@@ -159,8 +176,8 @@ describe("a new connection", () => {
     }
 
     await advance(2000)
-    await say(streams[5], hello(), manyLines(5, 6))
-    expect(rows()).toEqual(numbers(5, 6))
+    await say(streams[5], hello(), manyLines(6, 6))
+    expect(rows()).toEqual(numbers(1, 6))
   })
 
   test.each([0, 50, 100])(
@@ -182,21 +199,22 @@ describe("a new connection", () => {
       await advance(0)
       expectLoading()
       expect(rows()).toEqual(numbers(1, 5))
-      await say(streams[3], hello(), manyLines(5, 6))
-      expect(rows()).toEqual(numbers(5, 6))
+      expect(askedAfter(streams[3])).toBe(`${run}-5`)
+      await say(streams[3], hello(), manyLines(6, 6))
+      expect(rows()).toEqual(numbers(1, 6))
     }
   )
 
-  test("shows only its own newest 2,000 after a full page", async () => {
+  test("goes on from a full page, which stays at 2,000", async () => {
     const { streams } = await openTailer()
     await say(streams[0], hello() + manyLines(1, 2000))
     streams[0].end()
     await advance(2000)
     await say(streams[1], hello())
     expect(rows()).toEqual(numbers(1, 2000))
-    await say(streams[1], manyLines(1500, 1510))
-    expect(rows()).toEqual(numbers(1500, 1510))
-    await say(streams[1], manyLines(1511, 3700))
+    await say(streams[1], manyLines(2001, 2010))
+    expect(rows()).toEqual(numbers(11, 2010))
+    await say(streams[1], manyLines(2011, 3700))
     expect(rows()).toEqual(numbers(1701, 3700))
   })
 })
@@ -406,13 +424,13 @@ describe("the list", () => {
     expect(element.scrollTop).toBe(300)
   })
 
-  test("follows on after a loss and a shorter new connection", async () => {
+  test("follows on after a loss and a new connection", async () => {
     const { streams, element, end } = await openList()
     streams[0].end()
     await advance(0)
     expect(element.scrollTop).toBe(end())
     await advance(2000)
-    await say(streams[1], hello(), manyLines(40, 55))
+    await say(streams[1], hello(), manyLines(52, 55))
     expect(element.scrollTop).toBe(end())
     await say(streams[1], manyLines(56, 80))
     expect(element.scrollTop).toBe(end())
@@ -428,7 +446,7 @@ describe("the list", () => {
     expect(list()).toBe(element)
     expect(element.scrollTop).toBe(300)
 
-    await say(streams[1], hello(), manyLines(1, 60))
+    await say(streams[1], hello(), manyLines(52, 60))
     expect(list()).toBe(element)
     expect(element.scrollTop).toBe(300)
   })
@@ -440,7 +458,7 @@ describe("the list", () => {
     window.dispatchEvent(new Event("resize"))
     await openPage("Tailer")
     expect(element.scrollTop).toBe(end())
-    await say(streams[1], hello(), manyLines(1, 60))
+    await say(streams[1], hello(), manyLines(52, 60))
     expect(element.scrollTop).toBe(end())
   })
 })

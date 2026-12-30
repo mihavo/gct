@@ -60,15 +60,16 @@ describe("the stream's pieces", () => {
 
   test("can hold several events and the start of another", async () => {
     const { streams } = await openTailer()
-    const third = line(3, "three")
+    const third = line(123, "three")
     await say(
       streams[0],
-      hello() + line(1, "one") + missing + line(2, "two") + third.slice(0, 40)
+      hello() + line(1, "one") + missing + line(122, "two") + third.slice(0, 40)
     )
-    expect(rows()).toEqual(["gate one", "gate two"])
+    const first = ["gate one", "120 lines are missing", "gate two"]
+    expect(rows()).toEqual(first)
 
     await say(streams[0], third.slice(40))
-    expect(rows()).toEqual(["gate one", "gate two", "gate three"])
+    expect(rows()).toEqual([...first, "gate three"])
   })
 
   test("don't show a line before its event is complete", async () => {
@@ -111,7 +112,6 @@ describe("an event", () => {
       line(1, "one"),
       "data: without a name\n\n",
       "event: later\ndata: not JSON\n\n",
-      missing,
       `: a comment\n${line(2, "two")}`,
       "event: line\n\n",
       "\n\n\n",

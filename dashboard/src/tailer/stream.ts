@@ -11,15 +11,21 @@ export type Line = {
 }
 
 export type TailerEvent =
-  | { name: "hello"; now: number; sources: string[] }
+  | { name: "hello"; run: string; now: number; sources: string[] }
   | { name: "alive"; now: number }
   | { name: "line"; line: Line }
+  | { name: "missing"; lines: number }
 
 export async function readStream(
+  after: string | undefined,
   signal: AbortSignal,
   receive: (messages: Message[]) => void
 ) {
-  const response = await fetch("/api/lines", { signal, cache: "no-store" })
+  const query = after === undefined ? "" : `?after=${encodeURIComponent(after)}`
+  const response = await fetch(`/api/lines${query}`, {
+    signal,
+    cache: "no-store",
+  })
   if (!response.ok || !response.body) {
     throw new Error(`the dashboard server answered ${response.status}`)
   }
@@ -45,7 +51,7 @@ export function readEvent(message: Message): TailerEvent | undefined {
       if (typeof run !== "string" || !isTime(now) || !isTexts(sources)) {
         throw invalid(message)
       }
-      return { name: "hello", now: Date.parse(now), sources }
+      return { name: "hello", run, now: Date.parse(now), sources }
     }
     case "alive": {
       const { now } = readData(message)
@@ -75,6 +81,13 @@ export function readEvent(message: Message): TailerEvent | undefined {
         },
       }
     }
+    case "missing": {
+      const { lines } = readData(message)
+      if (!isCount(lines)) {
+        throw invalid(message)
+      }
+      return { name: "missing", lines }
+    }
     default:
       return undefined
   }
@@ -96,6 +109,10 @@ function isTexts(value: unknown): value is string[] {
   return (
     Array.isArray(value) && value.every((item) => typeof item === "string")
   )
+}
+
+function isCount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0
 }
 
 function isTime(value: unknown): value is string {

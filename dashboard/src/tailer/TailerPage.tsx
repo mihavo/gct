@@ -2,7 +2,7 @@ import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
 import { LostIcon } from "@/tailer/icons"
 import { LineList } from "@/tailer/LineList"
-import type { Clock, Known } from "@/tailer/pageState"
+import { findLastLine, type Clock, type Known } from "@/tailer/pageState"
 import {
   formatAge,
   formatDateAndTime,
@@ -13,8 +13,8 @@ import { useLines } from "@/tailer/useLines"
 
 export function TailerPage() {
   const known = useLines()
-  const { contact, sources, lines } = known
-  const last = lines.at(-1)?.readAt
+  const { contact, sources, rows } = known
+  const last = findLastLine(rows)?.readAt
   return (
     <PagePanel
       name="Tailer"
@@ -37,8 +37,8 @@ export function TailerPage() {
       }
     >
       {contact === "lost" && last !== undefined && <LostBanner last={last} />}
-      {lines.length > 0 ? (
-        <LineList lines={lines} sources={sources} />
+      {last !== undefined ? (
+        <LineList rows={rows} sources={sources} />
       ) : (
         <NoLines contact={contact} />
       )}

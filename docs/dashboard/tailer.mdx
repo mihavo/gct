@@ -35,7 +35,22 @@ A quiet system is normal and not an error. The tailer sends a sign of life every
 
 After a failure the page tries again by itself every few seconds.
 
-While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back. After each new connection, the lines the tailer has at that moment replace the ones from before. The old ones stay until the first new line arrives, or until the tailer shows with a sign of life that it has none.
+While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back.
+
+After each new connection, the page continues after its last line and gets the ones it missed. No line is shown twice.
+
+## When lines are missing
+
+A dashed row says that lines are missing, or may be, at that place.
+
+| The row says | Meaning |
+| --- | --- |
+| 120 lines are missing | The page was away for too long, or your browser was too slow, and the tailer no longer has these lines. It keeps only the newest 2,000. |
+| The tailer was restarted, lines may be missing | The tailer has started again since the lines above. If the page had none yet, the row is at the top. The tailer doesn't know how many lines were written while it was down. |
+
+An interruption that lost nothing leaves no dashed row.
+
+The page keeps the newest 2,000 lines, and a dashed row doesn't count as one. The row drops off together with the line below it. If the page missed more lines than the tailer keeps, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
 
 ## Next
 
