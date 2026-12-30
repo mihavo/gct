@@ -2,6 +2,8 @@
 
 gct is a set of small Go programs that protect, watch and log the HTTP services you run.
 
+[Website](https://gct.mihavo.dev) | [Docs](https://gct.mintlify.site)
+
 | Program | What it does |
 | --- | --- |
 | [Gate](https://gct.mintlify.site/gate) | Checks and limits requests, then forwards them to your services |
