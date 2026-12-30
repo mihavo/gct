@@ -42,9 +42,9 @@ Scroll up, and the list stands still: no line moves, changes or drops off, howev
 
 - The button counts lines, not rows, and only those that the [filters](#filter-the-lines) show. Without any, there is no button.
 - Up to 2,000 lines wait. If more arrive, the oldest waiting ones are left out. After the jump, a [dashed row](#when-lines-are-missing) says how many are missing.
-- A round that was still growing when you scrolled up gets the rest of its lines when you jump.
+- A round that was still growing when you scrolled up gets the rest of its lines when you jump, unless the whole round drops off to keep the page at 2,000 lines.
 - Lost connections, restarts of the tailer and visits to other pages don't move the list either. The header still says when the tailer can't be reached.
-- Scrolling sideways, opening a round and changing a filter don't count as scrolling up. If a filter leaves so few lines that you are at the end of the list, the list follows the newest line again.
+- Scrolling sideways, opening a round and changing a filter don't count as scrolling up. If a filter leaves so few lines that you are at the end of the list, the list follows the newest line again. If it leaves no lines at all, your place is kept.
 
 After the jump the page keeps the newest 2,000 lines again, so older ones drop off.
 

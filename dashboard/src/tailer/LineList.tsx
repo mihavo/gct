@@ -35,6 +35,7 @@ export class LineList extends Component<Props> {
   position = 0
   listTop = 0
   hasLines = false
+  hasJumped = false
 
   componentDidMount() {
     this.hasLines = this.props.hasLines
@@ -56,7 +57,8 @@ export class LineList extends Component<Props> {
     this.hasLines = this.props.hasLines
     this.holdPlace(before.wasShown)
     this.follow()
-    if (before.hadFocus && !this.button.current) {
+    if ((this.hasJumped || before.hadFocus) && !this.button.current) {
+      this.hasJumped = false
       this.list.current?.focus({ preventScroll: true })
     }
   }
@@ -119,7 +121,11 @@ export class LineList extends Component<Props> {
     this.follow()
   }
 
-  jump = () => this.setFollowing(true)
+  jump = () => {
+    this.notePosition()
+    this.hasJumped = true
+    this.setFollowing(true)
+  }
 
   render() {
     const { rows, sources, newLines, hasLines, isTinted } = this.props

@@ -19,7 +19,13 @@ import {
   rows,
   say,
 } from "./tailer"
-import { choice, filterBy, lineCount, switchChoice } from "./tailer-filters"
+import {
+  choice,
+  filterBy,
+  lineCount,
+  switchChoice,
+  textFilter,
+} from "./tailer-filters"
 import { openedLines, roundButtons, toggleRound } from "./tailer-rounds"
 
 const rowHeight = 22
@@ -118,6 +124,46 @@ describe("while scrolled up", () => {
     await say(streams[0], manyLines(89, 90))
     expect(rows()).toEqual(numbers(1, 90))
     expect(element.scrollTop).toBe(end())
+  })
+
+  test("the button works before the event of a scroll has come", async () => {
+    const { streams, element, end, scrollTo } = await openScrolledUp(
+      manyLines(1, 50)
+    )
+    scrollTo(300)
+    await say(streams[0], manyLines(51, 60))
+    element.scrollTop = 44
+    jump()
+    expect(element.scrollTop).toBe(end())
+    act(() => void element.dispatchEvent(new Event("scroll")))
+    await say(streams[0], manyLines(61, 62))
+    expect(button()).toBeNull()
+    expect(rows()).toEqual(numbers(1, 62))
+    expect(element.scrollTop).toBe(end())
+  })
+
+  test("only the button moves the focus, also if a click doesn't focus it", async () => {
+    const { streams, element, end, scrollTo } = await openScrolledUp(
+      manyLines(1, 50)
+    )
+    await say(streams[0], manyLines(51, 60))
+    expect(document.activeElement).toBe(document.body)
+    jump()
+    expect(document.activeElement).toBe(element)
+
+    element.blur()
+    scrollTo(44)
+    await say(streams[0], manyLines(61, 70))
+    scrollTo(end())
+    expect(button()).toBeNull()
+    expect(document.activeElement).toBe(document.body)
+
+    textFilter().focus()
+    scrollTo(44)
+    await say(streams[0], manyLines(71, 80))
+    scrollTo(end())
+    expect(rows()).toEqual(numbers(1, 80))
+    expect(document.activeElement).toBe(textFilter())
   })
 
   test("reaching the end by hand does the same", async () => {
