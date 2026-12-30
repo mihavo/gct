@@ -8,7 +8,7 @@
 
 ## Decision
 
-The Tailer page moves the request ID to the end of the row only if it can split the end of the line into fields. Otherwise the ID stays where the program wrote it. This is the case when a line is cut off in the middle of its fields, has more than 50 fields, or has stray spaces or control characters among them.
+The Tailer page moves the request ID to the end of the row only if it can split the end of the line into fields. Otherwise the ID stays where the program wrote it. This is the case when a line is cut off in the middle of its fields, has more than 50 fields, or has stray spaces or control characters among them. U+007F doesn't count, because the gate writes it unescaped when it is in a request's path.
 
 ## Rationale
 

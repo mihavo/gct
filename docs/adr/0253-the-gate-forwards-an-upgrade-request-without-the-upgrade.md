@@ -8,7 +8,7 @@
 
 ## Decision
 
-The gate removes the `Upgrade` header before it forwards a request, so the upstream answers it like any other request. If an upstream sends `101` anyway, the gate closes that connection and answers `502`.
+The gate removes the `Upgrade` header before it forwards a request, so the upstream answers it like any other request. If an upstream sends `101` anyway, the gate closes that connection and answers `502`. Over HTTP/2 it ends only that request's stream, because other requests share the connection.
 
 ## Rationale
 
