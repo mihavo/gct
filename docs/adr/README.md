@@ -341,6 +341,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Accepted | 2026-12-30 |
 | 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
 | 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
+| 0278 | [The text filter doesn't search a round's column heading](0278-the-text-filter-doesnt-search-a-rounds-column-heading.md) | Accepted | 2026-12-30 |
 
 ## infra
 
