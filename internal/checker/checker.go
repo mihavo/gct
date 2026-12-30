@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mihavo/gct/internal/config"
 )
@@ -85,6 +86,9 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		}
 		if strings.ContainsFunc(target.Name, unicode.IsControl) {
 			return nil, fmt.Errorf("target %d: name %q must not contain control characters", i+1, target.Name)
+		}
+		if !utf8.ValidString(target.Name) {
+			return nil, fmt.Errorf("target %d: name %q must be valid UTF-8", i+1, target.Name)
 		}
 		if _, ok := names[target.Name]; ok {
 			return nil, fmt.Errorf("duplicate target name %q", target.Name)

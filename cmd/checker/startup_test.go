@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 const startupHelperEnv = "GCT_STARTUP_HELPER"
@@ -204,50 +205,67 @@ targets:
 	}
 }
 
-func TestStartupStopsOnAControlCharacterInAName(t *testing.T) {
+func TestStartupStopsOnANameThatBreaksTheTable(t *testing.T) {
 	target, hits := countingServer(t)
-	dir := t.TempDir()
-	path := filepath.Join(dir, "settings.yml")
-	content := fmt.Sprintf(`interval: 10ms
+	const configFormat = `interval: 10ms
 timeout: 1s
 workers: 1
 targets:
-  - name: "a\nb\e[31m\u0085"
+  - name: %s
     url: "%s/"
     expected_status: 200
-`, target.URL)
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatalf("writing config: %v", err)
-	}
-	const want = `creating checker: target 1: name "a\nb\x1b[31m\u0085" must not contain control characters`
+`
+	const control = `creating checker: target 1: name "a\nb\x1b[31m\u0085" must not contain control characters`
+	const invalid = `creating checker: target 1: name "a\xffb" must be valid UTF-8`
 
-	for _, tt := range []struct{ name, logFile string }{
-		{"without LOG_FILE", ""},
-		{"with LOG_FILE", filepath.Join(dir, "checker.log")},
+	for _, tt := range []struct {
+		name, target, want string
+		toFile             bool
+	}{
+		{"control characters without LOG_FILE", `"a\nb\e[31m\u0085"`, control, false},
+		{"control characters with LOG_FILE", `"a\nb\e[31m\u0085"`, control, true},
+		{"invalid UTF-8 without LOG_FILE", "!!binary Yf9i", invalid, false},
+		{"invalid UTF-8 with LOG_FILE", "!!binary Yf9i", invalid, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			code, output := runStartup(t, "CHECKER_CONFIG_PATH="+path, "LOG_FILE="+tt.logFile)
+			dir := t.TempDir()
+			path := filepath.Join(dir, "settings.yml")
+			if err := os.WriteFile(path, fmt.Appendf(nil, configFormat, tt.target, target.URL), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+			logFile := ""
+			if tt.toFile {
+				logFile = filepath.Join(dir, "checker.log")
+			}
+
+			code, output := runStartup(t, "CHECKER_CONFIG_PATH="+path, "LOG_FILE="+logFile)
 
 			if code != 1 {
 				t.Errorf("exit code = %d, want 1", code)
 			}
 			log := output
-			if tt.logFile != "" {
-				data, err := os.ReadFile(tt.logFile)
+			if logFile != "" {
+				data, err := os.ReadFile(logFile)
 				if err != nil {
 					t.Fatalf("reading the log file: %v", err)
 				}
 				log = string(data)
+				if output != "" {
+					t.Errorf("output = %q, want none with LOG_FILE set", output)
+				}
+			}
+			if !utf8.ValidString(log) {
+				t.Errorf("log isn't valid UTF-8: %q", log)
 			}
 			lines := strings.Split(strings.TrimSuffix(log, "\n"), "\n")
-			if !strings.HasSuffix(lines[len(lines)-1], want) {
-				t.Errorf("last line is %q, want it to end with %q", lines[len(lines)-1], want)
+			if !strings.HasSuffix(lines[len(lines)-1], tt.want) {
+				t.Errorf("last line is %q, want it to end with %q", lines[len(lines)-1], tt.want)
 			}
 			for _, line := range lines {
 				if strings.ContainsFunc(line, unicode.IsControl) {
 					t.Errorf("line has a control character: %q", line)
 				}
-				if !strings.Contains(line, "checker config loaded") && !strings.HasSuffix(line, want) {
+				if !strings.Contains(line, "checker config loaded") && !strings.HasSuffix(line, tt.want) {
 					t.Errorf("unexpected line %q", line)
 				}
 			}
