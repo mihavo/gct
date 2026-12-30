@@ -1,4 +1,4 @@
-# ADR-0261: The checker refuses target names that aren't valid UTF-8
+# ADR-0272: The checker refuses target names that aren't valid UTF-8
 
 - Status: Accepted
 - Date: 2026-12-30
