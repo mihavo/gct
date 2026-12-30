@@ -68,17 +68,20 @@ func (l *LimiterMiddleware) Process(next http.Handler) http.Handler {
 func (l *LoggingMiddleware) Process(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
+		requestId := uuid.New()
 		rwWrapper := ResponseWriterWithCode{
 			code:           200,
+			requestID:      requestId.String(),
 			ResponseWriter: w,
 		}
-		requestId := uuid.New()
+		w.Header().Set(requestIDHeader, rwWrapper.requestID)
 		start := time.Now()
 		r = r.WithContext(context.WithValue(r.Context(), RequestID{}, requestId))
 		defer func() {
 			slog.Info("Request Details: ", "RequestID", requestId, "method", r.Method, "path", r.URL.Path, "status", rwWrapper.code, "duration:", time.Since(start))
 		}()
 		next.ServeHTTP(&rwWrapper, r)
+		w.Header().Del(http.TrailerPrefix + requestIDHeader)
 	})
 }
 

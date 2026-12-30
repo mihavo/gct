@@ -39,6 +39,7 @@ type Handler struct {
 type ResponseWriterWithCode struct {
 	code        int
 	headersSent bool
+	requestID   string
 	http.ResponseWriter
 }
 
@@ -223,6 +224,7 @@ func (rw *ResponseWriterWithCode) WriteHeader(statusCode int) {
 		rw.code = statusCode
 		rw.headersSent = true
 	}
+	rw.Header().Set(requestIDHeader, rw.requestID)
 	rw.ResponseWriter.WriteHeader(statusCode)
 }
 

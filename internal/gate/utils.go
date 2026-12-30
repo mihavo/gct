@@ -148,7 +148,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 			pr.Out.Header.Set("X-Forwarded-Prefix", config.Prefix)
 
 			if requestUUID, ok := pr.In.Context().Value(RequestID{}).(uuid.UUID); ok {
-				pr.Out.Header.Set("X-Request-Id", requestUUID.String())
+				pr.Out.Header.Set(requestIDHeader, requestUUID.String())
 			}
 			clientId, ok := pr.In.Context().Value(ClientId{}).(string)
 			if ok {
@@ -164,6 +164,7 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 			if res.StatusCode == http.StatusSwitchingProtocols {
 				return errSwitchingProtocols
 			}
+			delete(res.Trailer, requestIDHeader)
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
