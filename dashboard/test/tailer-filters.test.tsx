@@ -229,12 +229,21 @@ describe("without a match", () => {
     await switchChoice("gate", "INFO")
     expect(readState().text).toContain("No lines match these filters")
     const clear = screen.getByRole("button", { name: "Clear filters" })
-    act(() => clear.focus())
     act(() => clear.click())
     await advance(0)
     expect(rows()).toEqual(["gate one", "gate two"])
     expect(document.activeElement).toBe(textFilter())
     expect(textFilter().value).toBe("")
+  })
+
+  test("a line that arrives moves the focus from the button", async () => {
+    const { streams } = await show(line(1, "one"))
+    await filterBy("orders")
+    const clear = screen.getByRole("button", { name: "Clear filters" })
+    act(() => clear.focus())
+    await say(streams[0], line(2, "orders"))
+    expect(rows()).toEqual(["gate orders"])
+    expect(document.activeElement).toBe(textFilter())
   })
 
   test.each([

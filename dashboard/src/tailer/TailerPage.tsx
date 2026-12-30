@@ -171,7 +171,10 @@ function NoMatch({
       <button
         ref={button}
         type="button"
-        onClick={onClear}
+        onClick={() => {
+          onClear()
+          input.current?.focus()
+        }}
         className="mt-2 h-[30px] rounded-lg bg-secondary px-2.5 hover:bg-accent"
       >
         Clear filters
