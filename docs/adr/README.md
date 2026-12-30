@@ -314,6 +314,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0250 | [An open breaker shows when it opened only with old data](0250-an-open-breaker-shows-when-it-opened-only-with-old-data.md) | Accepted | 2026-12-30 |
 | 0251 | [The request ID stays in its place in a line that can't be split](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) | Accepted | 2026-12-30 |
 | 0256 | [The dashboard has a theme switch](0256-the-dashboard-has-a-theme-switch.md) | Accepted | 2026-12-30 |
+| 0257 | [The Gate page's squares work like the Checker page's](0257-the-gate-pages-squares-work-like-the-checker-pages.md) | Accepted | 2026-12-30 |
 
 ## infra
 
