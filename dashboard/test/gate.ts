@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react"
 import { expect } from "vitest"
 import { advance, openDashboardAt, type FakeProgram } from "./dashboard"
 import { readable, reply } from "./reading"
+import { clickWithMouse } from "./toolbar"
 
 const settings = {
   upstream_timeout_ms: 10000,
@@ -231,6 +232,40 @@ export function row(name: string) {
 
 export function names() {
   return rowButtons().map((button) => button.textContent)
+}
+
+export type Filter = "All" | "turned away" | "testing" | "forwarded"
+
+export const filters: Filter[] = ["All", "turned away", "testing", "forwarded"]
+
+export function filterButtons() {
+  const group = within(main()).queryByRole("group", {
+    name: "Filter by request handling",
+  })
+  return group ? within(group).getAllByRole<HTMLButtonElement>("button") : []
+}
+
+export function filterButton(filter: Filter) {
+  return filterButtons()[filters.indexOf(filter)]
+}
+
+export function filterBy(filter: Filter) {
+  clickWithMouse(filterButton(filter))
+  expect(readGate().filter).toBe(filter)
+}
+
+export function showAll() {
+  return within(main()).getByRole("button", { name: "Show all routes" })
+}
+
+export function squareButtons() {
+  return Array.from(
+    main().querySelectorAll<HTMLButtonElement>("[aria-hidden='true'] > button")
+  )
+}
+
+export function square(name: string) {
+  return squareButtons().find((button) => readSquare(button).name === name)!
 }
 
 export function focused() {
@@ -526,6 +561,133 @@ export function readDetails(region = details()) {
 
 type RowRead = ReturnType<typeof readRow>
 
+const squareTitle = new RegExp(
+  `^(.*), ((?:was )?(?:${handlings.map((text) => text.toLowerCase()).join("|")}))$`,
+  "s"
+)
+const squareColors = {
+  "turned away": /destructive/,
+  testing: /unknown/,
+  forwarded: /bg-square/,
+}
+const filterText = /^(\d+) (?:(was|were) )?(All|turned away|testing|forwarded)$/
+
+export function filterOf(handling: string) {
+  return handling.startsWith("Turned away")
+    ? "turned away"
+    : handling === "Forwarded"
+      ? "forwarded"
+      : "testing"
+}
+
+function readSquare(button: HTMLButtonElement) {
+  expect(button.title).toMatch(squareTitle)
+  const [, name, text] = squareTitle.exec(button.title)!
+  const said = presentOf(
+    text[0].toUpperCase() + text.slice(1),
+    handlings,
+    inThePast
+  )
+  const { classList } = button
+  return {
+    name,
+    handling: said.text,
+    old: said.old,
+    faded: /\bopacity-/.test(button.className),
+    ringed: classList.contains("outline-foreground"),
+  }
+}
+
+function readToolbar() {
+  const buttons = squareButtons()
+  const squares = buttons.map(readSquare)
+  const old = squares.some((square) => square.old)
+  const names = squares.map(({ name }) => name)
+  expect(names).toEqual(names.toSorted(collator.compare))
+  expect(new Set(names).size).toBe(names.length)
+  expect(squares.filter((square) => square.old !== old)).toEqual([])
+  expect(buttons.filter(({ tabIndex }) => tabIndex !== -1)).toEqual([])
+  buttons.forEach((button, index) => {
+    const filter = filterOf(squares[index].handling)
+    const colors = Object.entries(squareColors)
+      .filter(([, color]) => color.test(classesIn(button)))
+      .map(([name]) => name)
+    expect(colors).toEqual(old ? [] : [filter])
+  })
+
+  const read = filterButtons().map((button) => {
+    const text = button.textContent ?? ""
+    expect(text).toMatch(filterText)
+    const [, count, past, name] = filterText.exec(text)!
+    const pressed = button.getAttribute("aria-pressed")
+    if (old) {
+      expect(classesIn(button)).not.toMatch(loudColor)
+    }
+    return { name: name as Filter, past, count: Number(count), pressed }
+  })
+  expect(read.map(({ name }) => name)).toEqual(filters)
+  expect(read.map(({ past }) => past)).toEqual(
+    read.map(({ name, count }) =>
+      name === "All" || !old ? undefined : count === 1 ? "was" : "were"
+    )
+  )
+  expect(read.map(({ pressed }) => pressed).toSorted()).toEqual([
+    "false",
+    "false",
+    "false",
+    "true",
+  ])
+  const { name: filter } = read.find(({ pressed }) => pressed === "true")!
+  const having = (some: Filter) =>
+    squares.filter(({ handling }) => some === "All" || filterOf(handling) === some)
+  const [all, turnedAway, testing, forwarded] = read.map(({ count }) => count)
+  expect([all, turnedAway, testing, forwarded]).toEqual(
+    filters.map((name) => having(name).length)
+  )
+  expect(turnedAway + testing + forwarded).toBe(all)
+  expect(squares.filter(({ faded }) => !faded)).toEqual(having(filter))
+  return {
+    filter,
+    counts: { all, turnedAway, testing, forwarded },
+    squares,
+    shown: having(filter),
+    old,
+  }
+}
+
+const noMatchTexts: Record<string, string> = {
+  "turned away": "turning requests away",
+  testing: "testing",
+  forwarded: "forwarding requests",
+}
+
+function readNoMatch(region: HTMLElement, filter: Filter, old: boolean) {
+  const texts = Array.from(region.children, ({ textContent }) => textContent)
+  const are = old ? "were" : "are"
+  expect(texts).toEqual([`No routes ${are} ${noMatchTexts[filter]}Show all routes`])
+  const button = showAll()
+  expect(region.contains(button)).toBe(true)
+  return button
+}
+
+function expectHiddenDetails(
+  { name, handling, old }: { name: string; handling: string; old: boolean },
+  region: HTMLElement
+) {
+  const read = readDetails(region)!
+  expect(read).toMatchObject({
+    name,
+    handling: old ? inThePast(handling) : handling,
+  })
+  expect(read.code).toBe(handling.startsWith("Turned away") ? "503" : undefined)
+  if (old) {
+    expect(classesIn(region)).not.toMatch(loudColor)
+  } else {
+    const { name: _, prefix: __, ...said } = read
+    expect(JSON.stringify(said)).not.toMatch(/\b(was|were)\b/i)
+  }
+}
+
 function stepsOf({ prefix, handling, health, breaker, old }: RowRead) {
   const before = (text: string) => (old ? `was ${text}` : text)
   const passed = before("passed")
@@ -646,6 +808,9 @@ export function readGate() {
     rows,
     selected: selected[0]?.textContent ?? undefined,
     old: rows.some(({ old }) => old),
+    filter: undefined as Filter | undefined,
+    counts: undefined as ReturnType<typeof readToolbar>["counts"] | undefined,
+    squares: [] as ReturnType<typeof readSquare>[],
   }
   const text = main().textContent ?? ""
   const counting = rows.filter(({ left }) => left !== undefined)
@@ -655,6 +820,14 @@ export function readGate() {
   expect(listed).toBe(counting.length)
   expect(countingIn(text)).toBe(listed + detailed)
   expect(counting.map(({ handling }) => handling)).not.toContain("Ready to test")
+
+  const hasRoutes = region !== null && summary?.textContent !== words.noRoutes
+  if (!hasRoutes) {
+    expect([squareButtons(), filterButtons(), rows]).toEqual([[], [], []])
+    expect(
+      within(main()).queryByRole("button", { name: "Show all routes" })
+    ).toBeNull()
+  }
 
   if (!region) {
     expect([rows, summary, panel]).toEqual([[], undefined, null])
@@ -671,10 +844,19 @@ export function readGate() {
     return state
   }
 
+  const toolbar = hasRoutes ? readToolbar() : undefined
+  const all = toolbar?.squares ?? []
+  if (toolbar) {
+    const { filter, counts, squares, shown } = toolbar
+    Object.assign(state, { filter, counts, squares, old: toolbar.old })
+    const say = (some: { name: string; handling: string }[]) =>
+      some.map(({ name, handling }) => `${name}, ${handling}`).toSorted()
+    expect(say(rows)).toEqual(say(shown))
+  }
   const { old } = state
   expect(header.loading || header.noAnswer || nothing).toBe(false)
   expect(rows.filter((row) => row.old !== old)).toEqual([])
-  expect(state.summary).toBe(expectedSummary(rows, old))
+  expect(state.summary).toBe(expectedSummary(all, old))
   if (old) {
     expect([counting, header.strip]).toEqual([[], false])
     expect(header.banner !== undefined).toBe(header.unreachable)
@@ -691,7 +873,7 @@ export function readGate() {
     expect(header.lastAnswerAt).toBeUndefined()
     expect(header.updated).toMatch(/^(now|\d+[smhd] ago)$/)
     expect(/destructive/.test(classesIn(summary!))).toBe(
-      rows.some(({ handling }) => handling.startsWith("Turned away"))
+      all.some(({ handling }) => handling.startsWith("Turned away"))
     )
   }
 
@@ -712,16 +894,39 @@ export function readGate() {
     ].filter(({ names }) => names.length > 0)
   )
 
-  expect(selected).toHaveLength(rows.length === 0 ? 0 : 1)
-  if (rows.length === 0) {
-    expect(panel).toBeNull()
-  } else {
-    expectDetailsOf(rows[buttons.indexOf(selected[0])], selected[0], panel!)
-  }
   const stops = [region, ...region.querySelectorAll<HTMLElement>("*")].filter(
     ({ tabIndex }) => tabIndex >= 0
   )
-  expect(stops).toEqual(selected)
+  if (!toolbar) {
+    expect([panel, selected, stops, region.textContent]).toEqual([
+      null,
+      [],
+      [],
+      "",
+    ])
+    return state
+  }
+  const ringed = toolbar.squares.filter(({ ringed }) => ringed)
+  expect(ringed).toHaveLength(1)
+  const isShown = toolbar.shown.includes(ringed[0])
+  expect(selected).toHaveLength(isShown ? 1 : 0)
+  if (isShown) {
+    expect(selected[0].textContent).toBe(ringed[0].name)
+    expectDetailsOf(rows[buttons.indexOf(selected[0])], selected[0], panel!)
+    expect(stops).toEqual(selected)
+  } else {
+    state.selected = ringed[0].name
+    expectHiddenDetails(ringed[0], panel!)
+    expect(stops).toHaveLength(1)
+    expect(
+      rows.length > 0 ? buttons : [readNoMatch(region, toolbar.filter, old)]
+    ).toContain(stops[0])
+  }
+  if (rows.length > 0) {
+    expect(
+      within(region).queryByRole("button", { name: "Show all routes" })
+    ).toBeNull()
+  }
   return state
 }
 
