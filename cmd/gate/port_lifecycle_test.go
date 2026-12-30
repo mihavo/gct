@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -83,7 +82,7 @@ func accepts(port int) bool {
 type portProcess struct {
 	cmd     *exec.Cmd
 	addr    string
-	output  bytes.Buffer
+	output  statusTestLog
 	reports *os.File
 	exited  chan struct{}
 }
@@ -131,9 +130,9 @@ func (p *portProcess) wait(t *testing.T) (int, []string) {
 	case <-time.After(20 * time.Second):
 		_ = p.cmd.Process.Kill()
 		<-p.exited
-		t.Fatalf("the program didn't stop by itself, output:\n%s", p.output.String())
+		t.Fatalf("the program didn't stop by itself, output:\n%s", strings.Join(p.output.lines(), "\n"))
 	}
-	return p.cmd.ProcessState.ExitCode(), strings.Split(strings.TrimSpace(p.output.String()), "\n")
+	return p.cmd.ProcessState.ExitCode(), p.output.lines()
 }
 
 func (p *portProcess) reported(t *testing.T, want byte) bool {
@@ -270,14 +269,15 @@ func TestGateStopsCleanlyWhenIdle(t *testing.T) {
 	surroundings := newGateSurroundings(t, func(http.ResponseWriter, *http.Request) {})
 	gate := startPortProcessUntilItServes(t, func(port int) []string { return surroundings.env(t, port) })
 
+	gate.output.waitFor(t, upMessage)
 	gate.stop(t)
 	code, lines := gate.wait(t)
 
 	if code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
-	if len(lines) != 1 || !strings.HasSuffix(lines[0], "INFO gate server is down") {
-		t.Errorf("output is %q, want only that the gate server is down", lines)
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "INFO gate server is up address="+gate.addr) || !strings.HasSuffix(lines[1], "INFO gate server is down") {
+		t.Errorf("output is %q, want only that the gate server is up on %s, then down", lines, gate.addr)
 	}
 }
 
@@ -323,7 +323,7 @@ func TestGateFinishesARequestInFlightBeforeItStops(t *testing.T) {
 	}
 	select {
 	case <-gate.exited:
-		t.Fatalf("the gate stopped with a request in flight:\n%s", gate.output.String())
+		t.Fatalf("the gate stopped with a request in flight:\n%s", strings.Join(gate.output.lines(), "\n"))
 	default:
 	}
 	releaseOnce()
