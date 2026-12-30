@@ -144,6 +144,12 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 			pr.Out.Header.Del("Authorization")
 			pr.SetXForwarded()
 		},
+		ModifyResponse: func(res *http.Response) error {
+			if res.StatusCode == http.StatusSwitchingProtocols {
+				return errSwitchingProtocols
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log := slog.Default()
 			if requestID, ok := r.Context().Value(RequestID{}).(uuid.UUID); ok {

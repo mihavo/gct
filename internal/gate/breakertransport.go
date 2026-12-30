@@ -34,6 +34,9 @@ func (bt *breakerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func breakerResult(r *http.Request, res *http.Response, err error) Result {
+	if errors.Is(err, errSwitchingProtocols) {
+		return ResultSuccess
+	}
 	if err != nil || res == nil {
 		if errors.Is(r.Context().Err(), context.Canceled) {
 			return ResultIgnored

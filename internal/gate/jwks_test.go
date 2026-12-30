@@ -70,7 +70,7 @@ func TestNewGateFetchesTheKeySetFromTheIssuer(t *testing.T) {
 
 	forged := httptest.NewRequest(http.MethodGet, "/auth/login", nil)
 	forged.Header.Set("Authorization", "Bearer "+signToken(t, jwt.SigningMethodES256, newTestKey(t), testKid, validClaims("billing-service")))
-	*seen = http.Header{}
+	seen.set(nil)
 	rec = httptest.NewRecorder()
 	g.Server.Handler.ServeHTTP(rec, forged)
 	if rec.Code != http.StatusUnauthorized {

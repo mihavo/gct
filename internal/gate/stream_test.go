@@ -278,35 +278,30 @@ func TestAccessLogHasTheStatusTheClientGot(t *testing.T) {
 func TestUpgradeAcceptedByTheUpstreamIsRefused(t *testing.T) {
 	for _, protocol := range []string{"websocket", "custom/1"} {
 		t.Run(protocol, func(t *testing.T) {
-			buf := captureDefaultLog(t)
 			var accepted atomic.Int64
-			gate := newStreamGate(t, func(w http.ResponseWriter, r *http.Request) {
-				if got := r.Header.Get("Upgrade"); got != protocol {
-					t.Errorf("upstream got Upgrade %q, want %q", got, protocol)
+			ended := make(chan struct{})
+			g := newUpgradeGate(t, overHTTP1, config.RoutesConfig{}, func(w http.ResponseWriter, r *http.Request) {
+				if got, ok := r.Header["Upgrade"]; ok {
+					t.Errorf("upstream got Upgrade %q, want none", got)
 				}
-				conn, _, err := http.NewResponseController(w).Hijack()
-				if err != nil {
-					t.Errorf("upstream hijack: %v", err)
-					return
-				}
-				defer conn.Close()
 				accepted.Add(1)
-				if _, err := io.WriteString(conn, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: "+protocol+"\r\n\r\n"); err != nil {
-					t.Errorf("upstream writing 101: %v", err)
-				}
+				switchProtocols(t, w, r, switchTo(protocol))
+				close(ended)
 			})
 
-			res, _ := streamDo(t, gate, http.MethodGet, "/stream/socket", map[string]string{"Connection": "Upgrade", "Upgrade": protocol})
+			res, _ := streamDo(t, g.srv, http.MethodGet, "/switch/socket", map[string]string{"Connection": "Upgrade", "Upgrade": protocol})
 			if res.StatusCode != http.StatusBadGateway {
 				t.Fatalf("status = %d, want 502", res.StatusCode)
 			}
-			if got := res.Header.Get("Upgrade"); got != "" {
+			if got, ok := res.Header["Upgrade"]; ok {
 				t.Errorf("Upgrade = %q on a refused upgrade, want none", got)
 			}
 			if _, err := io.Copy(io.Discard, res.Body); err != nil {
 				t.Fatalf("reading body: %v", err)
 			}
-			checkOneAccessLogLine(t, gate, buf, "/stream/socket", http.StatusBadGateway)
+			waitClosed(t, ended, "the upstream sees its connection close")
+			g.checkNoConnectionLeft(t, overHTTP1, 1)
+			checkOneAccessLogLine(t, g.srv, g.log, "/switch/socket", http.StatusBadGateway)
 			if got := accepted.Load(); got != 1 {
 				t.Fatalf("upstream accepted %d upgrades, want 1", got)
 			}

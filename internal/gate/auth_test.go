@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -241,15 +242,32 @@ func TestAuthMiddlewareDoesNotLookAtTheAPIKeyHeader(t *testing.T) {
 	}
 }
 
-func newHeaderEchoUpstream(t *testing.T) (*httptest.Server, *http.Header) {
+type seenHeaders struct {
+	mu     sync.Mutex
+	header http.Header
+}
+
+func (s *seenHeaders) set(header http.Header) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.header = header
+}
+
+func (s *seenHeaders) Get(name string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.header.Get(name)
+}
+
+func newHeaderEchoUpstream(t *testing.T) (*httptest.Server, *seenHeaders) {
 	t.Helper()
-	seen := http.Header{}
+	seen := &seenHeaders{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen = r.Header.Clone()
+		seen.set(r.Header.Clone())
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &seen
+	return srv, seen
 }
 
 func TestProxyReplacesTheClientIdentityWithTheTokenSubject(t *testing.T) {

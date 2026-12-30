@@ -46,4 +46,8 @@ The ID is in the gate's log and in the `X-Request-Id` header that the upstream r
 
 The gate passes live streams on to the client as they arrive. This works for server-sent events (`text/event-stream`) and for any answer without a `Content-Length` header. Any other answer goes through a buffer, so parts of it can reach the client later than the upstream sends them.
 
-The gate doesn't support WebSocket: when an upstream accepts an upgrade, the client gets `502`.
+## Protocol upgrades
+
+The gate doesn't support WebSocket or any other protocol upgrade. It removes the `Upgrade` header and forwards the request without it, so the upstream answers it like any other request. A client that only offers an upgrade, such as `h2c`, gets a normal answer. What a WebSocket client gets depends on the upstream: many answer with an error, such as `400` or `426`.
+
+If an upstream switches protocols anyway, with status `101`, the client gets [`502`](/reference/gate#answers).
