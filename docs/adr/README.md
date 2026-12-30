@@ -200,6 +200,7 @@ The health checker: workers, scheduling, results and output.
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 | 0252 | [The checker waits two seconds for its last table](0252-the-checker-waits-two-seconds-for-its-last-table.md) | Accepted | 2026-12-30 |
 | 0258 | [The checker refuses control characters in target names](0258-the-checker-refuses-control-characters-in-target-names.md) | Accepted | 2026-12-30 |
+| 0261 | [The checker refuses target names that aren't valid UTF-8](0261-the-checker-refuses-target-names-that-arent-valid-utf-8.md) | Accepted | 2026-12-30 |
 | 0261 | [A target's uptime is the share of time it was healthy](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md) | Accepted | 2026-12-30 |
 | 0262 | [An outage starts when the target becomes unhealthy](0262-an-outage-starts-when-the-target-becomes-unhealthy.md) | Accepted | 2026-12-30 |
 | 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted | 2026-12-30 |
