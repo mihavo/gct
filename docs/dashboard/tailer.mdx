@@ -20,7 +20,7 @@ Each line is one row. The newest line is at the bottom. From left to right, a ro
 | Level | INFO, WARN or ERROR. WARN and ERROR are in a box, and their rows have a color. |
 | Message | What happened. The [gate's messages](/reference/gate#log-lines) are explained in its reference. |
 | Fields | The details, such as `route=orders`, with the name in gray. A value in quotes is shown with its quotes and backslashes. |
-| Request ID | `RequestID` is always the last field in the row, because it is long |
+| Request ID | `RequestID` is moved to the end of the row, because it is long. In a line that ends inside a quoted value, for example because the tailer cut it, it stays in its place. |
 
 The times are the programs' own, and the lines don't say which time zone they are in. If the gate writes UTC and the checker your local time, two rows from the same moment can look hours apart. The order of the rows is the one the tailer read the lines in, so the times can also jump a little.
 
