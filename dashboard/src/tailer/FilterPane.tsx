@@ -65,7 +65,7 @@ export function FilterPane({
         </Choices>
       </div>
       <p className="shrink-0 px-2 pt-3 text-xs text-balance text-muted-foreground">
-        {hidesSomething(filters, known.sources) && `${formatCount(shown)} of `}
+        {hidesSomething(filters, known.rowSources) && `${formatCount(shown)} of `}
         {formatLines(total)}, keeps the latest {formatCount(keptLines)}
       </p>
     </section>
@@ -154,6 +154,6 @@ export function formatLines(count: number) {
   return `${formatCount(count)} ${count === 1 ? "line" : "lines"}`
 }
 
-function formatCount(count: number) {
+export function formatCount(count: number) {
   return count.toLocaleString("en-US")
 }

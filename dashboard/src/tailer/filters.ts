@@ -1,5 +1,11 @@
 import { useState } from "react"
-import { isGap, isRound, type Gap, type Row } from "@/tailer/pageState"
+import {
+  isGap,
+  isRound,
+  type Gap,
+  type Row,
+  type Waiting,
+} from "@/tailer/pageState"
 import type { Level } from "@/tailer/parts"
 import { targetLines, type Round } from "@/tailer/rounds"
 import type { Line } from "@/tailer/stream"
@@ -124,6 +130,20 @@ export function countLines(rows: ShownRow[]) {
       const { matches, lines }: ShownRound = row
       count += (matches ?? lines).length
     } else if (!isGap(row)) {
+      count++
+    }
+  }
+  return count
+}
+
+export function countWaiting(rows: ShownRow[], waiting: Waiting[]) {
+  const held = new Set<Waiting>(waiting)
+  let count = 0
+  for (const row of rows) {
+    if (isRound(row)) {
+      const { matches, lines }: ShownRound = row
+      count += (matches ?? lines).filter((line) => held.has(line)).length
+    } else if (!isGap(row) && held.has(row)) {
       count++
     }
   }

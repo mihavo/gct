@@ -11,12 +11,17 @@ export type Gap = { id: string; missing: number | "unknown" }
 
 export type Row = Line | Round | Gap
 
+export type Waiting = Line | Pick<Gap, "missing">
+
 export type Known = {
   contact: "waiting" | "live" | "lost"
   clock: Clock
   sources: string[]
   run?: string
+  isFollowing: boolean
   rows: Row[]
+  rowSources: string[]
+  waiting: Waiting[]
   lastReadAt?: number
   lastReadBySource: ReadonlyMap<string, number>
 }
@@ -25,11 +30,16 @@ export const nothingKnown: Known = {
   contact: "waiting",
   clock: { now: 0, at: 0 },
   sources: [],
+  isFollowing: true,
   rows: [],
+  rowSources: [],
+  waiting: [],
   lastReadBySource: new Map(),
 }
 
-export function isGap(row: Row): row is Gap {
+export function isGap<Item extends Row | Waiting>(
+  row: Item
+): row is Extract<Item, { missing: unknown }> {
   return "missing" in row
 }
 
@@ -38,10 +48,12 @@ export function isRound(row: Row): row is Round {
 }
 
 export function afterEvents(known: Known, received: Received[]): Known {
+  const { isFollowing } = known
   let { contact, clock, sources, run, lastReadAt } = known
   const readNow = new Map<string, number>()
   let changes: Changes | undefined
-  const change = () => (changes ??= changeRows(known.rows))
+  const change = () =>
+    (changes ??= isFollowing ? changeRows(known.rows) : holdBack(known))
 
   for (const { event, at } of received) {
     switch (event.name) {
@@ -69,12 +81,54 @@ export function afterEvents(known: Known, received: Received[]): Known {
         break
     }
   }
-  const rows = changes?.finish() ?? known.rows
   const lastReadBySource =
     readNow.size > 0
       ? new Map([...known.lastReadBySource, ...readNow])
       : known.lastReadBySource
-  return { contact, clock, sources, run, rows, lastReadAt, lastReadBySource }
+  return {
+    ...known,
+    contact,
+    clock,
+    sources,
+    run,
+    rowSources: isFollowing ? sources : known.rowSources,
+    lastReadAt,
+    lastReadBySource,
+    ...changes?.finish(),
+  }
+}
+
+export function afterScroll(known: Known, isFollowing: boolean): Known {
+  if (isFollowing === known.isFollowing) {
+    return known
+  }
+  if (!isFollowing) {
+    return { ...known, isFollowing }
+  }
+  return {
+    ...known,
+    isFollowing,
+    rows: joinWaiting(known),
+    rowSources: known.sources,
+    waiting: [],
+  }
+}
+
+export function afterFilterChange(known: Known): Known {
+  const rowSources = [...new Set([...known.rowSources, ...known.sources])]
+  return { ...known, rowSources }
+}
+
+export function joinWaiting({ rows, waiting }: Pick<Known, "rows" | "waiting">) {
+  const changes = changeRows(rows)
+  for (const item of waiting) {
+    if (isGap(item)) {
+      changes.addGap(item.missing)
+    } else {
+      changes.addLine(item)
+    }
+  }
+  return changes.finish().rows
 }
 
 export function afterLoss(known: Known): Known {
@@ -85,7 +139,60 @@ export function afterHiding(known: Known): Known {
   return { ...known, contact: "waiting" }
 }
 
-type Changes = ReturnType<typeof changeRows>
+type Changes = {
+  addLine: (line: Line) => void
+  addGap: (missing: Gap["missing"]) => void
+  dropOpeningCount: () => void
+  finish: () => Partial<Known>
+}
+
+function holdBack({ rows, waiting: before }: Known): Changes {
+  const waiting = [...before]
+  return {
+    addLine(line) {
+      waiting.push(line)
+    },
+    addGap(missing) {
+      const last = waiting.at(-1)
+      if (!last || !isGap(last)) {
+        waiting.push({ missing })
+      } else if (last.missing !== "unknown") {
+        waiting[waiting.length - 1] = { missing }
+      }
+    },
+    dropOpeningCount() {},
+    finish: () => ({ waiting: keepNewest(waiting, rows.at(-1)) }),
+  }
+}
+
+function keepNewest(waiting: Waiting[], above?: Row): Waiting[] {
+  let excess = waiting.filter((item) => !isGap(item)).length - keptLines
+  if (excess <= 0) {
+    return waiting
+  }
+  let missing = above && isGap(above) ? above.missing : 0
+  let first = 0
+  const [opening] = waiting
+  if (isGap(opening)) {
+    missing = missing === "unknown" ? missing : opening.missing
+    first++
+  }
+  while (excess > 0 || isGap(waiting[first])) {
+    const item = waiting[first]
+    if (isGap(item)) {
+      missing = addMissing(missing, item.missing)
+    } else {
+      missing = addMissing(missing, 1)
+      excess--
+    }
+    first++
+  }
+  return [{ missing }, ...waiting.slice(first)]
+}
+
+function addMissing(one: Gap["missing"], other: Gap["missing"]) {
+  return one === "unknown" || other === "unknown" ? "unknown" : one + other
+}
 
 function changeRows(before: Row[]) {
   const rows = [...before]
@@ -168,7 +275,7 @@ function changeRows(before: Row[]) {
       const isSame =
         rows.length === before.length &&
         rows.every((row, index) => row === before[index])
-      return isSame ? before : rows.slice(first)
+      return { rows: isSame ? before : rows.slice(first) }
     },
   }
 }
