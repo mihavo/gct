@@ -1,6 +1,6 @@
 # ADR-0225: Long lines on the Tailer page scroll sideways
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0251](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) (the request ID stays in its place in a line that can't be split)
 - Date: 2026-12-29
 - Component: dashboard
 - Related: [ADR-0221](0221-the-tailer-sends-a-lines-source-and-text-and-the-page-parses-it.md), [ADR-0224](0224-the-tailer-page-has-filters-but-no-pause-no-details-and-no-clear.md)

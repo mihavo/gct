@@ -289,7 +289,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0222 | [The Tailer page gathers each round of the checker into one row](0222-the-tailer-page-gathers-each-round-of-the-checker-into-one-row.md) | Accepted | 2026-12-29 |
 | 0223 | [The Tailer page doesn't fold bursts of equal lines](0223-the-tailer-page-doesnt-fold-bursts-of-equal-lines.md) | Accepted | 2026-12-29 |
 | 0224 | [The Tailer page has filters, but no pause, no details and no clear](0224-the-tailer-page-has-filters-but-no-pause-no-details-and-no-clear.md) | Accepted | 2026-12-29 |
-| 0225 | [Long lines on the Tailer page scroll sideways](0225-long-lines-on-the-tailer-page-scroll-sideways.md) | Accepted | 2026-12-29 |
+| 0225 | [Long lines on the Tailer page scroll sideways](0225-long-lines-on-the-tailer-page-scroll-sideways.md) | Accepted, amended by [0251](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) | 2026-12-29 |
 | 0226 | [Nothing moves on the Tailer page while someone has scrolled up](0226-nothing-moves-on-the-tailer-page-while-someone-has-scrolled-up.md) | Accepted | 2026-12-29 |
 | 0227 | [With a text filter, a round shows the target that matches](0227-with-a-text-filter-a-round-shows-the-target-that-matches.md) | Accepted | 2026-12-29 |
 | 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
@@ -308,6 +308,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0248 | [The row about missing lines drops off with the line below it](0248-the-row-about-missing-lines-drops-off-with-the-line-below-it.md) | Accepted | 2026-12-29 |
 | 0249 | [The upstream step of a ready to test route says "next request"](0249-the-upstream-step-of-a-ready-to-test-route-says-next-request.md) | Accepted | 2026-12-30 |
 | 0250 | [An open breaker shows when it opened only with old data](0250-an-open-breaker-shows-when-it-opened-only-with-old-data.md) | Accepted | 2026-12-30 |
+| 0251 | [The request ID stays in its place in a line that can't be split](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) | Accepted | 2026-12-30 |
 
 ## infra
 
