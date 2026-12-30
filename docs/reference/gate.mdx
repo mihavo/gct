@@ -112,6 +112,18 @@ A `/` at the end changes what matches:
 
 Absolute URL, such as `http://localhost:8081`. Required. Address of the [upstream](/learn/routing).
 
+The URL can have a path. The upstream gets that path, followed by what is left of the request's path after the [prefix](#routes-prefix), with one `/` between them. If nothing is left, the upstream gets the location's path as you wrote it, without an added `/`:
+
+| Prefix | Path in `location` | Request | Upstream gets |
+| --- | --- | --- | --- |
+| `/users` | `/api/users` | `/users` | `/api/users` |
+| `/users` | `/api/users` | `/users/` | `/api/users/` |
+| `/users` | `/api/users` | `/users/1` | `/api/users/1` |
+| `/users` | `/api/` | `/users` | `/api/` |
+| `/users` | none | `/users` | `/` |
+| `/users/` | `/api/users` | `/users/` | `/api/users` |
+| `/` | `/api` | `/` | `/api` |
+
 ### `routes.proxy_upstream_timeout`
 
 Duration. Default `10s`. How long each try waits for the upstream's response headers. Connecting has its own limit of 30 seconds, which you can't change.
