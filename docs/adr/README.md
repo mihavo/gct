@@ -214,6 +214,9 @@ The health checker: workers, scheduling, results and output.
 | 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
 | 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
 | 0272 | [The checker refuses target names that aren't valid UTF-8](0272-the-checker-refuses-target-names-that-arent-valid-utf-8.md) | Accepted | 2026-12-30 |
+| 0275 | [The history settings are `history.path` and `history.retention_days`](0275-the-history-settings-are-history-path-and-history-retention-days.md) | Accepted | 2026-12-30 |
+| 0276 | [The checker refuses to start with a negative retention time](0276-the-checker-refuses-to-start-with-a-negative-retention-time.md) | Accepted | 2026-12-30 |
+| 0277 | [The checker saves the time of the latest results every ten seconds](0277-the-checker-saves-the-time-of-the-latest-results-every-ten-seconds.md) | Accepted | 2026-12-30 |
 
 ## tailer
 
