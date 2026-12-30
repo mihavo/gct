@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -575,7 +576,7 @@ func TestTheOtherCommandsLeaveTheLogFileAlone(t *testing.T) {
 }
 
 func TestServeKeepsSecretsOutOfTheLog(t *testing.T) {
-	const password = "s3cret-redis"
+	password := rand.Text()
 	const known, unknown = "known-made-up-key", "unknown-made-up-key"
 	redis := miniredis.RunT(t)
 	redis.RequireAuth(password)
@@ -587,7 +588,7 @@ func TestServeKeepsSecretsOutOfTheLog(t *testing.T) {
 		knownStatus, otherStatus int
 	}{
 		{"right Redis password", password, http.StatusCreated, http.StatusUnauthorized},
-		{"wrong Redis password", "wr0ng-redis", http.StatusInternalServerError, http.StatusInternalServerError},
+		{"wrong Redis password", rand.Text(), http.StatusInternalServerError, http.StatusInternalServerError},
 	} {
 		for _, toFile := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, log file %t", tt.name, toFile), func(t *testing.T) {
