@@ -17,7 +17,7 @@ Each line is one row, except for the [rounds of the checker](#rounds-of-the-chec
 | --- | --- |
 | Source | The name of the log file in the [tailer's config](/reference/tailer) |
 | Date and time | As the program wrote them |
-| Level | INFO, WARN or ERROR. WARN and ERROR are in a box, and their rows have a color. |
+| Level | INFO, WARN or ERROR. WARN and ERROR are in a box, and their rows have a color. Without INFO and "No level" in the [filter](#filter-the-lines), only the box is left. |
 | Message | What happened. The [gate's messages](/reference/gate#log-lines) are explained in its reference. |
 | Fields | The details, such as `route=orders`, with the name in gray. A value in quotes is shown with its quotes and backslashes. |
 | Request ID | `RequestID` is moved to the end of the row, because it is long. It stays where the program wrote it if the end of the line can't be split into fields: for example when the line was cut off inside a value in quotes, has more than 50 fields, or has stray spaces or control characters other than U+007F among them. |
@@ -54,6 +54,39 @@ The row stands where the round's first line arrived. Lines of other sources that
 A round without an end stops growing when the next round of the same source begins, when lines are missing, or when the tailer was restarted. If the page doesn't have the beginning of a table, the rest of it is shown as normal lines.
 
 The page recognizes a round by its text, so the source can have any name in the tailer's config.
+
+## Filter the lines
+
+Three filters limit the list. A line is shown only if it passes all of them.
+
+| Filter | What it does |
+| --- | --- |
+| Filter lines | Shows the lines that contain this text |
+| Sources | Click a source to hide its lines, and click again to show them. Next to its name is how long ago the tailer read its last line, or "no lines" if the page hasn't had one from it. |
+| Levels | The same for INFO, WARN, ERROR and "No level". Lines with another level, such as DEBUG, and all rounds count as lines without a level. |
+
+The text is searched as you type it, so `[`, `*` and `.` are ordinary characters. Upper and lower case don't matter, and spaces at the ends are ignored. The search covers the whole line as the program wrote it, with its date and level, but not the name of the source. The request ID counts at the place where the program wrote it, not at the end of the row.
+
+The filters search only the lines on the page, not the log files. They only hide: new lines keep arriving and old ones drop off, and without the filter every line on the page is back in its place. The dashed rows about [missing lines](#when-lines-are-missing) are always shown, because the missing lines could have matched. At the bottom left, the page says how many of its lines are shown.
+
+If nothing matches, the page says "No lines match" and offers "Clear filters", which takes off all three.
+
+The ages of the sources come from the tailer's clock. While the page isn't connected, it shows the time of the last line instead, in your browser's time zone. After a restart of the tailer with other sources, the list has the new ones. Lines of a source that is gone stay on the page until they drop off, also if you had hidden that source.
+
+A link can fill in the text, such as `/tailer?text=orders`. It replaces the text from before, but not the other two filters. Typing doesn't change the address. The page keeps its filters while you are on another page of the dashboard, and forgets them when you reload it.
+
+### Rounds with a text filter
+
+Every round lists every target, so a target's name is in all of them. The row then shows what matches:
+
+| The text is in | The row says | The open round shows |
+| --- | --- | --- |
+| One target | round at 16:02:06, orders UNREACHABLE | Only that target |
+| Several targets | round at 16:02:06, 2 targets match | Only those targets |
+| The first line, such as a time | The same as without a filter | The whole round |
+| No target, but the table's heading or its last line | The same as without a filter | The whole round |
+
+A round that is still growing is filtered too, and its row changes when another matching target arrives.
 
 ## When no lines arrive
 

@@ -1,16 +1,28 @@
 import { cn } from "cn"
-import { Component, createRef, Fragment, memo, useState } from "react"
+import {
+  Component,
+  createRef,
+  Fragment,
+  memo,
+  useCallback,
+  useState,
+} from "react"
 import { OpenIcon } from "@/tailer/icons"
-import { isGap, isRound, type Gap, type Row } from "@/tailer/pageState"
+import { toggle, type ShownRound, type ShownRow } from "@/tailer/filters"
+import { isGap, isRound, type Gap } from "@/tailer/pageState"
 import type { Field, Level } from "@/tailer/parts"
-import { splitTarget, type Round } from "@/tailer/rounds"
+import { resultCell, splitTarget } from "@/tailer/rounds"
 import type { Line } from "@/tailer/stream"
 import "@/tailer/lines.css"
 
 const endPx = 4
-const resultCell = 3
 
-type Props = { rows: Row[]; sources: string[] }
+type Props = {
+  rows: ShownRow[]
+  sources: string[]
+  hasLines: boolean
+  isTinted: boolean
+}
 
 export class LineList extends Component<Props> {
   list = createRef<HTMLElement>()
@@ -37,7 +49,11 @@ export class LineList extends Component<Props> {
 
   notePosition = () => {
     const list = this.list.current
-    if (!list || list.clientHeight === 0 || list.scrollTop === this.position) {
+    if (!list || list.clientHeight === 0) {
+      return
+    }
+    const isSame = list.scrollTop === this.position
+    if (isSame && list.scrollHeight > list.clientHeight) {
       return
     }
     this.position = list.scrollTop
@@ -59,18 +75,20 @@ export class LineList extends Component<Props> {
   }
 
   render() {
-    const { rows, sources } = this.props
+    const { rows, sources, hasLines, isTinted } = this.props
     return (
       <section
         ref={this.list}
         aria-label="Lines"
         tabIndex={0}
-        className="@container min-h-0 flex-1 overflow-auto"
+        hidden={rows.length === 0}
+        className={cn("@container min-h-0 overflow-auto", hasLines && "flex-1")}
         onScroll={this.notePosition}
       >
         <Rows
           rows={rows}
           sourceLength={Math.max(0, ...sources.map(({ length }) => length))}
+          isTinted={isTinted}
         />
       </section>
     )
@@ -80,10 +98,17 @@ export class LineList extends Component<Props> {
 const Rows = memo(function Rows({
   rows,
   sourceLength,
+  isTinted,
 }: {
-  rows: Row[]
+  rows: ShownRow[]
   sourceLength: number
+  isTinted: boolean
 }) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const toggleRound = useCallback(
+    (id: string) => setOpen((open) => toggle(open, id)),
+    []
+  )
   return (
     <ol className="log-lines w-max min-w-full py-2">
       {rows.map((row) => {
@@ -91,9 +116,20 @@ const Rows = memo(function Rows({
           return <GapRow key={row.id} missing={row.missing} />
         }
         return isRound(row) ? (
-          <RoundRow key={row.id} round={row} sourceLength={sourceLength} />
+          <RoundRow
+            key={row.id}
+            round={row}
+            sourceLength={sourceLength}
+            isOpen={open.has(row.id)}
+            onToggle={toggleRound}
+          />
         ) : (
-          <LineRow key={row.id} line={row} sourceLength={sourceLength} />
+          <LineRow
+            key={row.id}
+            line={row}
+            sourceLength={sourceLength}
+            isTinted={isTinted}
+          />
         )
       })}
     </ol>
@@ -136,13 +172,15 @@ const levelLooks: Record<Level, { row?: string; label: string }> = {
 const LineRow = memo(function LineRow({
   line: { source, parts, cut },
   sourceLength,
+  isTinted,
 }: {
   line: Line
   sourceLength: number
+  isTinted: boolean
 }) {
   const { time, level, message, fields } = parts
   return (
-    <li className={cn("h-[22px] pr-4 pl-8", level && levelLooks[level].row)}>
+    <li className={cn("h-[22px] pr-4 pl-8", isTinted && level && levelLooks[level].row)}>
       <SourceName name={source} length={sourceLength} />{" "}
       {time && <span className="text-muted-foreground">{time}</span>}
       {time && " "}
@@ -176,19 +214,23 @@ function CutLabel() {
 }
 
 const RoundRow = memo(function RoundRow({
-  round: { source, time, lines, columns, result },
+  round,
+  round: { id, source, time, lines, columns, matches },
   sourceLength,
+  isOpen,
+  onToggle,
 }: {
-  round: Round
+  round: ShownRound
   sourceLength: number
+  isOpen: boolean
+  onToggle: (id: string) => void
 }) {
-  const [isOpen, setIsOpen] = useState(false)
   return (
     <li className={cn(isOpen && "bg-secondary pb-2")}>
       <button
         type="button"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => onToggle(id)}
         className="relative block h-[22px] w-full cursor-pointer pr-4 pl-8 text-left"
       >
         <span className="absolute inset-y-0 left-3 flex items-center">
@@ -197,13 +239,13 @@ const RoundRow = memo(function RoundRow({
         <SourceName name={source} length={sourceLength} />{" "}
         <span className="font-medium">
           round at {time}
-          {result && `, ${result}`}
+          <RoundResult round={round} />
         </span>
       </button>
       {isOpen &&
-        lines.map((line, index) => (
+        (matches ?? lines).map((line, index) => (
           <div key={line.id} className="h-[22px] pr-4 pl-8">
-            {columns && index > 1 ? (
+            {columns && (matches || index > 1) ? (
               <TargetCells text={line.text} columns={columns} />
             ) : (
               <span className="text-muted-foreground">{line.text}</span>
@@ -214,6 +256,25 @@ const RoundRow = memo(function RoundRow({
     </li>
   )
 })
+
+function RoundResult({
+  round: { result, matches, columns = [] },
+}: {
+  round: ShownRound
+}) {
+  if (!matches) {
+    return result && `, ${result}`
+  }
+  if (matches.length > 1) {
+    return `, ${matches.length} targets match`
+  }
+  const cells = splitTarget(matches[0].text, columns) ?? []
+  return (
+    <>
+      , <bdi>{cells[0]?.trimEnd()}</bdi> {cells[resultCell]?.trimEnd()}
+    </>
+  )
+}
 
 function TargetCells({ text, columns }: { text: string; columns: number[] }) {
   const cells = splitTarget(text, columns)
