@@ -31,7 +31,7 @@ A gate that runs without a checker shows no strip, and a route without a target 
 
 ## Squares and filters
 
-Each route has one small square above the list. The squares are in the order of the [list](#the-list) and fill column by column, so the routes that need attention come first.
+Each route has one small square above the list. The squares are sorted by name and fill column by column, so a route keeps its place when its handling changes.
 
 | Square | Route |
 | --- | --- |
@@ -40,7 +40,7 @@ Each route has one small square above the list. The squares are in the order of 
 | Yellow with a triangle | Ready to test |
 | Green | Forwarded |
 
-Point at a square to see the route's name and what the gate does with its next request, such as "orders, turned away: unhealthy". A screen reader reads the same words. Click a square to select its route. The Tab key skips the squares, because the list offers the same.
+Point at a square to see the route's name and what the gate does with its next request, such as "orders, turned away: unhealthy". Click a square to select its route. The keyboard skips the squares, because the list offers the same.
 
 The filters next to the squares show only the routes that are turned away, testing or forwarded. A route that is ready to test counts as testing. The counts are always of all routes, so the three add up to All. Click the active filter again, or All, to see every route.
 

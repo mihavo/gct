@@ -1,9 +1,9 @@
 import { Squares } from "@/components/Squares"
 import { matches, type HandlingFilter } from "@/gate/filters"
-import { groupRoutes } from "@/gate/groups"
 import { HandlingMark } from "@/gate/icons"
 import type { Route } from "@/gate/routes"
 import { describeHandling, lowerFirst } from "@/gate/words"
+import { byName } from "@/names"
 
 type HandlingSquaresProps = {
   routes: Route[]
@@ -22,8 +22,7 @@ export function HandlingSquares({
 }: HandlingSquaresProps) {
   return (
     <Squares
-      label="Request handling of each route"
-      items={groupRoutes(routes).flatMap((group) => group.routes)}
+      items={routes.toSorted(byName)}
       selected={selected}
       describe={(route) =>
         `${route.name}, ${lowerFirst(describeHandling(route, old))}`
