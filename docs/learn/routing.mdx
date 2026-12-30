@@ -27,6 +27,8 @@ The longest matching prefix wins, whatever the order in the file. A prefix match
 
 The gate removes the prefix before it forwards the request. The upstream sees `/42`, not `/users/42`. If it needs the original path, for example to build links, it can read the prefix from the [`X-Forwarded-Prefix` header](/reference/gate#headers-the-upstream-receives).
 
+If the `location` has a path, the gate puts it in front. With `location: "http://localhost:8081/api/users"`, the upstream gets `/api/users/42` for `/users/42`, and `/api/users` for `/users`. The reference has [more examples](/reference/gate#routes-location).
+
 ## The order of checks
 
 Every request goes through the same steps:

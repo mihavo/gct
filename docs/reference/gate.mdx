@@ -38,7 +38,7 @@ Text. Default: every address of the machine. The address the gate [listens on](/
 
 ### `server.port`
 
-Whole number, 1 to 65535. The port the gate [listens on](/learn/routing). Always set it: without it, the gate picks a random free port.
+Whole number, 1 to 65535. The port the gate [listens on](/learn/routing). Always set it: without it, the gate picks a random free port, and only the [`gate server is up`](#log-lines) line in the log names it.
 
 ### `server.enable_ssl`
 
@@ -111,6 +111,18 @@ A `/` at the end changes what matches:
 ### `routes.location`
 
 Absolute URL, such as `http://localhost:8081`. Required. Address of the [upstream](/learn/routing).
+
+The URL can have a path. The upstream gets that path, followed by what is left of the request's path after the [prefix](#routes-prefix), with one `/` between them. If nothing is left, the upstream gets the location's path as you wrote it, without an added `/`:
+
+| Prefix | Path in `location` | Request | Upstream gets |
+| --- | --- | --- | --- |
+| `/users` | `/api/users` | `/users` | `/api/users` |
+| `/users` | `/api/users` | `/users/` | `/api/users/` |
+| `/users` | `/api/users` | `/users/1` | `/api/users/1` |
+| `/users` | `/api/` | `/users` | `/api/` |
+| `/users` | none | `/users` | `/` |
+| `/users/` | `/api/users` | `/users/` | `/api/users` |
+| `/` | `/api` | `/` | `/api` |
 
 ### `routes.proxy_upstream_timeout`
 
@@ -245,6 +257,8 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 
 | Message | Meaning |
 | --- | --- |
+| `gate server is up` | Logged once per start, when every port of the gate is open. `address` is the address and port for clients. `status_address` is the one for the [status](#status), and is only there with a `status_server` block. `[::]` means every address of the machine. |
+| `gate server is down` | The gate has [stopped](#stopping) without an error |
 | `Request Details:` | One per request, with its ID, method, path, status and duration |
 | `bucket state` | The caller's address and remaining tokens, for each request the limiter counted. `allowed=false` means that the bucket was empty and the request got a `429`. |
 | `circuit breaker state changed` | A route's breaker changed, with the old and new state |

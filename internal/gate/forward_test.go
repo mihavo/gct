@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/mihavo/gct/internal/config"
@@ -193,5 +194,130 @@ func TestForward(t *testing.T) {
 				t.Errorf("GET %s upstream X-Request-Id is empty", tt.target)
 			}
 		})
+	}
+}
+
+func TestForwardJoinsTheLocationPath(t *testing.T) {
+	type seen struct {
+		uri, host string
+		header    http.Header
+	}
+	var got seen
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = seen{uri: r.RequestURI, host: r.Host, header: r.Header.Clone()}
+	}))
+	t.Cleanup(upstream.Close)
+
+	for _, tt := range []struct {
+		prefix, location, target, want string
+	}{
+		{"/users", "/api/users", "/users", "/api/users"},
+		{"/users", "/api/users", "/users/", "/api/users/"},
+		{"/users", "/api/users", "/users/1", "/api/users/1"},
+		{"/users", "/api/users", "/users/1/", "/api/users/1/"},
+		{"/users", "/api/", "/users", "/api/"},
+		{"/users", "/api/", "/users/", "/api/"},
+		{"/users", "/api/", "/users/1", "/api/1"},
+		{"/users", "", "/users", "/"},
+		{"/users", "", "/users/", "/"},
+		{"/users", "", "/users/1", "/1"},
+		{"/users", "/", "/users", "/"},
+		{"/users", "/", "/users/", "/"},
+		{"/users", "/", "/users/1", "/1"},
+		{"/users/", "/api/users", "/users/", "/api/users"},
+		{"/users/", "/api/users", "/users/1", "/api/users/1"},
+		{"/", "/api", "/", "/api"},
+		{"/", "/api", "/users", "/api/users"},
+		{"/users", "/api/users", "/users?a=b", "/api/users?a=b"},
+		{"/users", "/api/users?x=1", "/users", "/api/users?x=1"},
+		{"/users", "/api/users?x=1", "/users?a=b", "/api/users?x=1&a=b"},
+		{"/users", "/api/users?x=1", "/users/1?a=b", "/api/users/1?x=1&a=b"},
+		{"/users", "?x=1", "/users?a=b", "/?x=1&a=b"},
+		{"/users", "/api%2Fv1/users", "/users", "/api%2Fv1/users"},
+		{"/users", "/api%2Fv1/users", "/users/a%2Fb", "/api%2Fv1/users/a%2Fb"},
+		{"/users", "/api%2F", "/users", "/api%2F"},
+		{"/users", "/api/users", "/users/a%2Fb", "/api/users/a%2Fb"},
+		{"/users", "/api/users", "/users/%2F", "/api/users/%2F"},
+		{"/a b", "/api", "/a%20b", "/api"},
+		{"/a/b", "/api", "/a%2Fb", "/api"},
+	} {
+		t.Run(tt.prefix+" to "+tt.location+" for "+tt.target, func(t *testing.T) {
+			table, err := buildRoutingTable([]config.RoutesConfig{
+				{Name: "users", Prefix: tt.prefix, Location: upstream.URL + tt.location},
+			})
+			if err != nil {
+				t.Fatalf("building routing table: %v", err)
+			}
+			got = seen{}
+			rec := httptest.NewRecorder()
+
+			(&Handler{Routes: &table}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want 200", tt.target, rec.Code)
+			}
+			if got.uri != tt.want {
+				t.Errorf("GET %s upstream request = %q, want %q", tt.target, got.uri, tt.want)
+			}
+			if want := upstream.Listener.Addr().String(); got.host != want {
+				t.Errorf("GET %s upstream Host = %q, want %q", tt.target, got.host, want)
+			}
+			for header, want := range map[string]string{
+				"X-Forwarded-Prefix": tt.prefix,
+				"X-Forwarded-Host":   "example.com",
+				"X-Forwarded-Proto":  "http",
+				"X-Forwarded-For":    "192.0.2.1",
+			} {
+				if value := got.header.Get(header); value != want {
+					t.Errorf("GET %s upstream %s = %q, want %q", tt.target, header, value, want)
+				}
+			}
+		})
+	}
+}
+
+func TestForwardRequestsDoNotChangeTheRoutesLocation(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, r.RequestURI)
+	}))
+	t.Cleanup(upstream.Close)
+
+	location := upstream.URL + "/api%2Fv1/users?x=1"
+	table, err := buildRoutingTable([]config.RoutesConfig{
+		{Name: "users", Prefix: "/users", Location: location},
+		{Name: "people", Prefix: "/people", Location: location},
+	})
+	if err != nil {
+		t.Fatalf("building routing table: %v", err)
+	}
+	h := &Handler{Routes: &table}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 5 {
+				for _, tt := range []struct{ target, want string }{
+					{"/users?a=b", "/api%2Fv1/users?x=1&a=b"},
+					{"/people?c=d", "/api%2Fv1/users?x=1&c=d"},
+					{"/users/", "/api%2Fv1/users/?x=1"},
+					{"/users//1", "/api%2Fv1/users//1?x=1"},
+					{"/people/1/../2/.", "/api%2Fv1/users/1/../2/.?x=1"},
+					{"/users", "/api%2Fv1/users?x=1"},
+				} {
+					rec := httptest.NewRecorder()
+					h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.target, nil))
+					if rec.Code != http.StatusOK || rec.Body.String() != tt.want {
+						t.Errorf("GET %s = %d, upstream request %q, want 200 and %q", tt.target, rec.Code, rec.Body.String(), tt.want)
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+
+	for _, route := range table.routes {
+		if got := route.Upstream.String(); got != location {
+			t.Errorf("route %q location after the requests = %q, want %q", route.Name, got, location)
+		}
 	}
 }

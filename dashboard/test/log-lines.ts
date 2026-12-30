@@ -24,6 +24,13 @@ function logged(
 export const gateLines = [
   logged(
     "INFO",
+    "gate server is up",
+    ["address", "192.0.2.1:8080"],
+    ["status_address", "192.0.2.1:9092"]
+  ),
+  logged("INFO", "gate server is down"),
+  logged(
+    "INFO",
     "Request Details: ",
     ["RequestID", id],
     ["method", "GET"],

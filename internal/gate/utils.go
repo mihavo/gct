@@ -139,7 +139,12 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, config.Prefix)
 			pr.Out.URL.RawPath = strings.TrimPrefix(pr.In.URL.RawPath, config.Prefix)
+			nothingLeft := pr.Out.URL.Path == ""
 			pr.SetURL(upstream)
+			if nothingLeft && upstream.Path != "" {
+				pr.Out.URL.Path = upstream.Path
+				pr.Out.URL.RawPath = upstream.RawPath
+			}
 			pr.Out.Header.Set("X-Forwarded-Prefix", config.Prefix)
 
 			if requestUUID, ok := pr.In.Context().Value(RequestID{}).(uuid.UUID); ok {
