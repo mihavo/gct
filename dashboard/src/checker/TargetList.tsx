@@ -4,12 +4,12 @@ import { HealthFilters } from "@/checker/HealthFilters"
 import type { StateWithRows } from "@/checker/pageState"
 import { ResultBadge } from "@/checker/ResultBadge"
 import { StatusSquares } from "@/checker/StatusSquares"
+import { NoMatch, Toolbar } from "@/components/Filters"
 import { HealthShape } from "@/components/icons"
 import {
   RowButton,
   RowGroup,
   RowList,
-  useLostFocus,
   useRows,
   type Rows,
 } from "@/components/RowList"
@@ -56,7 +56,7 @@ export function TargetList({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col border-r">
-      <div className="flex min-h-[57px] shrink-0 flex-wrap items-center gap-x-5 gap-y-2.5 border-b px-4 py-[13px]">
+      <Toolbar>
         <StatusSquares
           targets={targets}
           selected={selected}
@@ -70,7 +70,7 @@ export function TargetList({
           old={old}
           onFilter={changeFilter}
         />
-      </div>
+      </Toolbar>
       <RowList label="Targets" rows={rows}>
         {groups.map((group) => (
           <RowGroup key={group.title} title={old ? group.oldTitle : group.title}>
@@ -86,41 +86,13 @@ export function TargetList({
         ))}
         {filter && targets.length > 0 && groups.length === 0 && (
           <NoMatch
-            filter={filter}
-            old={old}
+            text={old ? `No targets were ${filter}` : `No ${filter} targets`}
+            showAll="Show all targets"
             rows={rows}
             onShowAll={() => changeFilter(undefined)}
           />
         )}
       </RowList>
-    </div>
-  )
-}
-
-function NoMatch({
-  filter,
-  old,
-  rows,
-  onShowAll,
-}: {
-  filter: Health
-  old: boolean
-  rows: Rows
-  onShowAll: () => void
-}) {
-  return (
-    <div className="flex flex-col items-start gap-[3px] px-2 py-[22px]">
-      <p className="font-semibold">
-        {old ? `No targets were ${filter}` : `No ${filter} targets`}
-      </p>
-      <button
-        ref={useLostFocus(rows)}
-        type="button"
-        onClick={onShowAll}
-        className="min-h-7 rounded-sm font-medium text-ring"
-      >
-        Show all targets
-      </button>
     </div>
   )
 }

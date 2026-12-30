@@ -1,4 +1,5 @@
 import { formatLength } from "@/gate/durations"
+import { filterRoutes, type HandlingFilter } from "@/gate/filters"
 import { isForwarded } from "@/gate/groups"
 import type {
   Answer,
@@ -15,6 +16,12 @@ const reasons: Record<Reason, string> = {
   breaker_open: "breaker open",
 }
 
+export const filterWords: Record<HandlingFilter, string> = {
+  turned_away: "turned away",
+  testing: "testing",
+  forwarded: "forwarded",
+}
+
 const intervals: Record<number, string> = {
   1000: "second",
   60_000: "minute",
@@ -23,9 +30,7 @@ const intervals: Record<number, string> = {
 
 export function summarize(routes: Route[], old: boolean) {
   const total = routes.length
-  const turnedAway = routes.filter(
-    ({ handling }) => handling === "turned_away"
-  ).length
+  const turnedAway = filterRoutes(routes, "turned_away").length
   const be = (amount: number) =>
     amount === 1 ? (old ? "was" : "is") : old ? "were" : "are"
 
@@ -39,6 +44,15 @@ export function summarize(routes: Route[], old: boolean) {
     return `${total === 1 ? "1 route" : `All ${total} routes`} ${be(total)} forwarding requests`
   }
   return `No routes ${be(0)} turning requests away`
+}
+
+export function describeNoMatch(filter: HandlingFilter, old: boolean) {
+  const doing = {
+    turned_away: "turning requests away",
+    testing: "testing",
+    forwarded: "forwarding requests",
+  }[filter]
+  return `No routes ${old ? "were" : "are"} ${doing}`
 }
 
 export function describeHandling(

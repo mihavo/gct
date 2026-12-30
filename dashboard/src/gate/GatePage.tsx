@@ -1,6 +1,8 @@
+import { useState } from "react"
 import { BannerStrip } from "@/components/BannerStrip"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
 import { Badge } from "@/components/ui/badge"
+import type { HandlingFilter } from "@/gate/filters"
 import { groupRoutes } from "@/gate/groups"
 import { WarningIcon } from "@/gate/icons"
 import {
@@ -21,6 +23,7 @@ import { useSelection } from "@/useSelection"
 
 export function GatePage({ opened }: PageProps) {
   const state = pageState(useAnswers(fetchRoutes, afterHiding))
+  const [filter, setFilter] = useState<HandlingFilter>()
   const now = useNow(state.name === "current")
   const rows = "old" in state ? state : undefined
   const routes = rows?.received.answer.routes ?? []
@@ -62,16 +65,17 @@ export function GatePage({ opened }: PageProps) {
         <NothingToShow>No routes to show</NothingToShow>
       )}
       {rows && (
-        <div className="flex min-h-0 flex-1">
-          <RouteList
-            routes={routes}
-            stateName={rows.name}
-            selected={selected}
-            onSelect={select}
-            checker={rows.received.answer.checker}
-            old={rows.old}
-            timeLeft={timeLeftNow}
-          />
+        <RouteList
+          routes={routes}
+          stateName={rows.name}
+          filter={filter}
+          onFilter={setFilter}
+          selected={selected}
+          onSelect={select}
+          checker={rows.received.answer.checker}
+          old={rows.old}
+          timeLeft={timeLeftNow}
+        >
           <div className="w-2/5 min-w-[460px] shrink-0 overflow-y-auto border-l">
             {selected && (
               <RouteDetails
@@ -83,7 +87,7 @@ export function GatePage({ opened }: PageProps) {
               />
             )}
           </div>
-        </div>
+        </RouteList>
       )}
     </PagePanel>
   )
