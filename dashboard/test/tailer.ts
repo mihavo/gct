@@ -61,6 +61,15 @@ export const restarted = "The tailer was restarted, lines may be missing"
 
 export const failure = () => new Response("", { status: 500 })
 
+export function createDice(seed: number) {
+  let state = seed
+  return (sides: number) => {
+    state = (Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0
+    const mixed = Math.imul(state ^ (state >>> 13), 0x297a2d39)
+    return ((mixed ^ (mixed >>> 16)) >>> 0) % sides
+  }
+}
+
 type Answers = {
   tailer: (request: Request) => Response | Promise<Response>
   checker: () => Response
@@ -134,6 +143,18 @@ export function rows() {
   return [...(list()?.querySelectorAll("li") ?? [])].map(
     ({ textContent }) => textContent
   )
+}
+
+export function rowElements() {
+  return [...(list()?.querySelectorAll("li") ?? [])]
+}
+
+export function asOnScreen(node: Node): string {
+  if (!(node instanceof Element)) {
+    return node.textContent ?? ""
+  }
+  const parts = [...node.childNodes].map(asOnScreen)
+  return (node.getAttribute("dir") === "rtl" ? parts.reverse() : parts).join("")
 }
 
 export function readState() {
