@@ -464,8 +464,12 @@ func TestComposeConnectsTheDashboardToEveryProgram(t *testing.T) {
 			if got := compose.Services["dashboard"].Environment[program.variable]; got != want {
 				t.Errorf("%s = %q, want %q", program.variable, got, want)
 			}
-			if got := compose.Services[program.service].Ports; !slices.Equal(got, program.published) {
-				t.Errorf("it publishes ports %v, want %v", got, program.published)
+			service, ok := compose.Services[program.service]
+			if !ok {
+				t.Fatal("compose.yaml has no such service")
+			}
+			if !slices.Equal(service.Ports, program.published) {
+				t.Errorf("it publishes ports %v, want %v", service.Ports, program.published)
 			}
 		})
 	}
