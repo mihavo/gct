@@ -12,3 +12,17 @@ export function LostIcon() {
     </svg>
   )
 }
+
+export function OpenIcon({ isOpen }: { isOpen: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-3.5 shrink-0 fill-none stroke-current stroke-[1.6]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={isOpen ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} />
+    </svg>
+  )
+}

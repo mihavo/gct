@@ -11,7 +11,7 @@ The Tailer page of the [dashboard](/dashboard) shows the latest lines of all the
 
 ## Read the page
 
-Each line is one row. The newest line is at the bottom. From left to right, a row shows:
+Each line is one row, except for the [rounds of the checker](#rounds-of-the-checker). The newest row is at the bottom. From left to right, a row shows:
 
 | Part | What it is |
 | --- | --- |
@@ -24,9 +24,9 @@ Each line is one row. The newest line is at the bottom. From left to right, a ro
 
 The times are the programs' own, and the lines don't say which time zone they are in. If the gate writes UTC and the checker your local time, two rows from the same moment can look hours apart. The order of the rows is the one the tailer read the lines in, so the times can also jump a little.
 
-Nothing in a line is left out. A line that isn't in this form, such as the checker's table, is shown as it was written, and its place for the date and time is empty. Other levels, such as DEBUG, are shown as written too, but without a box or a color.
+Nothing in a line is left out. A line that isn't in this form is shown as it was written, and its place for the date and time is empty. Other levels, such as DEBUG, are shown as written too, but without a box or a color.
 
-If you copy a row or search with your browser, the text is in the order the program wrote it. The gate writes the request ID before the other fields, so search for the ID or for the other fields, not for both together as you see them.
+If you copy a row or search with your browser, the text is in the order the program wrote it. The gate writes the request ID before the other fields, so search for the ID or for the other fields, not for both together as you see them. Your browser finds the lines of a round only while the round is open.
 
 The page opens with the lines from before, up to the newest 2,000 of all sources together, and then adds new ones as they arrive. It keeps the newest 2,000, and older ones drop off at the top.
 
@@ -35,6 +35,25 @@ The list follows the newest line. If you scroll up it stops following, and it go
 A line that is wider than the window isn't cut off. The whole list scrolls sideways. The tailer itself cuts a text over 16 KB, and that row then says "Cut at 16 KB".
 
 The header says how many sources the tailer follows and how long ago it read the last line. That age comes from the tailer's clock, so it is right even when the clock of your computer is wrong.
+
+## Rounds of the checker
+
+In every round, the checker writes a [table](/reference/checker#results) with one line for each target. The page shows the whole round as one row. Click the row to open it and see the table, and click again to close it. With the keyboard, go to the row with Tab and press Enter or Space.
+
+| The row says | Meaning |
+| --- | --- |
+| round at 16:02:06, 3 of 6 not ok | Three of the six targets had another [result](/reference/checker#results) than `OK` |
+| round at 16:02:06, all 6 ok | Every target's result was `OK`. With a single target it says "1 of 1 ok". |
+| round at 16:02:06, no results | The checker wrote a table without targets |
+| round at 16:02:06 | The end of the table hasn't arrived yet, or it never came |
+
+An open round shows every line as the checker wrote it, also the first one with the date. It stays open when new lines arrive.
+
+The row stands where the round's first line arrived. Lines of other sources that arrive in the middle of a round get their own rows below it, and so do the checker's log lines.
+
+A round without an end stops growing when the next round of the same source begins, when lines are missing, or when the tailer was restarted. If the page doesn't have the beginning of a table, the rest of it is shown as normal lines.
+
+The page recognizes a round by its text, so the source can have any name in the tailer's config.
 
 ## When no lines arrive
 
@@ -65,7 +84,7 @@ A dashed row says that lines are missing, or may be, at that place.
 
 An interruption that lost nothing leaves no dashed row.
 
-The page keeps the newest 2,000 lines, and a dashed row doesn't count as one. The row drops off together with the line below it. If the page missed more lines than the tailer keeps, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
+The page keeps the newest 2,000 lines. A round counts with all its lines and drops off as a whole, so there can be a few less. A dashed row doesn't count as one. It drops off together with the row below it. If the page missed more lines than the tailer keeps, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
 
 ## Next
 

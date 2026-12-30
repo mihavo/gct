@@ -49,7 +49,7 @@ describe("a row", () => {
   test("has the whole text of every real line as written", async () => {
     const texts = [
       ...[...gateLines, ...otherLines].map(({ text }) => text),
-      ...checkerTable,
+      ...checkerTable.slice(1),
     ]
     await show(...texts)
     expect(rows()).toEqual(texts.map((text) => `gate ${text}`))
