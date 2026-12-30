@@ -163,11 +163,18 @@ func getHealth(t *testing.T, addr string) (map[string]string, error) {
 	return got, nil
 }
 
+func allStacks() string {
+	for size := 64 << 10; ; size *= 2 {
+		buf := make([]byte, size)
+		if n := runtime.Stack(buf, true); n < size {
+			return string(buf[:n])
+		}
+	}
+}
+
 func goroutinesMatching(parts ...string) []string {
-	buf := make([]byte, 4<<20)
-	buf = buf[:runtime.Stack(buf, true)]
 	var matching []string
-	for i, stack := range strings.Split(string(buf), "\n\n") {
+	for i, stack := range strings.Split(allStacks(), "\n\n") {
 		if i == 0 {
 			continue
 		}
