@@ -1,5 +1,5 @@
 ---
-title: "Rotate the logs of the gate and the checker"
+title: "Rotate the logs of the gate, the checker and the issuer"
 description: "Start a new log file without losing lines from the tailer's stream."
 sidebarTitle: "Rotate the logs"
 ---
@@ -19,4 +19,4 @@ At the end of this guide a program writes to a new log file, and the [tailer](/l
   </Step>
 </Steps>
 
-Clients can't reach the gate while it restarts. Rotate its log at a quiet time.
+Clients can't reach the gate while it restarts, and can't get tokens while the issuer does. Rotate their logs at a quiet time.

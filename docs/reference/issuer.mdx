@@ -36,7 +36,11 @@ Path of the config file. Default `./configs/issuer.yml`.
 
 Directory of the [signing keys](/learn/tokens#signing-keys). Default `./keys`. The issuer reads every `.pem` file in it. Each file holds one P-256 private key and is named after the key's ID.
 
-The issuer has no `LOG_FILE`. It always logs to the terminal.
+### `LOG_FILE`
+
+File to append the log of `issuer serve` to. Without it, the log goes to the terminal. The issuer creates the file, but not its directory. See [log streams](/learn/log-streams).
+
+`issuer keygen` and `issuer healthcheck` ignore it and always print to the terminal.
 
 ## Settings
 
@@ -50,6 +54,10 @@ Text. Required. The address the issuer listens on. See [tokens](/learn/tokens).
 
 Whole number, 1 to 65535. Required. The port the issuer listens on. See [tokens](/learn/tokens).
 
+### `server.enable_ssl`
+
+`true` or `false`. Default `false`. With `true`, `issuer serve` doesn't start, because the issuer serves plain HTTP only. TLS belongs in a proxy in front of it, as in the [setup guide](/guides/deploy).
+
 ### `server.health_probe_timeout`
 
 Duration. How long [`issuer healthcheck`](#issuer-healthcheck) waits. Without it, that command always fails.
@@ -61,10 +69,6 @@ Whole number of minutes, at least 1. Required. How old a signing key's file must
 <Warning>
   Despite its name, this setting doesn't change how long a token lasts. That is always 10 minutes.
 </Warning>
-
-### Settings with no effect
-
-The issuer reads `server.enable_ssl`, but does nothing with it. It always serves plain HTTP.
 
 ## Endpoints
 

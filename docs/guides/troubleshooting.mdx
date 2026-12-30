@@ -115,6 +115,7 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 
 | Message | Fix |
 | --- | --- |
+| `server.enable_ssl is true` | Set [`server.enable_ssl`](/reference/issuer#server-enable_ssl) to `false`. The issuer serves plain HTTP only, so put a [proxy with TLS](/guides/deploy) in front of it. |
 | `no listen address provided` | Set [`server.listen_address`](/reference/issuer#server-listen_address) |
 | `invalid port` | Set [`server.port`](/reference/issuer#server-port) to a number from 1 to 65535 |
 | `invalid token expiration delay` | Set [`token_expiration_delay_minutes`](/reference/issuer#token_expiration_delay_minutes) to at least 1 |
