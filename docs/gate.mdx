@@ -38,7 +38,7 @@ REDIS_ADDR=localhost:6379 REDIS_PASSWORD= REDIS_DB=0 \
   go run ./cmd/gate
 ```
 
-The log says `gate server is up` with the gate's address once it takes requests. If the gate doesn't start, the error at the end of the output says why.
+The log says `gate server is up` with the gate's address once it takes requests. If the gate doesn't start, the error at the end of the log says why. The log is in the terminal, or in the file that you set in [`LOG_FILE`](/reference/gate#log_file).
 
 <Warning>
   The gate serves plain HTTP. Put a TLS proxy in front of it if clients reach it over a network you don't trust. The [setup guide](/guides/deploy) does this.
