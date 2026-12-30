@@ -747,6 +747,10 @@ func TestParallelRequestsDoNotShareASwitch(t *testing.T) {
 	}
 	const rounds = 8
 	attempts := make([]atomic.Int64, len(kinds)*rounds)
+	answered := make([]chan struct{}, len(attempts))
+	for i := range answered {
+		answered[i] = make(chan struct{})
+	}
 
 	h, table := newBreakerGate(t, config.RoutesConfig{Name: "r", Prefix: "/r", Location: "http://upstream.test", ProxyRetryBaseDelay: time.Microsecond, ProxyBreakerFailureThreshold: 1000})
 	var late sync.WaitGroup
@@ -772,7 +776,9 @@ func TestParallelRequestsDoNotShareASwitch(t *testing.T) {
 					}
 				}
 			}()
-			runtime.Gosched()
+			if kind.fails != nil && kind.log == errBroken.Error() {
+				<-answered[i]
+			}
 			got1xx(http.StatusSwitchingProtocols, nil)
 		})
 		<-done
@@ -798,6 +804,7 @@ func TestParallelRequestsDoNotShareASwitch(t *testing.T) {
 			kind := kinds[i%len(kinds)]
 			w := &informationalWriter{header: http.Header{}}
 			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/r/%d", i), nil).WithContext(parent))
+			close(answered[i])
 			wantEarly := slices.DeleteFunc(slices.Clone(kind.early), func(code int) bool { return code == 101 })
 			if w.code != kind.want || !slices.Equal(w.early, wantEarly) {
 				t.Errorf("request %d (%s) got %v then %d, want %v then %d", i, kind.name, w.early, w.code, wantEarly, kind.want)
