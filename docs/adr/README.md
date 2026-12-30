@@ -197,6 +197,7 @@ The health checker: workers, scheduling, results and output.
 | 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 | 0252 | [The checker waits two seconds for its last table](0252-the-checker-waits-two-seconds-for-its-last-table.md) | Accepted | 2026-12-30 |
+| 0258 | [The checker refuses control characters in target names](0258-the-checker-refuses-control-characters-in-target-names.md) | Accepted | 2026-12-30 |
 
 ## tailer
 
