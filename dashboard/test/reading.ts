@@ -101,9 +101,9 @@ export function filterButtons() {
 
 export function squareButtons() {
   return Array.from(
-    document.querySelectorAll<HTMLButtonElement>(
-      "main [aria-hidden='true'] > button"
-    )
+    screen
+      .getByRole("main")
+      .querySelectorAll<HTMLButtonElement>("[aria-hidden='true'] > button")
   )
 }
 
