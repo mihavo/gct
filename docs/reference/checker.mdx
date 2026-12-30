@@ -46,7 +46,7 @@ List. At least one [target](/learn/checking) is required.
 
 ### `targets.name`
 
-Text. Required and unique. Name of the [target](/learn/checking) in the table and in the answers of the [endpoints](#endpoints).
+Text. Required and unique. Name of the [target](/learn/checking) in the table and in the answers of the [endpoints](#endpoints). It can have spaces and letters of any language, but no control characters, such as a line break, a tab or an escape character. It must also be valid UTF-8, which only a `!!binary` value can break.
 
 ### `targets.url`
 
@@ -91,6 +91,8 @@ users    200     200       OK           812µs
 | `INVALID` | The target's `url` can't be parsed |
 | `ERROR` | Any other failure, such as a `url` without `http://` or `https://` |
 | `PENDING` | No target probe has finished yet |
+
+Each target has one line in the table. A control character in an error, such as a line break, shows as a space. Bytes that aren't valid UTF-8 show as the replacement character `�`.
 
 The table and the log hide the password in a target's `url`. Everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query, unless you write the `@` as `%40`. If the port isn't a number, or if it's empty and more text follows, everything after the `:` is hidden as well, because it can be the start of a password that YAML cut off: `http://localhost:808O/api` and `http://localhost:/api` become `http://localhost:***`. If the cause of an error could show a part of the hidden text, the row leaves it out and says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
 

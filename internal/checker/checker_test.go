@@ -104,6 +104,9 @@ func TestNewCheckerValidation(t *testing.T) {
 			c.Targets = append(c.Targets, Target{Name: "b", URL: "http://localhost/c", ExpectedStatus: 200})
 		}, `duplicate target name "b"`},
 		{"same URL twice", func(c *config.CheckerConfig) { c.Targets[1].URL = c.Targets[0].URL }, ""},
+		{"name that isn't valid UTF-8", func(c *config.CheckerConfig) { c.Targets[1].Name = "b\xffc" }, `target 2: name "b\xffc" must be valid utf-8`},
+		{"name with a character that is cut off", func(c *config.CheckerConfig) { c.Targets[0].Name = "a\xe2\x82" }, `target 1: name "a\xe2\x82" must be valid utf-8`},
+		{"name with the replacement character", func(c *config.CheckerConfig) { c.Targets[1].Name = "b\ufffd" }, ""},
 		{"first target without a name", func(c *config.CheckerConfig) { c.Targets[0].Name = "" }, "target 1: name must not be empty"},
 		{"middle target without a name", func(c *config.CheckerConfig) {
 			c.Targets = append(c.Targets, Target{Name: "c", URL: "http://localhost/c", ExpectedStatus: 200})
@@ -185,6 +188,16 @@ func TestNamesFromAConfigFile(t *testing.T) {
 		{"empty list item", "", missing},
 		{"tilde in quotes", "{name: \"~\", url: 'http://localhost/b'}", ""},
 		{"zero", "{name: 0, url: 'http://localhost/b'}", ""},
+		{"line break", "{name: \"b\\nc\", url: 'http://localhost/b'}", `target 2: name "b\nc" must not contain control characters`},
+		{"line break at the end of block text", "\n    name: |\n      b\n    url: 'http://localhost/b'", `target 2: name "b\n" must not contain control characters`},
+		{"tab", "{name: \"b\\tc\", url: 'http://localhost/b'}", `target 2: name "b\tc" must not contain control characters`},
+		{"escape character", "{name: \"b\\e[31m\", url: 'http://localhost/b'}", `target 2: name "b\x1b[31m" must not contain control characters`},
+		{"delete character", "{name: \"b\\x7f\", url: 'http://localhost/b'}", `target 2: name "b\x7f" must not contain control characters`},
+		{"control character above ASCII", "{name: \"b\\u0085c\", url: 'http://localhost/b'}", `target 2: name "b\u0085c" must not contain control characters`},
+		{"binary value that isn't valid UTF-8", "{name: !!binary /w==, url: 'http://localhost/b'}", `target 2: name "\xff" must be valid UTF-8`},
+		{"binary value that is valid UTF-8", "{name: !!binary Yg==, url: 'http://localhost/b'}", ""},
+		{"spaces", "{name: 'b and c', url: 'http://localhost/b'}", ""},
+		{"letters of other languages", "{name: 'πληρωμές 支払い é', url: 'http://localhost/b'}", ""},
 	}
 
 	for _, tt := range tests {

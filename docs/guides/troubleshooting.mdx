@@ -130,6 +130,8 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `interval must be positive`, `timeout must be positive` | Set [`interval`](/reference/checker#interval) and [`timeout`](/reference/checker#timeout) |
 | `duplicate target name` | Give each target its own name |
 | `name must not be empty` | Add a [`name`](/reference/checker#targets-name) to the target with the number in the message. The first target in the list is number 1. |
+| `must not contain control characters` | Remove line breaks, tabs and other control characters from the [`name`](/reference/checker#targets-name) in the message, which shows them as codes such as `\n`. A name written with `name: \|` ends with a line break, so write it on the same line as `name:`. |
+| `must be valid UTF-8` | Write the [`name`](/reference/checker#targets-name) in the message as plain text instead of a `!!binary` value |
 
 ### Tailer
 

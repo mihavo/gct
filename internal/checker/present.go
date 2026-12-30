@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
 )
 
 func (o Outcome) String() string {
@@ -109,7 +110,7 @@ func presentResults(w io.Writer, results []Result, now time.Time, color bool) er
 		}
 		detail := ""
 		if r.errorData != nil {
-			detail = r.errorData.Error()
+			detail = oneLine(r.errorData.Error())
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\t%s\t%s\n",
 			r.targetName, status, r.expectedStatus, r.outcome,
@@ -137,6 +138,15 @@ func presentResults(w io.Writer, results []Result, now time.Time, color bool) er
 	}
 	_, err := fmt.Fprintln(w, paint(summaryColor, summary))
 	return err
+}
+
+func oneLine(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, text)
 }
 
 type tableWriter struct {
