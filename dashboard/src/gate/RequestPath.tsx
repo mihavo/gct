@@ -25,7 +25,7 @@ const lineColors: Record<StepLook, string> = {
   passed: "border-healthy",
   stopped: "border-control",
   testing: "border-unknown",
-  ready: "border-control",
+  ready: "border-unknown",
   "not reached": "border-control",
 }
 
@@ -80,7 +80,7 @@ export function RequestPath({ steps, old }: { steps: Step[]; old: boolean }) {
 }
 
 function goesOn(look: StepLook) {
-  return look === "neutral" || look === "passed" || look === "testing"
+  return look !== "stopped" && look !== "not reached"
 }
 
 function isCalm(look: StepLook) {

@@ -91,7 +91,7 @@ Five steps show the order in which the gate looks at a request, and how far it g
 | Route | The route's prefix |
 | Health | The route's [health](#health). Only "unhealthy" stops requests. They pass with "unknown", "no target" and "not used". |
 | Breaker | "closed", "open", "half-open" or "ready to test" |
-| Upstream | Whether requests get there. While the route is testing, it says "one request". |
+| Upstream | Whether requests get there. It says "one request" while the route is testing, and "next request" when it is ready to test. |
 
 | Shape | Meaning |
 | --- | --- |

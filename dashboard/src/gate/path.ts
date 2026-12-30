@@ -67,7 +67,7 @@ export function requestPath(
       case "testing":
         return { look: "testing", shown: "one request" }
       case "ready_to_test":
-        return { ...notReached, spoken: `${notReached.spoken} yet` }
+        return { look: "ready", shown: "next request" }
       case "forwarded":
         return { look: "passed", spoken: old ? "was reached" : "reached" }
     }
