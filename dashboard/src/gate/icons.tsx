@@ -28,6 +28,36 @@ export function HandlingIcon({ handling }: { handling: Route["handling"] }) {
   )
 }
 
+const handlingMarks: Record<Route["handling"], ReactNode> = {
+  forwarded: null,
+  turned_away: <path d="M3 11 11 3" strokeWidth="2.6" />,
+  testing: <path d="M7 7h0" strokeWidth="5" />,
+  ready_to_test: (
+    <path d="M4 2.5 11 7l-7 4.5z" className="fill-current" strokeWidth="1.4" />
+  ),
+}
+
+export function HandlingMark({ handling }: { handling: Route["handling"] }) {
+  return (
+    <svg
+      viewBox="0 0 14 14"
+      className="size-2 fill-none stroke-current"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {handlingMarks[handling]}
+    </svg>
+  )
+}
+
+export function handlingColor(handling: Route["handling"], old: boolean) {
+  if (old || handling === "forwarded") {
+    return "text-muted-foreground"
+  }
+  return handling === "turned_away" ? "text-destructive-text" : "text-unknown"
+}
+
 export function CheckIcon() {
   return (
     <svg

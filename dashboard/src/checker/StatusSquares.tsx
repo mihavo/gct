@@ -1,9 +1,8 @@
 import { notProbedYet } from "@/checker/groups"
 import { HealthMark } from "@/components/icons"
+import { Squares } from "@/components/Squares"
 import { byName } from "@/names"
 import type { Health, Target } from "@/targets"
-
-const mostColumns = 32
 
 type StatusSquaresProps = {
   targets: Target[]
@@ -21,39 +20,20 @@ export function StatusSquares({
   onPick,
 }: StatusSquaresProps) {
   return (
-    <div
-      aria-hidden="true"
-      className="grid shrink-0 auto-cols-[12px] grid-flow-col gap-[3px]"
-      style={{ gridTemplateRows: `repeat(${rowsFor(targets.length)}, 12px)` }}
-    >
-      {targets.toSorted(byName).map((target) => {
-        const { name, health } = target
-        const outline =
-          target === selected
-            ? "outline-[1.5px] outline-foreground"
-            : "outline-control hover:outline-[1.5px]"
-        const faded = filter && health !== filter ? "opacity-[0.18]" : ""
-        return (
-          <button
-            key={name}
-            type="button"
-            tabIndex={-1}
-            title={`${name}, ${old ? `was ${health}` : health}`}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onPick(name)}
-            className={`flex items-center justify-center rounded-[2.5px] outline-offset-1 ${look(target, old)} ${outline} ${faded}`}
-          >
-            {!notProbedYet(target) && <HealthMark health={health} />}
-          </button>
-        )
-      })}
-    </div>
+    <Squares
+      items={targets.toSorted(byName)}
+      selected={selected}
+      describe={({ name, health }) =>
+        `${name}, ${old ? `was ${health}` : health}`
+      }
+      look={(target) => look(target, old)}
+      mark={(target) =>
+        !notProbedYet(target) && <HealthMark health={target.health} />
+      }
+      isFaded={({ health }) => filter !== undefined && health !== filter}
+      onPick={onPick}
+    />
   )
-}
-
-function rowsFor(count: number) {
-  const rows = count <= 12 ? 2 : count <= 40 ? 3 : 4
-  return Math.min(count, Math.max(rows, Math.ceil(count / mostColumns)))
 }
 
 function look(target: Target, old: boolean) {

@@ -17,7 +17,7 @@ The header says how many routes are turning requests away. It is red only when t
 | No routes are turning requests away | None is turned away, but at least one is testing or ready to test |
 | All 6 routes are forwarding requests | No route is turned away, testing or ready to test |
 
-A route that is testing lets one request through and answers the others with `503`. The header doesn't count it, but the list shows it.
+A route that is testing lets one request through and answers the others with `503`. The header doesn't count it, but the [squares, the filters](#squares-and-filters) and the list show it.
 
 The page is about routes. A single request can still be refused because of its token or the [rate limit](/learn/rate-limiting), and the page doesn't show that.
 
@@ -28,6 +28,23 @@ On the right the header says how long ago the last answer from the gate arrived.
 A yellow strip under the header says "No recent health from the checker. Requests are forwarded" when the gate has a checker but no recent answer from it. The health of every route is then unknown, so no route is turned away for its health, even if its upstream is down. An open breaker still turns requests away.
 
 A gate that runs without a checker shows no strip, and a route without a target doesn't cause one. The strip is the page's only warning. It doesn't warn when the gate can't reach Redis or the issuer.
+
+## Squares and filters
+
+Each route has one small square above the list. The squares are sorted by name and fill column by column, so a route keeps its place when its handling changes.
+
+| Square | Route |
+| --- | --- |
+| Red with a slash | Turned away |
+| Yellow with a dot | Testing |
+| Yellow with a triangle | Ready to test |
+| Green | Forwarded |
+
+Point at a square to see the route's name and what the gate does with its next request, such as "orders, turned away: unhealthy". Click a square to select its route. The keyboard skips the squares, because the list offers the same.
+
+The filters next to the squares show only the routes that are turned away, testing or forwarded. A route that is ready to test counts as testing. The counts are always of all routes, so the three add up to All. Click the active filter again, or All, to see every route.
+
+A filter changes only the list. The squares of the other routes fade, and the selected route stays selected, with its details open, even when the filter hides it. When a route's handling changes, it enters or leaves the filtered list by itself. If no route is left, the filter stays on, and the list says so, such as "No routes are testing", and offers "Show all routes".
 
 ## The list
 
@@ -71,11 +88,13 @@ An unhealthy route is turned away whatever its breaker says. The requests turned
 
 ## Select a route
 
-When the page opens, the first route in the list is selected. Click a row to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. The selected route stays selected when it moves to the other group. If it's removed from the gate's config, the page selects the first route again.
+When the page opens, the first route in the list is selected. Click a row or a square to select another one. With the keyboard, press Tab until a row has the focus, then use the up and down arrow keys, Home and End. If a filter hides the selected route, the focus goes to a row that isn't selected yet. Press Enter to select it.
 
-`/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address.
+The selected route stays selected when it moves to the other group or a filter hides it. If it's removed from the gate's config, the page selects the first route again.
 
-When you come back from another page, your selection is as you left it. A reload forgets it.
+`/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address. A name in the address doesn't change the filter, so the filter can hide the row of the selected route.
+
+When you come back from another page, your selection and filter are as you left them. A reload forgets both.
 
 ## Details of a route
 
@@ -125,6 +144,8 @@ The upstream's address isn't shown, because the gate doesn't include it in its s
 ## Old data
 
 The page never shows old data as if it were current. When it is old, all shapes and labels are grey, and the words are in the past, such as "Was turned away" and "was healthy". The header then says when the last answer was given, by the gate's clock and in your browser's time zone.
+
+The squares are then grey outlines. They keep their slash, dot or triangle, and those of forwarded routes are empty. The filters keep their words and the counts of the last answer, and only their shapes turn grey.
 
 A breaker that was open shows when it opened, such as "was open, opened at 14:01:55", and no time left. The details of the selected route are grey and in the past too. The strip for the checker isn't shown, because the page doesn't know whether the gate has recent health again.
 
