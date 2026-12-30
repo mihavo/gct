@@ -1,4 +1,5 @@
 import { createMessageReader, type Message } from "@/tailer/messages"
+import { takeApart, type Parts } from "@/tailer/parts"
 
 const utcTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
@@ -7,6 +8,7 @@ export type Line = {
   source: string
   readAt: number
   text: string
+  parts: Parts
   cut: boolean
 }
 
@@ -77,6 +79,7 @@ export function readEvent(message: Message): TailerEvent | undefined {
           source,
           readAt: Date.parse(read_at),
           text,
+          parts: takeApart(text),
           cut: cut === true,
         },
       }

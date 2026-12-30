@@ -11,7 +11,22 @@ The Tailer page of the [dashboard](/dashboard) shows the latest lines of all the
 
 ## Read the page
 
-Each line is one row, with its source in front and its text as the program wrote it. The newest line is at the bottom. The order is the one the tailer read the lines in, so the times inside the lines can jump a little.
+Each line is one row. The newest line is at the bottom. From left to right, a row shows:
+
+| Part | What it is |
+| --- | --- |
+| Source | The name of the log file in the [tailer's config](/reference/tailer) |
+| Date and time | As the program wrote them |
+| Level | INFO, WARN or ERROR. WARN and ERROR are in a box, and their rows have a color. |
+| Message | What happened. The [gate's messages](/reference/gate#log-lines) are explained in its reference. |
+| Fields | The details, such as `route=orders`, with the name in gray. A value in quotes is shown with its quotes and backslashes. |
+| Request ID | `RequestID` is always the last field in the row, because it is long |
+
+The times are the programs' own, and the lines don't say which time zone they are in. If the gate writes UTC and the checker your local time, two rows from the same moment can look hours apart. The order of the rows is the one the tailer read the lines in, so the times can also jump a little.
+
+Nothing in a line is left out. A line that isn't in this form, such as the checker's table, is shown as it was written, and its place for the date and time is empty. Other levels, such as DEBUG, are shown as written too, but without a box or a color.
+
+If you copy a row or search with your browser, the text is in the order the program wrote it. The gate writes the request ID before the other fields, so search for the ID or for the other fields, not for both together as you see them.
 
 The page opens with the lines from before, up to the newest 2,000 of all sources together, and then adds new ones as they arrive. It keeps the newest 2,000, and older ones drop off at the top.
 
