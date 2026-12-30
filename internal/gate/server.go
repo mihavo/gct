@@ -8,10 +8,13 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -188,7 +191,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		appjson.WriteError(w, "service unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	route.Proxy.ServeHTTP(w, r)
+	route.Proxy.ServeHTTP(w, withoutUpgrade(r))
+}
+
+func withoutUpgrade(r *http.Request) *http.Request {
+	if _, ok := r.Header["Upgrade"]; !ok {
+		return r
+	}
+	plain := r.WithContext(r.Context())
+	plain.Header = r.Header.Clone()
+	plain.Header.Del("Upgrade")
+	return plain
 }
 
 func (rw *ResponseWriterWithCode) WriteHeader(statusCode int) {
@@ -205,6 +218,7 @@ func (rw *ResponseWriterWithCode) Flush() {
 }
 
 func (rt *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	switched := refuseSwitchingProtocols(r)
 	attempts := 0
 	delay := rt.baseDelay
 	for {
@@ -212,6 +226,9 @@ func (rt *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		res, err := rt.transport.RoundTrip(r)
 		if err == nil {
 			return res, nil
+		}
+		if switched.Load() {
+			return nil, errSwitchingProtocols
 		}
 		if !isRequestRetriable(r, err) {
 			return res, err
@@ -228,6 +245,23 @@ func (rt *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		delay *= 2
 	}
+}
+
+func refuseSwitchingProtocols(r *http.Request) *atomic.Bool {
+	switched := &atomic.Bool{}
+	trace := httptrace.ContextClientTrace(r.Context())
+	if trace == nil || trace.Got1xxResponse == nil {
+		return switched
+	}
+	forward := trace.Got1xxResponse
+	trace.Got1xxResponse = func(code int, header textproto.MIMEHeader) error {
+		if code == http.StatusSwitchingProtocols {
+			switched.Store(true)
+			return errSwitchingProtocols
+		}
+		return forward(code, header)
+	}
+	return switched
 }
 
 func isRequestRetriable(r *http.Request, errReceived error) bool {

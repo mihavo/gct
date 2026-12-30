@@ -145,7 +145,7 @@ The gate's own errors have a JSON body with one `error` field:
 | `429` | `Too many requests, try again later` | The caller's bucket is empty |
 | `429` | `Too many retries for rate limiting` | Too many requests from one caller arrived [at the same moment](/learn/rate-limiting#simultaneous-requests) |
 | `500` | `unexpected error` or `error in request: ...` | Something went wrong inside the gate |
-| `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, the connection broke, or its TLS certificate isn't trusted |
+| `502` | `service unavailable` | The upstream refused the connection, its name doesn't resolve, the connection broke, its TLS certificate isn't trusted, or it answered `101` to [switch protocols](/learn/routing#protocol-upgrades) |
 | `503` | `service unavailable` | The [breaker](/learn/retries-and-breaker#the-breaker) is open, or its breaker probe is still running |
 | `503` | `service unavailable` | The checker reports the route's target as [unhealthy](/learn/checking#health-in-the-gate) |
 | `504` | `upstream timed out` | Connecting took too long, or the response headers didn't arrive in time |
@@ -230,7 +230,7 @@ The answer has no upstream addresses and no addresses of callers.
 | `X-Forwarded-Host` | Host the caller asked for |
 | `X-Forwarded-Proto` | Always `http`, because the gate serves plain HTTP |
 
-The gate sets these itself and replaces what the client or a proxy sent. It removes `Authorization` and `X-API-Key`.
+The gate sets these itself and replaces what the client or a proxy sent. It removes `Authorization`, `X-API-Key` and [`Upgrade`](/learn/routing#protocol-upgrades).
 
 ## Log lines
 
@@ -246,7 +246,7 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `polling the checker failed` | The gate got no usable answer from the checker. `err` has the cause. Logged once, until polling works again. |
 | `polling the checker works again` | The checker answered after a failure |
 | `upstream unreachable` | Sent with a `502`. `err` has the cause. |
-| `upstream request failed` | Logged with a `502`. The connection broke, TLS failed, or the client gave up first and `err` is `context canceled`. |
+| `upstream request failed` | Logged with a `502`. The connection broke, TLS failed, the upstream answered `101` to [switch protocols](/learn/routing#protocol-upgrades), or the client gave up first and `err` is `context canceled`. |
 | `upstream timed out` | Sent with a `504` |
 | `rate limiter failed` | Redis didn't answer, and the request [went through](/learn/failures#redis) |
 | `Failed to refresh HTTP JWK Set from remote HTTP resource.` | The gate couldn't fetch the [public keys](/learn/failures#issuer) and keeps the ones it has |
