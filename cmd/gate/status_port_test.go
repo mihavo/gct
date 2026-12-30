@@ -41,6 +41,17 @@ func (l *statusTestLog) lines() []string {
 	return strings.Split(strings.TrimSuffix(l.buf.String(), "\n"), "\n")
 }
 
+func (l *statusTestLog) waitFor(t *testing.T, text string) {
+	t.Helper()
+	deadline := time.Now().Add(statusTestPatience)
+	for !strings.Contains(strings.Join(l.lines(), "\n"), text) {
+		if time.Now().After(deadline) {
+			t.Fatalf("log = %q, want %q in it", l.lines(), text)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func captureStatusTestLog(t *testing.T) *statusTestLog {
 	t.Helper()
 	log := &statusTestLog{}
@@ -53,8 +64,8 @@ func captureStatusTestLog(t *testing.T) *statusTestLog {
 func checkOneStatusError(t *testing.T, log *statusTestLog) {
 	t.Helper()
 	lines := log.lines()
-	if len(lines) != 1 || !strings.Contains(lines[0], `level=ERROR msg="status server failed"`) {
-		t.Errorf("log = %q, want one error about the status server", lines)
+	if len(lines) != 2 || !strings.Contains(lines[0], upMessage) || !strings.Contains(lines[1], `level=ERROR msg="status server failed"`) {
+		t.Errorf("log = %q, want that the gate is up and one error about the status server", lines)
 	}
 }
 
@@ -163,10 +174,7 @@ func TestStatusServerThatFailsLaterLeavesClientsAlone(t *testing.T) {
 	}
 
 	statusListener.Close()
-	deadline := time.Now().Add(statusTestPatience)
-	for log.lines()[0] == "" && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	log.waitFor(t, "status server failed")
 	checkOneStatusError(t, log)
 	for range 3 {
 		if got := askOnce(clientAddr, "/", ""); got != "200 client" {
@@ -244,8 +252,8 @@ func TestStatusRequestInFlightIsAnsweredBeforeTheGateStops(t *testing.T) {
 	if err := within(t, "the end after a stop", result); err != nil {
 		t.Errorf("run() = %v, want nil", err)
 	}
-	if lines := log.lines(); lines[0] != "" {
-		t.Errorf("log = %q, want nothing", lines)
+	if lines := log.lines(); len(lines) != 1 || !strings.Contains(lines[0], upMessage) {
+		t.Errorf("log = %q, want only that the gate is up", lines)
 	}
 }
 
@@ -262,13 +270,13 @@ func TestServerForClientsThatFailsLaterStopsTheGate(t *testing.T) {
 	if got := askOnce(statusAddr, "/", ""); !strings.Contains(got, "connection refused") {
 		t.Errorf("the status port still answers %q", got)
 	}
-	if lines := log.lines(); lines[0] != "" {
-		t.Errorf("log = %q, want nothing about the status server", lines)
+	if lines := log.lines(); len(lines) != 1 || !strings.Contains(lines[0], upMessage) {
+		t.Errorf("log = %q, want only that the gate is up", lines)
 	}
 }
 
 func TestStopWhileAPortOpens(t *testing.T) {
-	for _, hanging := range []string{"status", "clients"} {
+	for _, hanging := range []string{"status", "clients", "the only port"} {
 		t.Run(hanging, func(t *testing.T) {
 			log := captureStatusTestLog(t)
 			asked, released := make(chan struct{}, 16), make(chan struct{})
@@ -287,8 +295,11 @@ func TestStopWhileAPortOpens(t *testing.T) {
 			})
 			clients, status := watchServer(answerWith("client")), watchServer(answerWith("status"))
 			slow := status
-			if hanging == "clients" {
+			if hanging != "status" {
 				slow = clients
+			}
+			if hanging == "the only port" {
+				status = watchedServer{}
 			}
 			slow.server.Addr = "slow.example.com:9092"
 			before := openTestPorts()
@@ -301,7 +312,7 @@ func TestStopWhileAPortOpens(t *testing.T) {
 					opened++
 				}
 			}
-			if want := map[string]int{"status": 0, "clients": 1}[hanging]; opened != want {
+			if want := map[string]int{"status": 0, "clients": 1, "the only port": 0}[hanging]; opened != want {
 				t.Errorf("%d ports are open during the lookup, want %d", opened, want)
 			}
 			stop()

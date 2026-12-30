@@ -62,7 +62,15 @@ func main() {
 
 func run(ctx context.Context, gateInstance *gate.Gate) error {
 	if gateInstance.StatusServer == nil {
-		return serve.Run(ctx, gateInstance.Server, shutdownTimeout)
+		listener, err := serve.Listen(ctx, gateInstance.Server)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		slog.Info("gate server is up", "address", listener.Addr().String())
+		return serve.Serve(ctx, gateInstance.Server, listener, shutdownTimeout)
 	}
 
 	statusListener, err := serve.Listen(ctx, gateInstance.StatusServer)
@@ -84,6 +92,8 @@ func run(ctx context.Context, gateInstance *gate.Gate) error {
 		}
 		return err
 	}
+
+	slog.Info("gate server is up", "address", listener.Addr().String(), "status_address", statusListener.Addr().String())
 
 	var status sync.WaitGroup
 	defer status.Wait()
