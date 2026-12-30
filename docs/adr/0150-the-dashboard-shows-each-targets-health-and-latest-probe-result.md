@@ -1,6 +1,6 @@
 # ADR-0150: The dashboard shows each target's health and latest probe result
 
-- Status: Accepted, amended by [ADR-0162](0162-the-targets-answer-counts-failed-probes-in-a-row.md) (the page also shows how many target probes failed in a row)
+- Status: Accepted, amended by [ADR-0162](0162-the-targets-answer-counts-failed-probes-in-a-row.md) (the page also shows how many target probes failed in a row) and by [ADR-0269](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) (the page also shows the history)
 - Date: 2026-12-27
 - Component: dashboard
 - Related: [ADR-0138](0138-a-targets-health-is-unknown-until-probes-settle-it.md), [ADR-0149](0149-the-dashboard-is-a-separate-web-app-in-its-own-directory.md)

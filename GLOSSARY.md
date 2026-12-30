@@ -74,6 +74,22 @@ _Avoid_: Outcome, status, health
 Said of the checker's **Probe Results** as a whole when no new one has arrived for any **Target** for too long, so they no longer count as current.
 _Avoid_: Outdated, expired, **Unknown** (which is about one **Target** or **Route**)
 
+**History**:
+The record of when each **Target** was **Healthy**, **Unhealthy** or had **No Data**.
+_Avoid_: Log, past results, status history
+
+**Uptime**:
+The share of a period in which a **Target** was **Healthy**, not counting the time with **No Data**.
+_Avoid_: Availability, success rate
+
+**Outage**:
+A stretch of time in which a **Target** was **Unhealthy** without a break.
+_Avoid_: Incident, downtime
+
+**No Data**:
+Said of time in the **History** in which a **Target** was **Unknown** or the checker wasn't watching it.
+_Avoid_: Gap, **Unknown** (which is about a **Target**'s health now), **Stale**
+
 **Dashboard**:
 The read-only web app that shows a person the health and latest **Probe Result** of every **Target**, the **Request Handling** of every **Route**, and the latest **Lines** of every **Source**.
 _Avoid_: Web view, frontend, UI

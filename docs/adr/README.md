@@ -200,6 +200,17 @@ The health checker: workers, scheduling, results and output.
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 | 0252 | [The checker waits two seconds for its last table](0252-the-checker-waits-two-seconds-for-its-last-table.md) | Accepted | 2026-12-30 |
 | 0258 | [The checker refuses control characters in target names](0258-the-checker-refuses-control-characters-in-target-names.md) | Accepted | 2026-12-30 |
+| 0261 | [A target's uptime is the share of time it was healthy](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md) | Accepted | 2026-12-30 |
+| 0262 | [An outage starts when the target becomes unhealthy](0262-an-outage-starts-when-the-target-becomes-unhealthy.md) | Accepted | 2026-12-30 |
+| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted | 2026-12-30 |
+| 0264 | [The checker keeps its history in a SQLite file](0264-the-checker-keeps-its-history-in-a-sqlite-file.md) | Accepted | 2026-12-30 |
+| 0265 | [The checker always records its history](0265-the-checker-always-records-its-history.md) | Accepted | 2026-12-30 |
+| 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
+| 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted | 2026-12-30 |
+| 0268 | [History belongs to a target's name](0268-history-belongs-to-a-targets-name.md) | Accepted | 2026-12-30 |
+| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Accepted | 2026-12-30 |
+| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
+| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
 
 ## tailer
 
@@ -318,6 +329,12 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0251 | [The request ID stays in its place in a line that can't be split](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) | Accepted | 2026-12-30 |
 | 0256 | [The dashboard has a theme switch](0256-the-dashboard-has-a-theme-switch.md) | Accepted | 2026-12-30 |
 | 0257 | [The Gate page's squares work like the Checker page's](0257-the-gate-pages-squares-work-like-the-checker-pages.md) | Accepted | 2026-12-30 |
+| 0261 | [A target's uptime is the share of time it was healthy](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md) | Accepted | 2026-12-30 |
+| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted | 2026-12-30 |
+| 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
+| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Accepted | 2026-12-30 |
+| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
+| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
 
 ## infra
 
