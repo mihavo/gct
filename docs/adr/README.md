@@ -387,7 +387,7 @@ How the project is tracked and the code conventions.
 | 0054 | [Linear tracks the issues, with milestones per guide phase and labels per component](0054-linear-tracks-the-issues-with-milestones-per-guide-phase.md) | Accepted (amended) | 2026-11-14 |
 | 0055 | [The Jira board is a one-off copy](0055-the-jira-board-is-a-one-off-copy.md) | Accepted | 2026-11-14 |
 | 0091 | [Agents implement the tasks and every change is reviewed](0091-agents-implement-the-tasks-and-every-change-is-reviewed.md) | Accepted | 2026-12-17 |
-| 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted | 2026-12-17 |
+| 0092 | [Every agent task is reviewed as a pull request through gh](0092-every-agent-task-is-reviewed-as-a-pull-request-through-gh.md) | Accepted (amended) | 2026-12-17 |
 | 0093 | [Only dependent work waits for review](0093-only-dependent-work-waits-for-review.md) | Accepted (amended) | 2026-12-17 |
 | 0094 | [Design decisions are settled in conversation, and Linear holds only implementation tasks](0094-design-decisions-are-settled-in-conversation-and-linear-holds-only-implementation-tasks.md) | Accepted | 2026-12-19 |
 | 0099 | [An adversarial test agent follows each implementation task](0099-an-adversarial-test-agent-follows-each-implementation-task.md) | Accepted (amended) | 2026-12-19 |
@@ -397,3 +397,4 @@ How the project is tracked and the code conventions.
 | 0159 | [The health demo also checks the tailer's output](0159-the-health-demo-also-checks-the-tailers-output.md) | Accepted | 2026-12-28 |
 | 0160 | [Each demo run has its own client name](0160-each-demo-run-has-its-own-client-name.md) | Accepted | 2026-12-28 |
 | 0228 | [Scrolling on the Tailer page is checked by hand](0228-scrolling-on-the-tailer-page-is-checked-by-hand.md) | Accepted | 2026-12-29 |
+| 0279 | [A pull request merges once every check has passed](0279-a-pull-request-merges-once-every-check-has-passed.md) | Accepted | 2026-12-30 |

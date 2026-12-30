@@ -1,6 +1,6 @@
 # ADR-0092: Every agent task is reviewed as a pull request through gh
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0279](0279-a-pull-request-merges-once-every-check-has-passed.md) (a pull request merges once every check has passed)
 - Date: 2026-12-17
 - Component: process
 - Related: [ADR-0091](0091-agents-implement-the-tasks-and-every-change-is-reviewed.md)
