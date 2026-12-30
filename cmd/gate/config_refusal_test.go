@@ -68,6 +68,7 @@ routes:
 		{"empty prefix", "prefix: /users", `prefix: ""`, `route "people": prefix must not be empty`},
 		{"no prefix", "    prefix: /users\n", "", `route "people": prefix must not be empty`},
 		{"prefix without a slash", "prefix: /users", "prefix: users", `route "people": prefix "users" must start with /`},
+		{"line break in the prefix", "prefix: /users", `prefix: "/users\n"`, `route "people": prefix "/users\n" must not contain control characters`},
 	}
 
 	for _, tt := range tests {
@@ -110,6 +111,43 @@ func TestTheShippedConfigsPassTheChecks(t *testing.T) {
 			if connections.Load() == 0 {
 				t.Errorf("the gate stopped before it asked Redis, so a check refused the config:\n%s", output)
 			}
+		})
+	}
+}
+
+func TestAURLInAPrefixIsPrintedWithoutItsPassword(t *testing.T) {
+	const swapped, withoutScheme = "http://user:s3kr3t@host:8081", "//user:s3kr3t@host:8081"
+	const shownSwapped, shownWithoutScheme = "http://user:***@host:8081", "//user:***@host:8081"
+	tests := []struct {
+		name, routes, shown, want string
+	}{
+		{"prefix and location swapped", fmt.Sprintf("  - {name: orders, prefix: %q, location: /orders}\n", swapped), shownSwapped,
+			`route "orders": prefix "` + shownSwapped + `" must start with /`},
+		{"no name", fmt.Sprintf("  - {prefix: %q, location: /orders}\n", swapped), shownSwapped,
+			`route with prefix "` + shownSwapped + `": name must not be empty`},
+		{"control character", fmt.Sprintf("  - {name: orders, prefix: %q, location: /orders}\n", withoutScheme+"/x\t"), shownWithoutScheme,
+			`route "orders": prefix "` + shownWithoutScheme + `/x\t" must not contain control characters`},
+		{"duplicate prefix", fmt.Sprintf("  - {name: orders, prefix: %[1]q, location: http://localhost}\n  - {name: users, prefix: %[1]q, location: http://localhost}\n", withoutScheme), shownWithoutScheme,
+			`route "users": duplicate prefix "` + shownWithoutScheme + `"`},
+		{"duplicate name", fmt.Sprintf("  - {name: orders, prefix: /orders, location: http://localhost}\n  - {name: orders, prefix: %q, location: http://localhost}\n", withoutScheme), shownWithoutScheme,
+			`route with prefix "` + shownWithoutScheme + `": duplicate name "orders"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "gate.yml")
+			if err := os.WriteFile(path, []byte("routes:\n"+tt.routes), 0o600); err != nil {
+				t.Fatalf("writing config: %v", err)
+			}
+
+			code, output := startWithConfig(t, path, "127.0.0.1:1")
+
+			if code != 1 || !strings.Contains(output, "gate init failed: "+tt.want+"\n") {
+				t.Errorf("exit code = %d, want 1 and %q:\n%s", code, tt.want, output)
+			}
+			if !strings.Contains(output, "DEBUG gate config loaded config=") || !strings.Contains(output, " Prefix:"+tt.shown) {
+				t.Errorf("the output has no debug line with the prefix %s:\n%s", tt.shown, output)
+			}
+			checkNoPassword(t, output)
 		})
 	}
 }

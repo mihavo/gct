@@ -175,6 +175,7 @@ func (c GateConfig) WithoutPasswords() GateConfig {
 	c.CheckerURL = redact.URL(c.CheckerURL)
 	c.Routes = slices.Clone(c.Routes)
 	for i := range c.Routes {
+		c.Routes[i].Prefix = redact.URL(c.Routes[i].Prefix)
 		c.Routes[i].Location = redact.URL(c.Routes[i].Location)
 	}
 	return c

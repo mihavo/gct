@@ -145,6 +145,41 @@ func TestBuildRoutingTableRejectsBadNamesAndPrefixes(t *testing.T) {
 			routes:  []config.RoutesConfig{route("users", " /users")},
 			wantErr: `route "users": prefix " /users" must start with /`,
 		},
+		{
+			name:    "line break in the prefix",
+			routes:  []config.RoutesConfig{route("users", "/users\n")},
+			wantErr: `route "users": prefix "/users\n" must not contain control characters`,
+		},
+		{
+			name:    "other control characters in the prefix",
+			routes:  []config.RoutesConfig{route("users", "/a\tb\x00\x1b[31m\x7f\u0085")},
+			wantErr: `route "users": prefix "/a\tb\x00\x1b[31m\x7f\u0085" must not contain control characters`,
+		},
+		{
+			name:    "location as the prefix",
+			routes:  []config.RoutesConfig{route("users", "http://user:s3cret@host:8081")},
+			wantErr: `route "users": prefix "http://user:***@host:8081" must start with /`,
+		},
+		{
+			name:    "location as the prefix without a name",
+			routes:  []config.RoutesConfig{route("", "http://user:s3cret@host:8081")},
+			wantErr: `route with prefix "http://user:***@host:8081": name must not be empty`,
+		},
+		{
+			name:    "location without a scheme as the prefix with a line break",
+			routes:  []config.RoutesConfig{route("users", "//user:s3cret@host\n")},
+			wantErr: `route "users": prefix "//user:***@host\n" must not contain control characters`,
+		},
+		{
+			name:    "location without a scheme as a duplicate prefix",
+			routes:  []config.RoutesConfig{route("users", "//user:s3cret@host"), route("orders", "//user:s3cret@host")},
+			wantErr: `route "orders": duplicate prefix "//user:***@host"`,
+		},
+		{
+			name:    "location without a scheme as the prefix with a duplicate name",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("users", "//user:s3cret@host")},
+			wantErr: `route with prefix "//user:***@host": duplicate name "users"`,
+		},
 	}
 
 	for _, tt := range tests {

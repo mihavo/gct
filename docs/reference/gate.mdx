@@ -96,7 +96,9 @@ Two routes can have the same `location`, but each needs its own name. To give bo
 
 ### `routes.prefix`
 
-Text that starts with `/`, such as `/users`. Required and unique. The [path prefix](/learn/routing#matching) the route matches. The gate doesn't start if a prefix is empty or doesn't start with `/`.
+Text that starts with `/`, such as `/users`. Required and unique. The [path prefix](/learn/routing#matching) the route matches. The gate doesn't start if a prefix is empty, doesn't start with `/`, or contains a control character such as a line break or a tab.
+
+Write the prefix decoded, and without a query or a fragment. For requests to `/a%20b`, the prefix is `/a b`. The prefix `/a%20b` doesn't match them, and `/users?x=1` doesn't match a request to `/users?x=1`.
 
 A `/` at the end changes what matches:
 
@@ -262,7 +264,7 @@ The gate sets these itself and replaces what the client or a proxy sent. It remo
 | `panic while serving request` | Sent with a `500` |
 | `writing response failed` | The gate couldn't send its own answer in full, usually because the client had left. `err` has the cause. |
 
-The gate hides the passwords of the URLs in its config. In `issuer_url`, `checker_url` and a route's `location`, everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query, unless you write the `@` as `%40`. If the port isn't a number, or if it's empty and more text follows, everything after the `:` is hidden as well, because it can be the start of a password that YAML cut off: `http://localhost:808O/api` and `http://localhost:/api` become `http://localhost:***`. If the cause of an error could show a part of the hidden text, the line leaves it out and says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
+The gate hides the passwords of the URLs in its config. In `issuer_url`, `checker_url`, and a route's `location` and `prefix`, everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query, unless you write the `@` as `%40`. If the port isn't a number, or if it's empty and more text follows, everything after the `:` is hidden as well, because it can be the start of a password that YAML cut off: `http://localhost:808O/api` and `http://localhost:/api` become `http://localhost:***`. If the cause of an error could show a part of the hidden text, the line leaves it out and says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
 
 The log doesn't explain any other `401`, or a `429` with `Too many retries for rate limiting`. The answer's `error` field does.
 
