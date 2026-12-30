@@ -407,7 +407,8 @@ func (h *history) load(file *historyFile) error {
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.epoch == current && h.totals == nil {
+	earlierUnsaved := len(h.pending) > 0 && h.pending[0].epoch != h.epoch
+	if h.epoch == current && h.totals == nil && !earlierUnsaved {
 		h.totals = totals
 		h.nothingLater = nothingLater
 		close(h.ready)
