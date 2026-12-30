@@ -114,6 +114,11 @@ export function afterScroll(known: Known, isFollowing: boolean): Known {
   }
 }
 
+export function afterFilterChange(known: Known): Known {
+  const rowSources = [...new Set([...known.rowSources, ...known.sources])]
+  return { ...known, rowSources }
+}
+
 export function joinWaiting({ rows, waiting }: Pick<Known, "rows" | "waiting">) {
   const changes = changeRows(rows)
   for (const item of waiting) {

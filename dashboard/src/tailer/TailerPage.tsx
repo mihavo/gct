@@ -29,7 +29,7 @@ import { useLines } from "@/tailer/useLines"
 export function TailerPage({ opened }: PageProps) {
   const list = useRef<LineList>(null)
   const notePosition = useCallback(() => list.current?.notePosition(), [])
-  const [known, follow] = useLines(notePosition)
+  const [known, follow, updateSources] = useLines(notePosition)
   const [filters, change] = useFilters(opened)
   const { contact, run, lastReadAt: last } = known
   return (
@@ -61,7 +61,10 @@ export function TailerPage({ opened }: PageProps) {
           known={known}
           filters={filters}
           list={list}
-          onChange={change}
+          onChange={(changes) => {
+            change(changes)
+            updateSources()
+          }}
           onFollow={follow}
         />
       )}

@@ -8,6 +8,7 @@ import {
 import type { Message } from "@/tailer/messages"
 import {
   afterEvents,
+  afterFilterChange,
   afterHiding,
   afterLoss,
   afterScroll,
@@ -40,7 +41,8 @@ export function useLines(beforeDraw: () => void) {
       setKnown((known) => afterScroll(known, isFollowing)),
     []
   )
-  return [known, follow] as const
+  const updateSources = useCallback(() => setKnown(afterFilterChange), [])
+  return [known, follow, updateSources] as const
 }
 
 function watchLines(learn: Learn, lastId: LastId) {

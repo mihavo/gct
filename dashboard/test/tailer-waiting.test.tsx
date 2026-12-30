@@ -2,6 +2,7 @@ import { act, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, test } from "vitest"
 import { mixed } from "./checker-tables"
 import { advance, hideTab, openPage, showTab } from "./dashboard"
+import { layOutList } from "./list-layout"
 import { setTimeZone } from "./reading"
 import {
   expectLost,
@@ -21,6 +22,7 @@ import {
 } from "./tailer"
 import {
   choice,
+  choices,
   filterBy,
   lineCount,
   switchChoice,
@@ -449,4 +451,62 @@ test("opening a round at the end isn't scrolling up", async () => {
   expect(button()).toBeNull()
   expect(rows().at(-1)).toBe("gate line 61")
   expect(element.scrollTop).toBe(end())
+})
+
+test("a filter that leaves the page exactly at the end makes it follow", async () => {
+  const page = await openTailer()
+  const texts = Array.from({ length: 50 }, (_, index) =>
+    line(index + 1, `${index < 20 ? "match" : "other"} ${index + 1}`)
+  )
+  await say(page.streams[0], hello(), ...texts)
+  const { element, end, scrollTo } = layOutList(list()!)
+  scrollTo(end())
+  scrollTo(20 * 22 + 16 - 300)
+  await say(page.streams[0], line(51, "match new"))
+  expect(newLines()).toBe("1 new line")
+  await filterBy("match")
+  expect(button()).toBeNull()
+  expect(rows()).toHaveLength(21)
+  await say(page.streams[0], line(52, "match newer"))
+  expect(rows()).toHaveLength(22)
+  expect(element.scrollTop).toBe(end())
+})
+
+describe("a source that comes back while scrolled up", () => {
+  async function openWithoutChecker(hidden: string[]) {
+    const page = await openTailer()
+    const old = line(41, "old", { source: "checker" })
+    await say(page.streams[0], hello(), manyLines(1, 40), old)
+    await switchChoice(...hidden)
+    page.streams[0].end()
+    await advance(2000)
+    const gate = hello({ run: "b", sources: ["gate"] })
+    await say(page.streams[1], gate, lineOf("b", 1, "two"))
+    const { element, end, scrollTo } = layOutList(list()!)
+    scrollTo(end())
+    scrollTo(end() - 100)
+    const before = element.innerHTML
+    page.streams[1].end()
+    await advance(2000)
+    await say(page.streams[2], hello({ run: "c" }), lineOf("c", 1, "three"))
+    expect(element.innerHTML).toBe(before)
+    expect(rows()).toContain("checker old")
+    return page
+  }
+
+  test("can be hidden at once", async () => {
+    await openWithoutChecker([])
+    await switchChoice("checker")
+    expect(rows()).not.toContain("checker old")
+    expect(newLines()).toBe("1 new line")
+  })
+
+  test("and was hidden before goes only when a filter changes", async () => {
+    await openWithoutChecker(["checker"])
+    expect(choices("Sources")[1]).toMatch(/^checker.* off$/)
+    await switchChoice("ERROR")
+    expect(rows()).not.toContain("checker old")
+    await switchChoice("checker")
+    expect(rows()).toContain("checker old")
+  })
 })

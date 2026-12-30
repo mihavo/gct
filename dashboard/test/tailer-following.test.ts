@@ -25,6 +25,14 @@ describe("the page follows the newest line", () => {
     expect(decideFollowing(true, 900, { ...grown, top: 850 })).toBe(false)
   })
 
+  test.each([0, 1, 4])(
+    "when the end comes to the place, %i px above it",
+    (above) => {
+      const place = { ...list, top: end - above }
+      expect(decideFollowing(false, end - above, place)).toBe(true)
+    }
+  )
+
   test("when all lines fit", () => {
     const short = { top: 0, height: 200, length: 200 }
     expect(decideFollowing(false, 0, short)).toBe(true)
