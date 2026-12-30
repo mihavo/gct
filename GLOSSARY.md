@@ -91,7 +91,7 @@ One or more **Outages** that started close together, shown as one.
 _Avoid_: **Outage** (which is about one **Target**), alert
 
 **No Data**:
-Said of time in the **History** in which the checker was running, but a **Target**'s health wasn't known.
+Said of time in the **History** in which the checker was running, but a **Target**'s health wasn't known, or that is no longer kept.
 _Avoid_: Gap, **Not Running**, **Unknown** (which is about a **Target**'s health now), **Stale**
 
 **Not Running**:

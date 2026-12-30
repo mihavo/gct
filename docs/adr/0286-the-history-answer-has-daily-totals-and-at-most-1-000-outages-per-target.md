@@ -1,6 +1,6 @@
 # ADR-0286: The history answer has daily totals and at most 1,000 outages per target
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0296](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) (the times without data are limited too)
 - Date: 2026-12-30
 - Component: checker, dashboard
 - Related: [ADR-0267](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md), [ADR-0270](0270-the-days-of-the-history-are-utc-days.md), [ADR-0285](0285-the-page-works-out-uptime-bars-and-incidents.md)
