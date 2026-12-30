@@ -416,6 +416,64 @@ func TestComposeDoesNotPublishTheCheckerPort(t *testing.T) {
 	}
 }
 
+func TestComposeConnectsTheDashboardToEveryProgram(t *testing.T) {
+	type composeFile struct {
+		Services map[string]struct {
+			Environment map[string]string `yaml:"environment"`
+			Ports       []any             `yaml:"ports"`
+		} `yaml:"services"`
+	}
+
+	dir := filepath.Join("..", "..", "examples", "compose")
+	compose, err := LoadYAML[composeFile](filepath.Join(dir, "compose.yaml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(compose.yaml) error = %v", err)
+	}
+	checker, err := LoadYAML[CheckerConfig](filepath.Join(dir, "checker.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(checker.yml) error = %v", err)
+	}
+	gate, err := LoadYAML[GateConfig](filepath.Join(dir, "gate.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(gate.yml) error = %v", err)
+	}
+	tailer, err := LoadYAML[TailerConfig](filepath.Join(dir, "tailer.yml"))
+	if err != nil {
+		t.Fatalf("LoadYAML(tailer.yml) error = %v", err)
+	}
+
+	programs := []struct {
+		service, variable string
+		server            *ServerConfig
+	}{
+		{"checker", "CHECKER_URL", &checker.Server},
+		{"gate", "GATE_URL", gate.StatusServer},
+		{"tailer", "TAILER_URL", tailer.Server},
+	}
+	for _, program := range programs {
+		t.Run(program.service, func(t *testing.T) {
+			if program.server == nil {
+				t.Fatal("its config has no server for the dashboard")
+			}
+			if program.server.ListenAddress != "0.0.0.0" {
+				t.Errorf("it listens on %q, which other containers can't reach", program.server.ListenAddress)
+			}
+			port := strconv.Itoa(program.server.Port)
+			want := "http://" + program.service + ":" + port
+			if got := compose.Services["dashboard"].Environment[program.variable]; got != want {
+				t.Errorf("%s = %q, want %q", program.variable, got, want)
+			}
+			for name, service := range compose.Services {
+				for _, published := range service.Ports {
+					if strings.Contains(fmt.Sprint(published), port) {
+						t.Errorf("service %q publishes port %s: %v", name, port, published)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestLoadYAMLErrorsNameTheFileOnce(t *testing.T) {
 	const base = "broken-settings.yml"
 	isSyntaxError := func(err error) bool {

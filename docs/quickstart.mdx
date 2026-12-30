@@ -48,11 +48,19 @@ You need Docker with Compose, `curl` and `jq`. Ports 3000, 8080, 9090 and 6379 m
 
 ## Open the dashboard
 
-Open `http://127.0.0.1:3000` in your browser. The [dashboard](/dashboard) shows the health and the latest probe result of the six services. Only your own machine can open it.
+Open `http://127.0.0.1:3000` in your browser. The [dashboard](/dashboard) has three pages, and each one gets its data from a program of the demo:
+
+| Page | Shows |
+| --- | --- |
+| [Checker](/dashboard) | The health and the latest probe result of the six services |
+| [Gate](/dashboard/gate) | What the gate does with the next request of each route, and why |
+| [Tailer](/dashboard/tailer) | The latest log lines of the gate and the checker |
+
+The dashboard has no login, so whoever can open it can read the logs. In the demo only your own machine can.
 
 ## Watch the logs
 
-The gate and the checker write to log files, and the tailer merges them into one stream:
+The gate and the checker write to log files, and the tailer merges them into one stream. It is on the dashboard's Tailer page, and in the terminal:
 
 ```bash
 docker compose logs -f tailer
@@ -88,7 +96,7 @@ docker compose run --rm --entrypoint cat logs-init /logs/gate.log
     docker compose stop billing
     ```
 
-    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table and on the dashboard. After a few seconds the checker reports it as unhealthy, and the gate [turns its requests away](/learn/checking#health-in-the-gate) with `503`:
+    `billing` turns to [`UNREACHABLE`](/reference/checker#results) in the checker's table and on the dashboard's Checker page. After a few seconds the checker reports it as unhealthy, and the gate [turns its requests away](/learn/checking#health-in-the-gate) with `503`. The Gate page shows the route as turned away:
 
     ```bash
     curl -i -H "Authorization: Bearer $TOKEN" localhost:8080/billing/
