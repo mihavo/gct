@@ -1,3 +1,4 @@
+import { addToRound, startRound, type Round } from "@/tailer/rounds"
 import type { Line, TailerEvent } from "@/tailer/stream"
 
 const keptLines = 2000
@@ -8,7 +9,7 @@ export type Received = { event: TailerEvent; at: number }
 
 export type Gap = { id: string; missing: number | "unknown" }
 
-export type Row = Line | Gap
+export type Row = Line | Round | Gap
 
 export type Known = {
   contact: "waiting" | "live" | "lost"
@@ -16,6 +17,7 @@ export type Known = {
   sources: string[]
   run?: string
   rows: Row[]
+  lastReadAt?: number
 }
 
 export const nothingKnown: Known = {
@@ -29,39 +31,33 @@ export function isGap(row: Row): row is Gap {
   return "missing" in row
 }
 
-export function findLastLine(rows: Row[]) {
-  return rows.findLast((row): row is Line => !isGap(row))
+export function isRound(row: Row): row is Round {
+  return "lines" in row
 }
 
 export function afterEvents(known: Known, received: Received[]): Known {
-  let { contact, clock, sources, run, rows } = known
-  const added: Line[] = []
-
-  function settle() {
-    if (added.length > 0) {
-      rows = keepNewest(rows.concat(added))
-      added.length = 0
-    }
-  }
+  let { contact, clock, sources, run, lastReadAt } = known
+  let changes: Changes | undefined
+  const change = () => (changes ??= changeRows(known.rows))
 
   for (const { event, at } of received) {
     switch (event.name) {
       case "line":
-        added.push(event.line)
+        change().addLine(event.line)
+        lastReadAt = event.line.readAt
         break
       case "missing":
-        settle()
-        rows = withGap(rows, event.lines)
+        change().addGap(event.lines)
         break
       case "alive":
         clock = { now: event.now, at }
         break
       case "hello":
-        settle()
-        rows =
-          run === undefined || run === event.run
-            ? withoutOpeningCount(rows)
-            : withGap(rows, "unknown")
+        if (run === undefined || run === event.run) {
+          change().dropOpeningCount()
+        } else {
+          change().addGap("unknown")
+        }
         contact = "live"
         clock = { now: event.now, at }
         sources = event.sources
@@ -69,8 +65,8 @@ export function afterEvents(known: Known, received: Received[]): Known {
         break
     }
   }
-  settle()
-  return { contact, clock, sources, run, rows }
+  const rows = changes?.finish() ?? known.rows
+  return { contact, clock, sources, run, rows, lastReadAt }
 }
 
 export function afterLoss(known: Known): Known {
@@ -81,28 +77,97 @@ export function afterHiding(known: Known): Known {
   return { ...known, contact: "waiting" }
 }
 
-function withGap(rows: Row[], missing: Gap["missing"]): Row[] {
-  const last = rows.at(-1)
-  if (!last || !isGap(last)) {
-    return [...rows, { id: `after ${last?.id ?? "nothing"}`, missing }]
-  }
-  if (last.missing === "unknown") {
-    return rows
-  }
-  return [...rows.slice(0, -1), { ...last, missing }]
-}
+type Changes = ReturnType<typeof changeRows>
 
-function withoutOpeningCount(rows: Row[]) {
-  const [first] = rows
-  const onlyCount =
-    rows.length === 1 && isGap(first) && first.missing !== "unknown"
-  return onlyCount ? [] : rows
-}
-
-function keepNewest(rows: Row[]) {
+function changeRows(before: Row[]) {
+  const rows = [...before]
+  const openRounds = new Map<string, number>()
+  let first = 0
   let lines = 0
-  const lastDropped = rows.findLastIndex(
-    (row) => !isGap(row) && ++lines > keptLines
-  )
-  return rows.slice(lastDropped + 1)
+  rows.forEach((row, index) => {
+    lines += countLines(row)
+    if (isRound(row) && !row.isOver) {
+      openRounds.set(row.source, index)
+    }
+  })
+
+  function dropOldest() {
+    while (isGap(rows[first])) {
+      first++
+    }
+    const row = rows[first]
+    if (isRound(row) && openRounds.get(row.source) === first) {
+      openRounds.delete(row.source)
+    }
+    lines -= countLines(row)
+    first++
+  }
+
+  function endRound(source: string) {
+    const index = openRounds.get(source)
+    if (index !== undefined) {
+      rows[index] = { ...(rows[index] as Round), isOver: true }
+      openRounds.delete(source)
+    }
+  }
+
+  function growRound(line: Line) {
+    const index = openRounds.get(line.source)
+    const grown =
+      index !== undefined && addToRound(rows[index] as Round, line)
+    if (!grown) {
+      return false
+    }
+    rows[index] = grown
+    if (grown.isOver) {
+      openRounds.delete(line.source)
+    }
+    return true
+  }
+
+  return {
+    addLine(line: Line) {
+      while (lines >= keptLines) {
+        dropOldest()
+      }
+      lines++
+      if (growRound(line)) {
+        return
+      }
+      const round = startRound(line)
+      if (round) {
+        endRound(line.source)
+        openRounds.set(line.source, rows.length)
+      }
+      rows.push(round ?? line)
+    },
+    addGap(missing: Gap["missing"]) {
+      ;[...openRounds.keys()].forEach(endRound)
+      const last = rows.at(-1)
+      if (!last || !isGap(last)) {
+        rows.push({ id: `after ${last?.id ?? "nothing"}`, missing })
+      } else if (last.missing !== "unknown") {
+        rows[rows.length - 1] = { ...last, missing }
+      }
+    },
+    dropOpeningCount() {
+      const [row] = rows
+      if (rows.length === 1 && isGap(row) && row.missing !== "unknown") {
+        rows.pop()
+      }
+    },
+    finish() {
+      const isSame =
+        rows.length === before.length &&
+        rows.every((row, index) => row === before[index])
+      return isSame ? before : rows.slice(first)
+    },
+  }
+}
+
+function countLines(row: Row) {
+  if (isGap(row)) {
+    return 0
+  }
+  return isRound(row) ? row.lines.length : 1
 }
