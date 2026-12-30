@@ -308,6 +308,18 @@ describe("another tab", () => {
     expect(read).not.toHaveBeenCalled()
     expect(shownTheme()).toBeNull()
   })
+
+  test.each(brokenStorageNames)(
+    "doesn't change a choice on a kept page when storage %s",
+    (name) => {
+      localStorage.setItem(storageKey, "light")
+      brokenStorages[name]()
+      render(<ThemeSwitch />)
+      choose("dark")
+      showAgain(true)
+      expectTheme("dark")
+    }
+  )
 })
 
 test("a page the browser kept reads the choice again", () => {

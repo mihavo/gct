@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ThemeIcon } from "@/components/icons"
 
 const storageKey = "gct-theme"
@@ -46,6 +46,7 @@ export function ThemeSwitch() {
 
 function useTheme() {
   const [theme, setTheme] = useState(readTheme)
+  const isStored = useRef(true)
 
   useLayoutEffect(() => {
     const { dataset } = document.documentElement
@@ -59,11 +60,12 @@ function useTheme() {
   useEffect(() => {
     const follow = ({ key }: StorageEvent) => {
       if (key === storageKey || key === null) {
+        isStored.current = true
         setTheme(readTheme())
       }
     }
     const comeBack = ({ persisted }: PageTransitionEvent) => {
-      if (persisted) {
+      if (persisted && isStored.current) {
         setTheme(readTheme())
       }
     }
@@ -79,7 +81,7 @@ function useTheme() {
 
   function choose(next: Theme) {
     setTheme(next)
-    storeTheme(next)
+    isStored.current = storeTheme(next)
   }
 }
 
@@ -95,7 +97,8 @@ function readTheme(): Theme {
 function storeTheme(theme: Theme) {
   try {
     localStorage.setItem(storageKey, theme)
+    return true
   } catch {
-    return
+    return false
   }
 }
