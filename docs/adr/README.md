@@ -82,6 +82,8 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 | 0242 | [The gate refuses the same port number for clients and status](0242-the-gate-refuses-the-same-port-number-for-clients-and-status.md) | Accepted | 2026-12-29 |
 | 0253 | [The gate forwards an upgrade request without the upgrade](0253-the-gate-forwards-an-upgrade-request-without-the-upgrade.md) | Accepted | 2026-12-30 |
+| 0259 | [The gate refuses to start with `enable_ssl: true`](0259-the-gate-refuses-to-start-with-enable-ssl.md) | Accepted | 2026-12-30 |
+| 0260 | [A route prefix starts with a slash](0260-a-route-prefix-starts-with-a-slash.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
