@@ -224,6 +224,7 @@ The health checker: workers, scheduling, results and output.
 | 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted | 2026-12-30 |
 | 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
 | 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted | 2026-12-30 |
+| 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted | 2026-12-30 |
 
 ## tailer
 
@@ -358,6 +359,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0288 | [The address says when the History view is open](0288-the-address-says-when-the-history-view-is-open.md) | Accepted | 2026-12-30 |
 | 0289 | [The Checker page has a search for targets](0289-the-checker-page-has-a-search-for-targets.md) | Accepted | 2026-12-30 |
 | 0290 | [All times in the History view are in UTC](0290-all-times-in-the-history-view-are-in-utc.md) | Accepted | 2026-12-30 |
+| 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted | 2026-12-30 |
 
 ## infra
 
