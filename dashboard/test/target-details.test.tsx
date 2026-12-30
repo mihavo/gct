@@ -451,13 +451,13 @@ describe("'Show in Tailer'", () => {
   }
 
   test.each(Object.entries(states))(
-    "can't be used and says so when the page is %s",
+    "can't be used without a tailer and says so when the page is %s",
     async (_, answer) => {
       const checker = vi.fn(answer)
       const next = await openWith(() => reply({ targets: [search] }))
       await next(checker)
       expect(button().matches(":disabled")).toBe(true)
-      expect(readable(button()).textContent).toMatch(/^Show in Tailer\s*Soon$/)
+      expect(readable(button()).textContent).toMatch(/^Show in Tailer\s*Not set up$/)
 
       const page = document.body.innerHTML
       const address = window.location.href

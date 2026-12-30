@@ -483,15 +483,40 @@ function readBreakerBox(region: HTMLElement) {
   }
 }
 
+function readButton(button: Element) {
+  const text = button.textContent ?? ""
+  if (button.tagName === "A") {
+    return `${text} -> ${button.getAttribute("href")}`
+  }
+  expect(button.matches("button:disabled")).toBe(true)
+  return text
+}
+
+function buttonsOf({ name, health, old }: RowRead) {
+  const isTailerSetUp =
+    screen.queryByRole("link", { name: "Tailer" }) !== null
+  const linkTo = (address: string) =>
+    `${address}=${new URLSearchParams([["", name]]).toString().slice(1)}`
+  return [
+    health === "no target"
+      ? `Show in Checker ${old ? "Had no target" : "No target"}`
+      : `Show in Checker -> ${linkTo("/checker?target")}`,
+    isTailerSetUp
+      ? `Show in Tailer -> ${linkTo("/tailer?text")}`
+      : "Show in Tailer Not set up",
+  ]
+}
+
 export function readDetails(region = details()) {
   if (!region) {
     return undefined
   }
   const [head] = region.children
   const [title, badges, ...none] = head.children
-  const [name, prefix, ...rest] = title.children
+  const [names, { children: buttons }, ...others] = title.children
+  const [name, prefix, ...rest] = names.children
   const [badge, code, ...more] = badges.children
-  expect([none, rest, more]).toEqual([[], [], []])
+  expect([none, others, rest, more]).toEqual([[], [], [], []])
   expect(Array.from(region.querySelectorAll("h2"))).toEqual([name])
   const handlingIcon = badge.querySelector("svg")!.innerHTML
   const elements = stepElements(region)
@@ -534,6 +559,7 @@ export function readDetails(region = details()) {
     prefix: prefix.textContent ?? "",
     handling: badge.textContent ?? "",
     handlingIcon,
+    buttons: Array.from(buttons, readButton),
     code: code?.textContent ?? undefined,
     steps,
     box,
@@ -544,6 +570,7 @@ export function readDetails(region = details()) {
     [
       read.name,
       read.prefix,
+      ...Array.from(buttons, ({ textContent }) => textContent),
       read.handling,
       read.code,
       "Request path",
@@ -683,7 +710,7 @@ function expectHiddenDetails(
   if (old) {
     expect(classesIn(region)).not.toMatch(loudColor)
   } else {
-    const { name: _, prefix: __, ...said } = read
+    const { name: _, prefix: __, buttons: ___, ...said } = read
     expect(JSON.stringify(said)).not.toMatch(/\b(was|were)\b/i)
   }
 }
@@ -764,6 +791,7 @@ function expectDetailsOf(
     handling: old ? inThePast(handling) : handling,
     steps: stepsOf(row),
     box: boxOf(row),
+    buttons: buttonsOf(row),
   })
   expect(read.code).toBe(handling.startsWith("Turned away") ? "503" : undefined)
   const [icon, , breakerIcon] = button.closest("li")!.querySelectorAll("svg")
@@ -781,8 +809,11 @@ function expectDetailsOf(
   const stops = [region, ...region.querySelectorAll<HTMLElement>("*")].filter(
     ({ tabIndex }) => tabIndex >= 0
   )
-  expect(stops).toEqual([])
-  expect(region.querySelector("a, button, input, select")).toBeNull()
+  const controls = region.querySelectorAll("a, button, input, select")
+  expect(controls).toHaveLength(2)
+  expect(stops.filter((stop) => !stop.matches(":disabled"))).toEqual(
+    Array.from(controls).filter((control) => !control.matches(":disabled"))
+  )
 }
 
 const timesLeft = /\d[hms] left/g

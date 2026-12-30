@@ -14,7 +14,7 @@ export function Rail({ current, setUp }: RailProps) {
             key={page.id}
             page={page}
             isCurrent={page === current}
-            closed={whyClosed(page, setUp)}
+            closed={whyClosed(page.id, setUp)}
           />
         ))}
       </nav>

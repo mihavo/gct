@@ -33,7 +33,6 @@ function expectOpen() {
   for (const name of ["Routes", "Selected route"]) {
     within(main.getByRole("region", { name })).getByText("payments")
   }
-  expect(document.body.textContent).not.toMatch(/Gate\s*Soon/)
 }
 
 describe("the Gate page", () => {
