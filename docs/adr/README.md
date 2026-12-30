@@ -205,19 +205,25 @@ The health checker: workers, scheduling, results and output.
 | 0258 | [The checker refuses control characters in target names](0258-the-checker-refuses-control-characters-in-target-names.md) | Accepted | 2026-12-30 |
 | 0261 | [A target's uptime is the share of time it was healthy](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md) | Accepted | 2026-12-30 |
 | 0262 | [An outage starts when the target becomes unhealthy](0262-an-outage-starts-when-the-target-becomes-unhealthy.md) | Accepted | 2026-12-30 |
-| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted | 2026-12-30 |
+| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted (amended) | 2026-12-30 |
 | 0264 | [The checker keeps its history in a SQLite file](0264-the-checker-keeps-its-history-in-a-sqlite-file.md) | Accepted | 2026-12-30 |
 | 0265 | [The checker always records its history](0265-the-checker-always-records-its-history.md) | Accepted | 2026-12-30 |
 | 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
 | 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted | 2026-12-30 |
 | 0268 | [History belongs to a target's name](0268-history-belongs-to-a-targets-name.md) | Accepted | 2026-12-30 |
-| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Accepted | 2026-12-30 |
-| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
-| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
+| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Superseded | 2026-12-30 |
+| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted (amended) | 2026-12-30 |
+| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Superseded | 2026-12-30 |
 | 0272 | [The checker refuses target names that aren't valid UTF-8](0272-the-checker-refuses-target-names-that-arent-valid-utf-8.md) | Accepted | 2026-12-30 |
 | 0275 | [The history settings are `history.path` and `history.retention_days`](0275-the-history-settings-are-history-path-and-history-retention-days.md) | Accepted | 2026-12-30 |
 | 0276 | [The checker refuses to start with a negative retention time](0276-the-checker-refuses-to-start-with-a-negative-retention-time.md) | Accepted | 2026-12-30 |
-| 0277 | [The checker saves the time of the latest results every ten seconds](0277-the-checker-saves-the-time-of-the-latest-results-every-ten-seconds.md) | Accepted | 2026-12-30 |
+| 0277 | [The checker saves the time of the latest results every ten seconds](0277-the-checker-saves-the-time-of-the-latest-results-every-ten-seconds.md) | Accepted (amended) | 2026-12-30 |
+| 0281 | [The History view zooms from 90 days to single probes](0281-the-history-view-zooms-from-90-days-to-single-probes.md) | Accepted | 2026-12-30 |
+| 0282 | [The History view lists outages with their result, grouped into incidents](0282-the-history-view-lists-outages-with-their-result-grouped-into-incidents.md) | Accepted | 2026-12-30 |
+| 0283 | [Single probes are kept for 24 hours, and longer around a change of health](0283-single-probes-are-kept-for-24-hours-and-longer-around-a-change-of-health.md) | Accepted | 2026-12-30 |
+| 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted | 2026-12-30 |
+| 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
+| 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted | 2026-12-30 |
 
 ## tailer
 
@@ -260,7 +266,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0162 | [The targets answer counts failed probes in a row](0162-the-targets-answer-counts-failed-probes-in-a-row.md) | Accepted | 2026-12-28 |
 | 0163 | [The targets answer gives probe times and the checker's current time](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md) | Accepted | 2026-12-28 |
 | 0164 | [The dashboard says "Failed in a row" and shows the real count](0164-the-dashboard-says-failed-in-a-row-and-shows-the-real-count.md) | Accepted | 2026-12-28 |
-| 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted | 2026-12-28 |
+| 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted (amended) | 2026-12-28 |
 | 0166 | [The dashboard has no table view](0166-the-dashboard-has-no-table-view.md) | Accepted | 2026-12-28 |
 | 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Superseded | 2026-12-28 |
 | 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted (amended) | 2026-12-28 |
@@ -337,12 +343,21 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0256 | [The dashboard has a theme switch](0256-the-dashboard-has-a-theme-switch.md) | Accepted | 2026-12-30 |
 | 0257 | [The Gate page's squares work like the Checker page's](0257-the-gate-pages-squares-work-like-the-checker-pages.md) | Accepted | 2026-12-30 |
 | 0261 | [A target's uptime is the share of time it was healthy](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md) | Accepted | 2026-12-30 |
-| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted | 2026-12-30 |
+| 0263 | [Time in which a target wasn't watched is no data](0263-time-in-which-a-target-wasnt-watched-is-no-data.md) | Accepted (amended) | 2026-12-30 |
 | 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
-| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Accepted | 2026-12-30 |
-| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted | 2026-12-30 |
-| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Accepted | 2026-12-30 |
+| 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Superseded | 2026-12-30 |
+| 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted (amended) | 2026-12-30 |
+| 0271 | [The first version of the history has no list of outages](0271-the-first-version-of-the-history-has-no-list-of-outages.md) | Superseded | 2026-12-30 |
 | 0278 | [The text filter doesn't search a round's column heading](0278-the-text-filter-doesnt-search-a-rounds-column-heading.md) | Accepted | 2026-12-30 |
+| 0281 | [The History view zooms from 90 days to single probes](0281-the-history-view-zooms-from-90-days-to-single-probes.md) | Accepted | 2026-12-30 |
+| 0282 | [The History view lists outages with their result, grouped into incidents](0282-the-history-view-lists-outages-with-their-result-grouped-into-incidents.md) | Accepted | 2026-12-30 |
+| 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted | 2026-12-30 |
+| 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
+| 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted | 2026-12-30 |
+| 0287 | [The History view reads the history on a change of health and every minute](0287-the-history-view-reads-the-history-on-a-change-of-health-and-every-minute.md) | Accepted | 2026-12-30 |
+| 0288 | [The address says when the History view is open](0288-the-address-says-when-the-history-view-is-open.md) | Accepted | 2026-12-30 |
+| 0289 | [The Checker page has a search for targets](0289-the-checker-page-has-a-search-for-targets.md) | Accepted | 2026-12-30 |
+| 0290 | [All times in the History view are in UTC](0290-all-times-in-the-history-view-are-in-utc.md) | Accepted | 2026-12-30 |
 
 ## infra
 

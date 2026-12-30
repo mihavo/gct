@@ -1,6 +1,6 @@
 # ADR-0263: Time in which a target wasn't watched is no data
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0284](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) (time in which the checker wasn't running is shown on its own)
 - Date: 2026-12-30
 - Component: checker, dashboard
 - Related: [ADR-0133](0133-the-health-endpoint-answers-503-when-probe-results-stop.md), [ADR-0153](0153-the-targets-answer-keeps-old-results-and-marks-them-stale.md), [ADR-0261](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md)

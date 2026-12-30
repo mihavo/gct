@@ -1,6 +1,6 @@
 # ADR-0165: The dashboard has status squares and health filters, but no search or sorting
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0289](0289-the-checker-page-has-a-search-for-targets.md) (the page has a search)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md), [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md)

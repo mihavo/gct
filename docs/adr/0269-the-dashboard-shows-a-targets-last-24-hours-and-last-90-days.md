@@ -1,6 +1,6 @@
 # ADR-0269: The dashboard shows a target's last 24 hours and last 90 days
 
-- Status: Accepted
+- Status: Superseded by [ADR-0281](0281-the-history-view-zooms-from-90-days-to-single-probes.md) (30 or 90 days, with a zoom down to single target probes)
 - Date: 2026-12-30
 - Component: dashboard, checker
 - Related: [ADR-0151](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md), [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md), [ADR-0261](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md), [ADR-0263](0263-time-in-which-a-target-wasnt-watched-is-no-data.md)

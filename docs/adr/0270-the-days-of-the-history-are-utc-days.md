@@ -1,6 +1,6 @@
 # ADR-0270: The days of the history are UTC days
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0290](0290-all-times-in-the-history-view-are-in-utc.md) (the times in the History view are in UTC too)
 - Date: 2026-12-30
 - Component: checker, dashboard
 - Related: [ADR-0163](0163-the-targets-answer-gives-probe-times-and-the-checkers-current-time.md), [ADR-0182](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md), [ADR-0269](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md)

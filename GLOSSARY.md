@@ -75,20 +75,28 @@ Said of the checker's **Probe Results** as a whole when no new one has arrived f
 _Avoid_: Outdated, expired, **Unknown** (which is about one **Target** or **Route**)
 
 **History**:
-The record of when each **Target** was **Healthy**, **Unhealthy** or had **No Data**.
+The record of when each **Target** was **Healthy** or **Unhealthy**, and when that isn't known because of **No Data** or because the checker was **Not Running**.
 _Avoid_: Log, past results, status history
 
 **Uptime**:
-The share of a period in which a **Target** was **Healthy**, not counting the time with **No Data**.
+The share of a period in which a **Target** was **Healthy**, not counting the time with **No Data** or with the checker **Not Running**.
 _Avoid_: Availability, success rate
 
 **Outage**:
 A stretch of time in which a **Target** was **Unhealthy** without a break.
-_Avoid_: Incident, downtime
+_Avoid_: **Incident** (which can have several), downtime
+
+**Incident**:
+One or more **Outages** that started close together, shown as one.
+_Avoid_: **Outage** (which is about one **Target**), alert
 
 **No Data**:
-Said of time in the **History** in which a **Target** was **Unknown** or the checker wasn't watching it.
-_Avoid_: Gap, **Unknown** (which is about a **Target**'s health now), **Stale**
+Said of time in the **History** in which the checker was running, but a **Target**'s health wasn't known.
+_Avoid_: Gap, **Not Running**, **Unknown** (which is about a **Target**'s health now), **Stale**
+
+**Not Running**:
+Said of time in the **History** in which the checker itself was stopped or asleep.
+_Avoid_: Offline, down, **No Data**
 
 **Dashboard**:
 The read-only web app that shows a person the health and latest **Probe Result** of every **Target**, the **Request Handling** of every **Route**, and the latest **Lines** of every **Source**.

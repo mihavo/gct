@@ -1,6 +1,6 @@
 # ADR-0271: The first version of the history has no list of outages
 
-- Status: Accepted
+- Status: Superseded by [ADR-0282](0282-the-history-view-lists-outages-with-their-result-grouped-into-incidents.md) (outages are listed as incidents, with their result)
 - Date: 2026-12-30
 - Component: dashboard, checker
 - Related: [ADR-0261](0261-a-targets-uptime-is-the-share-of-time-it-was-healthy.md), [ADR-0269](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md)
