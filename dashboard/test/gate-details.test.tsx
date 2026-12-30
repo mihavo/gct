@@ -323,6 +323,7 @@ describe("the request path and the breaker", () => {
     "follow the gate's handling and reason: %s",
     async (_, changes, marks, state) => {
       await openGate([route("orders", changes)])
+      expectCurrent()
       expect(readDetails()!.steps.map(([, mark]) => mark)).toEqual(marks)
       expect(readDetails()!.box.state).toBe(state)
     }
