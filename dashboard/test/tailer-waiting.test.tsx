@@ -5,6 +5,7 @@ import { advance, hideTab, openPage, showTab } from "./dashboard"
 import { setTimeZone } from "./reading"
 import {
   expectLost,
+  failure,
   hello,
   line,
   lineOf,
@@ -31,6 +32,10 @@ function layOut(element: HTMLElement) {
   const isHidden = () =>
     element.closest("[hidden], [style*='display: none']") !== null
   const end = () => Math.max(0, element.scrollHeight - element.clientHeight)
+  element.getBoundingClientRect = () => {
+    const bannerHeight = readState().alerts.length > 0 ? 36 : 0
+    return new DOMRect(0, isHidden() ? 0 : 100 + bannerHeight)
+  }
   Object.defineProperties(element, {
     clientHeight: { get: () => (isHidden() ? 0 : shownHeight) },
     scrollHeight: {
@@ -179,6 +184,54 @@ describe("while scrolled up", () => {
     expect(rows()).toEqual(numbers(1, 50))
     expect(element.scrollTop).toBe(44)
     expect(newLines()).toBe("10 new lines")
+  })
+})
+
+describe("the text stays where it is on the screen", () => {
+  async function openLost() {
+    const page = await openScrolledUp(manyLines(1, 50))
+    const { element } = page
+    const place = () => element.getBoundingClientRect().top - element.scrollTop
+    const before = place()
+    page.answers.tailer = failure
+    page.streams[0].end()
+    await advance(0)
+    expectLost()
+    const expectSame = () => {
+      expect(element.clientHeight).toBeGreaterThan(0)
+      expect(place()).toBe(before)
+    }
+    expectSame()
+    return { ...page, expectSame }
+  }
+
+  test("through a loss, other pages and a new connection", async () => {
+    const { answers, hold, streams, expectSame } = await openLost()
+    for (let time = 0; time < 3; time++) {
+      await openPage("Checker")
+      await advance(5000)
+      await openPage("Tailer")
+      expectSame()
+      await advance(5000)
+      expectLost()
+      expectSame()
+    }
+    answers.tailer = hold
+    await advance(2000)
+    await say(streams[1], hello())
+    expect(readState().alerts).toEqual([])
+    expectSame()
+  })
+
+  test("when the connection comes back while nothing matches", async () => {
+    const { answers, hold, streams, expectSame } = await openLost()
+    await filterBy("refunds")
+    answers.tailer = hold
+    await advance(2000)
+    await say(streams[1], hello())
+    expect(readState().alerts).toEqual([])
+    await filterBy("")
+    expectSame()
   })
 })
 

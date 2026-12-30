@@ -30,9 +30,4 @@ describe("the page follows the newest line", () => {
     expect(decideFollowing(false, 0, short)).toBe(true)
     expect(decideFollowing(false, 300, short)).toBe(true)
   })
-
-  test.each([true, false])("as before while it isn't shown: %s", (was) => {
-    const hidden = { top: 0, height: 0, length: 0 }
-    expect(decideFollowing(was, 300, hidden)).toBe(was)
-  })
 })

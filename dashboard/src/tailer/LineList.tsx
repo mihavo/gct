@@ -26,19 +26,20 @@ type Props = {
   onFollow: (isFollowing: boolean) => void
 }
 
-type Before = { top?: number; hadFocus: boolean }
+type Before = { wasShown: boolean; hadFocus: boolean }
 
 export class LineList extends Component<Props> {
   list = createRef<HTMLElement>()
   button = createRef<HTMLButtonElement>()
   following = true
   position = 0
+  listTop = 0
   hasLines = false
 
   componentDidMount() {
     this.hasLines = this.props.hasLines
     window.addEventListener("resize", this.followAfterResize)
-    this.holdPlace()
+    this.holdPlace(false)
     this.follow()
   }
 
@@ -46,14 +47,14 @@ export class LineList extends Component<Props> {
     this.notePosition()
     const { activeElement } = document
     return {
-      top: this.measureTop(),
+      wasShown: this.measure() !== undefined,
       hadFocus: activeElement !== null && activeElement === this.button.current,
     }
   }
 
   componentDidUpdate(_props: Props, _state: unknown, before: Before) {
     this.hasLines = this.props.hasLines
-    this.holdPlace(before.top)
+    this.holdPlace(before.wasShown)
     this.follow()
     if (before.hadFocus && !this.button.current) {
       this.list.current?.focus({ preventScroll: true })
@@ -64,27 +65,24 @@ export class LineList extends Component<Props> {
     window.removeEventListener("resize", this.followAfterResize)
   }
 
-  measureTop() {
+  measure() {
     const list = this.list.current
-    return list && this.hasLines && list.clientHeight > 0
-      ? list.getBoundingClientRect().top
-      : undefined
+    return list && this.hasLines && list.clientHeight > 0 ? list : undefined
   }
 
   notePosition = () => {
-    const list = this.list.current
-    if (!list || !this.hasLines) {
+    const list = this.measure()
+    if (!list) {
       return
     }
-    const { scrollTop: top, clientHeight: height, scrollHeight: length } = list
+    const { scrollTop, clientHeight, scrollHeight } = list
     const isFollowing = decideFollowing(this.following, this.position, {
-      top,
-      height,
-      length,
+      top: scrollTop,
+      height: clientHeight,
+      length: scrollHeight,
     })
-    if (height > 0) {
-      this.position = top
-    }
+    this.position = scrollTop
+    this.listTop = list.getBoundingClientRect().top
     this.setFollowing(isFollowing)
   }
 
@@ -95,14 +93,14 @@ export class LineList extends Component<Props> {
     }
   }
 
-  holdPlace(topBefore?: number) {
-    const list = this.list.current
-    const top = this.measureTop()
-    if (this.following || !list || top === undefined) {
+  holdPlace(wasShown: boolean) {
+    const list = this.measure()
+    if (this.following || !list) {
       return
     }
-    if (top !== topBefore) {
-      this.position += top - (topBefore ?? top)
+    const shift = list.getBoundingClientRect().top - this.listTop
+    if (shift !== 0 || !wasShown) {
+      this.position += shift
       list.scrollTop = this.position
     }
     this.notePosition()

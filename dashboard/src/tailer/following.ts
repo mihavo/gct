@@ -7,7 +7,7 @@ export function decideFollowing(
   topBefore: number,
   { top, height, length }: Place
 ) {
-  if (height === 0 || (top === topBefore && length > height)) {
+  if (top === topBefore && length > height) {
     return wasFollowing
   }
   const isAtEnd = length - top - height <= endPx
