@@ -87,6 +87,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0273 | [The gate refuses control characters in route prefixes](0273-the-gate-refuses-control-characters-in-route-prefixes.md) | Accepted | 2026-12-30 |
 | 0274 | [A route prefix is written as the decoded path](0274-a-route-prefix-is-written-as-the-decoded-path.md) | Accepted | 2026-12-30 |
 | 0280 | [The gate logs one line when it is up](0280-the-gate-logs-one-line-when-it-is-up.md) | Accepted | 2026-12-30 |
+| 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
