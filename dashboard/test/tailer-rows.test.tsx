@@ -61,21 +61,20 @@ describe("a row", () => {
     const shown = await show(...lines.map(({ text }) => text))
     for (const [index, { level, message, fields }] of lines.entries()) {
       const row = shown[index]
-      const texts = [...row.querySelectorAll("*")].map(
-        ({ textContent }) => textContent
-      )
+      const textsOf = (selector: string) =>
+        [...row.querySelectorAll(selector)].map(
+          ({ textContent }) => textContent
+        )
       const keys = fields.map(([key, value]) =>
         key === "RequestID" ? `${key}=${value}` : `${key}=`
       )
-      expect(texts).toEqual(
-        expect.arrayContaining([
-          "gate",
-          time,
-          ...(level ? [level] : []),
-          message,
-          ...keys,
-        ])
-      )
+      expect(textsOf("bdi")).toContain(message)
+      expect(textsOf("span")).toEqual([
+        "gate",
+        time,
+        ...(level ? [level] : []),
+        ...keys,
+      ])
     }
   })
 

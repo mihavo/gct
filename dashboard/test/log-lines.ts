@@ -133,7 +133,10 @@ export const gateLines = [
 
 export const otherLines = [
   logged("INFO", "Shutting down gatherer:"),
+  logged("INFO", "Shutting down gatherer, results channel closed"),
   logged("INFO", "Shutting down worker..."),
+  logged("INFO", "Shutting down worker, dropping result..."),
+  logged("INFO", "Shutting down scheduler..."),
   logged("ERROR", "rendering results", [
     "error",
     '"write /dev/stdout: broken pipe"',
