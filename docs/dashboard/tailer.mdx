@@ -65,15 +65,15 @@ Three filters limit the list. A line is shown only if it passes all of them.
 | Sources | Click a source to hide its lines, and click again to show them. Next to its name is how long ago the tailer read its last line, or "no lines" if the page hasn't had one from it. |
 | Levels | The same for INFO, WARN, ERROR and "No level". Lines with another level, such as DEBUG, and all rounds count as lines without a level. |
 
-The text is searched as you type it, so `[`, `*` and `.` are ordinary characters. Upper and lower case don't matter, and spaces at the ends are ignored. The search covers the whole line as the program wrote it, with its date and level, but not the name of the source. The request ID counts at the place where the program wrote it, not at the end of the row.
+The text is searched as you type it, so `[`, `*` and `.` are ordinary characters. Upper and lower case don't matter, and spaces at the ends are ignored. The search covers the whole line as the program wrote it, with its date and level, but not the name of the source. The request ID counts at the place where the program wrote it, not at the end of the row. If the tailer cut a line at 16 KB, only the part that is on the page is searched.
 
 The filters search only the lines on the page, not the log files. They only hide: new lines keep arriving and old ones drop off, and without the filter every line on the page is back in its place. The dashed rows about [missing lines](#when-lines-are-missing) are always shown, because the missing lines could have matched. At the bottom left, the page says how many of its lines are shown.
 
 If nothing matches, the page says "No lines match" and offers "Clear filters", which takes off all three.
 
-The ages of the sources come from the tailer's clock. While the page isn't connected, it shows the time of the last line instead, in your browser's time zone. After a restart of the tailer with other sources, the list has the new ones. Lines of a source that is gone stay on the page until they drop off, also if you had hidden that source.
+The ages of the sources come from the tailer's clock. While the page isn't connected, it shows the time of the last line instead, in your browser's time zone. After a restart of the tailer with other sources, the list has the new ones. Lines of a source that is gone stay on the page until they drop off, also if you had hidden that source. If the source comes back after another restart, it is hidden again.
 
-A link can fill in the text, such as `/tailer?text=orders`. It replaces the text from before, but not the other two filters. Typing doesn't change the address. The page keeps its filters while you are on another page of the dashboard, and forgets them when you reload it.
+A link can fill in the text, such as `/tailer?text=orders`. It replaces the text from before, but not the other two filters. Typing doesn't change the address, so going back to such an address fills in its text again. An address with an empty text, or only spaces, changes nothing. The page keeps its filters while you are on another page of the dashboard, and forgets them when you reload it.
 
 ### Rounds with a text filter
 
@@ -84,7 +84,9 @@ Every round lists every target, so a target's name is in all of them. The row th
 | One target | round at 16:02:06, orders UNREACHABLE | Only that target |
 | Several targets | round at 16:02:06, 2 targets match | Only those targets |
 | The first line, such as a time | The same as without a filter | The whole round |
-| No target, but the table's heading or its last line | The same as without a filter | The whole round |
+| Only the last line, such as "not ok" | The same as without a filter | The whole round |
+
+The line with the column names isn't searched. It is the same in every round, so a search for "error" would otherwise find all of them.
 
 A round that is still growing is filtered too, and its row changes when another matching target arrives.
 

@@ -44,7 +44,7 @@ export function useFilters(opened: URLSearchParams) {
 
 function openWith(opened: URLSearchParams, filters: Filters) {
   const text = opened.get("text")
-  return { opened, filters: text ? { ...filters, text } : filters }
+  return { opened, filters: text?.trim() ? { ...filters, text } : filters }
 }
 
 export function toggle<Value>(hidden: ReadonlySet<Value>, value: Value) {
@@ -82,7 +82,7 @@ export function createFilter(filters: Filters, sources: string[]) {
     if (matches.length > 0) {
       return { ...round, matches }
     }
-    return round.lines.some(hasText) ? round : undefined
+    return round.result && hasText(round.lines.at(-1)!) ? round : undefined
   }
 
   function show(row: Row): ShownRow | undefined {
@@ -131,5 +131,5 @@ export function countLines(rows: ShownRow[]) {
 }
 
 function fold(text: string) {
-  return text.toUpperCase()
+  return text.toLowerCase().toUpperCase()
 }

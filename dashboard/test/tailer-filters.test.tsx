@@ -1,6 +1,6 @@
 import { act, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
-import { mixed, none } from "./checker-tables"
+import { allOk, mixed, none } from "./checker-tables"
 import { advance, followLink, openPage } from "./dashboard"
 import { setTimeZone } from "./reading"
 import {
@@ -58,6 +58,19 @@ describe("the text filter", () => {
     expect(lineCount()).toBe("3 lines, keeps the latest 2,000")
   })
 
+  test.each([
+    ["STRAẞE", "straße"],
+    ["STRAẞE", "strasse"],
+    ["straße", "STRAẞE"],
+    ["\u212a", "k"],
+    ["\u2126", "ω"],
+    ["ΟΔΟΣ", "οδοσ"],
+    ["İSTANBUL", "i\u0307stanbul"],
+  ])("finds %s by %s", async (written, typed) => {
+    await show(line(1, `a ${written} b`), line(2, "other"))
+    expect(await rowsWith(typed)).toEqual([`gate a ${written} b`])
+  })
+
   test("searches the whole text, also where the page moves a part", async () => {
     const text = `${time} INFO Request Details RequestID=7 path=/orders`
     await show(line(1, text), line(2, "other"))
@@ -87,6 +100,10 @@ describe("the text filter", () => {
 
     await followLink("/checker")
     await followLink("/tailer?text=")
+    expect(textFilter().value).toBe("users")
+
+    await followLink("/checker")
+    await followLink("/tailer?text=%20")
     expect(textFilter().value).toBe("users")
 
     await followLink("/checker")
@@ -122,6 +139,21 @@ describe("a round under a text filter", () => {
     expect(await rowsWith("7 targets")).toEqual(all.slice(0, 1))
     expect(await rowsWith("no results")).toEqual(all.slice(1))
     expect(await rowsWith("refunds")).toEqual([])
+  })
+
+  test("doesn't search the line with the column names", async () => {
+    const { streams } = await show(table(1, allOk), table(10, none))
+    for (const name of ["error", "expected", "status", "duration  error"]) {
+      expect(await rowsWith(name)).toEqual([])
+    }
+    expect(await rowsWith("0 not ok")).toEqual([`${round}, all 2 ok`])
+
+    await say(streams[0], table(20, mixed.slice(0, 2)))
+    expect(await rowsWith("error")).toEqual([])
+    expect(await rowsWith("16:02:06")).toHaveLength(3)
+    await filterBy("error")
+    await say(streams[0], table(22, mixed.slice(2)))
+    expect(rows()).toEqual([`${round}, zebra ERROR`])
   })
 
   test("changes while the round grows", async () => {
