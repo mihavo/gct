@@ -161,9 +161,12 @@ describe("the message and the fields", () => {
     ["  a\t\tb   c  ", ["  a\t\tb   c  "]],
     ["  a\t\tb   c  d=1", ["  a\t\tb   c ", "d=1"]],
     [
-      'm a="b  c\td = \\"e=f\\" g" h=1',
-      ["m", 'a="b  c\td = \\"e=f\\" g"', "h=1"],
+      'm a="b  c d = \\"e=f\\" g" h=1',
+      ["m", 'a="b  c d = \\"e=f\\" g"', "h=1"],
     ],
+    ['m a="b  c\td" h=1', ['m a="b  c\td" h=1']],
+    ["m\tn RequestID=1 a=2", ["m\tn", "RequestID=1", "a=2"]],
+    ["m n\t RequestID=1 a=2", ["m n\t", "RequestID=1", "a=2"]],
     [
       String.raw`m a="\\" b="\\\"" c=1`,
       ["m", String.raw`a="\\"`, String.raw`b="\\\""`, "c=1"],
@@ -182,6 +185,11 @@ describe("the message and the fields", () => {
     'm RequestID=1 err="open a=1 b=2\\',
     'm RequestID=1 err="a \\" b=2 \\\\',
     'm RequestID=1 err="a \\" b=2',
+    'm "my key"="a RequestID=1 b=2',
+    'm RequestID=1 "my key"="',
+    'm RequestID=1 "my key"="a b=2\\',
+    'm RequestID=1 "my \\"=\\" key"="a \\" b=2',
+    'm RequestID=1 ""="a b=2',
   ])("stay whole when a value isn't closed: %j", (rest) => {
     expect(readRest(rest)).toEqual([rest])
   })
@@ -197,6 +205,68 @@ describe("the message and the fields", () => {
     expect(readRest(`m ${early.join(" ")} then a=1`)).toEqual([
       `m ${early.join(" ")} then`,
       "a=1",
+    ])
+  })
+})
+
+describe("a character that slog escapes in every field", () => {
+  const nameOf = (character: string) =>
+    `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`
+  const named = (characters: string) =>
+    [...characters].map((character) => [nameOf(character), character])
+
+  const escaped = named(
+    "\u0000\u0008\u0009\u000a\u000d\u001b\u001c\u001f\u0080\u0085\u009f" +
+      "\u2028\u2029\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e" +
+      "\u2066\u2067\u2068\u2069"
+  )
+
+  test.each(escaped)("%s leaves the end as written", (_, character) => {
+    const rests = [
+      `m RequestID=1 a="x${character}y" b=2`,
+      `m RequestID=1 a="${character}"`,
+      `m a="${character}x" RequestID=1 b=2`,
+      `m RequestID="x${character}" b=2`,
+      `m RequestID=1 "x${character}y"=1 b=2`,
+      `m${character} a="${character}" RequestID=1`,
+    ]
+    expect(rests.map(readRest)).toEqual(rests.map((rest) => [rest]))
+  })
+
+  test.each(escaped.filter(([, character]) => !/\s/.test(character)))(
+    "%s leaves the end as written, also without quotes",
+    (_, character) => {
+      const rests = [
+        `m RequestID=1 a=x${character}y b=2`,
+        `m RequestID=1 a=${character}`,
+        `m ${character}=1 RequestID=1`,
+      ]
+      expect(rests.map(readRest)).toEqual(rests.map((rest) => [rest]))
+    }
+  )
+
+  test.each(escaped)("%s in the message stays there", (_, character) => {
+    const messages = [`m${character}`, `${character} m`, `m x${character}y n`]
+    for (const message of messages) {
+      expect(readRest(`${message} RequestID=1 a=2`)).toEqual([
+        message,
+        "RequestID=1",
+        "a=2",
+      ])
+    }
+  })
+
+  test.each(
+    named(
+      "\u0020\u007e\u00a0\u00a1\u00ad\u061b\u061d\u200b\u200d\u2010" +
+        "\u2027\u202f\u2065\u206a\u3000\ufeff\u05e9\u0627"
+    )
+  )("isn't %s", (_, character) => {
+    expect(readRest(`m RequestID=1 a="x${character}y" b=2`)).toEqual([
+      "m",
+      "RequestID=1",
+      `a="x${character}y"`,
+      "b=2",
     ])
   })
 })
@@ -254,8 +324,16 @@ describe("made-up lines", () => {
   const words = ["plain", "WARN", "a=b", "x == y", '"said"', "tab\t", "", "🐝"]
   const keys = ["RequestID", "path", "duration:", "my key", 'q"k', "é", "a=b"]
 
+  const quoteRaw = (text: string) =>
+    /^[^\s"=]+$/.test(text) ? text : `"${text.replace(/["\\]/g, "\\$&")}"`
   const quote = (text: string) =>
-    /^[^\s"=]+$/.test(text) ? text : JSON.stringify(text)
+    /^[^\s"=\p{C}]+$/u.test(text)
+      ? text
+      : JSON.stringify(text).replace(
+          /[^\P{Z} ]|\p{C}/gu,
+          (character) =>
+            `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`
+        )
   const makeText = () => several(8, () => pick(pieces)).join("")
 
   test("have the parts they were written with", () => {
@@ -267,6 +345,22 @@ describe("made-up lines", () => {
       const text = `${time} ${level} ${message}${written}`
       expect(read(text), text).toEqual({ time, level, message, fields })
     }
+  })
+
+  test("stay whole with characters that slog would have escaped", () => {
+    const found = { split: 0, whole: 0 }
+    for (let count = 0; count < 10_000; count++) {
+      const fields = several(6, () =>
+        [quoteRaw(pick(keys)), quoteRaw(makeText())].join("=")
+      )
+      const written = fields.map((field) => ` ${field}`).join("")
+      const isWhole = /[\0\t\r\u2028\u202e]/.test(written)
+      found[isWhole ? "whole" : "split"]++
+      expect(readRest(`m\tn${written}`)).toEqual(
+        isWhole ? [`m\tn${written}`] : ["m\tn", ...fields]
+      )
+    }
+    expect(Math.min(found.split, found.whole)).toBeGreaterThan(1000)
   })
 
   test("lose nothing when they are only noise", () => {
@@ -301,10 +395,15 @@ describe("a long line", () => {
     ["fields with a wrong end", ' a="b"c'],
     ["keys without values", " a="],
     ["open quoted keys", ' "a'],
+    ["quoted keys with open values", ' "a"="'],
+    ["quoted keys with escaped quotes", ' "\\"\\\\"="'],
+    ["quoted keys of backslashes", ' "\\\\\\\\"="b\\\\'],
+    ["quoted keys that end in a backslash", ' "a\\"="'],
+    ["fields with a tab", ' "a"="\t"'],
     ["dates", `${time} `],
   ])("of %s is split quickly", (_, piece) => {
     const body = piece.repeat(Math.ceil(long / piece.length))
-    const texts = ["", "m ", 'm a="', 'm "', "m a=", "m a=1 "].flatMap(
+    const texts = ["", "m ", 'm a="', 'm "', 'm "k"="', "m a=1 "].flatMap(
       (start) => ["", '"', "\\", " z=1", '" z'].map((end) => start + body + end)
     )
     const started = performance.now()

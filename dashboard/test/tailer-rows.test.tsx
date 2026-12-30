@@ -171,6 +171,64 @@ describe("the request ID", () => {
   })
 })
 
+describe("the request ID stays in its place", () => {
+  const fifty = " a=1".repeat(50)
+
+  test.each([
+    ["inside a key", "m RequestID=1 route=orders er"],
+    ["right after a key", "m RequestID=1 route=orders err="],
+    ["after a space", "m RequestID=1 route=orders "],
+    ["inside a quoted value", 'm RequestID=1 route=orders err="a b=2'],
+    ["inside the value of a quoted key", 'm RequestID=1 "my key"="a b=2'],
+    ["inside a quoted key", 'm RequestID=1 route=orders "my k'],
+  ])("in a line cut %s", async (_, rest) => {
+    const { streams } = await openTailer()
+    const text = `${time} WARN ${rest}`
+    await say(streams[0], hello(), line(1, text, { cut: true }))
+    expect(rows()).toEqual([`gate ${text}${cutLabel}`])
+    expect(asOnScreen(rowElements()[0])).toBe(`gate ${text}${cutLabel}`)
+  })
+
+  test.each([
+    ["more than 50 fields", `m RequestID=1${fifty}`],
+    ["two spaces after it", "m RequestID=1  a=2 b=3"],
+    ["two spaces later", "m RequestID=1 a=2  b=3"],
+    ["a tab between fields", "m RequestID=1 a=2\tb=3"],
+    ["a tab in a value", 'm RequestID=1 k="a\tb" z=1'],
+    ["a tab in its own value", 'm RequestID="a\tb" k=v z=1'],
+    ["a line separator", 'm RequestID=1 k="a\u2029b" z=1'],
+    ["a character that turns the text", "m RequestID=1 a=x\u202ey z=1"],
+    ["one that ends an isolated part", "m RequestID=1 a=x\u2069y z=1"],
+    ["a value for a quoted key that isn't closed", 'm "k"="a RequestID=1 b=2'],
+  ])("with %s", async (_, rest) => {
+    expect(await showOnScreen(rest)).toBe(rest)
+  })
+
+  test("and the whole end is in one isolated part then", async () => {
+    const texts = ['k="a\tb" z=1', "a=x\u202ey z=1", "a=x\u2067y", "a=\u2069"]
+    const shown = await show(
+      ...texts.map((fields) => `${time} WARN m RequestID=1 ${fields}`)
+    )
+    expect(
+      shown.map((row) =>
+        [...row.querySelectorAll("bdi")].map(({ textContent }) => textContent)
+      )
+    ).toEqual(texts.map((fields) => [`m RequestID=1 ${fields}`]))
+  })
+
+  test("but not with a tab only in the message, or 50 fields", async () => {
+    const others = " a=1".repeat(49)
+    const shown = await show(
+      `${time} WARN m\tn RequestID=1 a=2`,
+      `${time} WARN m RequestID=1${others}`
+    )
+    expect(shown.map(asOnScreen)).toEqual([
+      `gate ${time} WARN m\tn a=2 RequestID=1`,
+      `gate ${time} WARN m${others} RequestID=1`,
+    ])
+  })
+})
+
 describe("the level", () => {
   test("WARN and ERROR stand out by their row and their label", async () => {
     const [info, warn, error] = await show(
