@@ -142,6 +142,9 @@ func TestRequestIDNamedInConnectionStillArrives(t *testing.T) {
 	})
 	res, _ := streamDo(t, gate, http.MethodGet, "/stream", map[string]string{"Connection": "X-Request-Id", "X-Request-Id": "from-client"})
 	id := checkOneRequestID(t, buf, res.Header)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 from the upstream", res.StatusCode)
+	}
 	if got := <-received; !slices.Equal(got, []string{id}) {
 		t.Errorf("the upstream got X-Request-Id %q, want [%q]", got, id)
 	}
