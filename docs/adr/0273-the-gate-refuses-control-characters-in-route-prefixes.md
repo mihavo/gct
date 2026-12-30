@@ -1,4 +1,4 @@
-# ADR-0001: The gate refuses control characters in route prefixes
+# ADR-0273: The gate refuses control characters in route prefixes
 
 - Status: Accepted
 - Date: 2026-12-30

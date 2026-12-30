@@ -1,4 +1,4 @@
-# ADR-0002: A route prefix is written as the decoded path
+# ADR-0274: A route prefix is written as the decoded path
 
 - Status: Accepted
 - Date: 2026-12-30
