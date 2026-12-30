@@ -5,7 +5,10 @@ const start = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}) (?:(INFO|WARN|ERROR) )?/
 const field =
   /("[^"\\]*(?:\\[^][^"\\]*)*"|[^\s"=]+)=("[^"\\]*(?:\\[^][^"\\]*)*"|[^\s"=]+)(?= |$)/y
 
-const unclosedField = /[^\s"=]+="[^"\\]*(?:\\[^][^"\\]*)*\\?$/y
+const unclosedField =
+  /(?:"[^"\\]*(?:\\[^][^"\\]*)*"|[^\s"=]+)="[^"\\]*(?:\\[^][^"\\]*)*\\?$/y
+
+const escapedInFields = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u
 
 export type Level = "INFO" | "WARN" | "ERROR"
 
@@ -53,7 +56,8 @@ function splitFields(text: string): Pick<Parts, "message" | "fields"> {
       space = text.indexOf(" ", space + 1)
     }
   }
-  return fields.length > maxFields
+  return fields.length > maxFields ||
+    escapedInFields.test(text.slice(messageEnd))
     ? unsplit
     : { message: text.slice(0, messageEnd), fields }
 }
