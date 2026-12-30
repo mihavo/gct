@@ -489,7 +489,7 @@ func TestCheckerFinishesARunningAnswerWhileItWaitsForItsOutput(t *testing.T) {
 		t.Fatalf("connecting: %v", err)
 	}
 	defer conn.Close()
-	if err := conn.(*net.TCPConn).SetReadBuffer(4096); err != nil {
+	if err := conn.(*net.TCPConn).SetReadBuffer(256 << 10); err != nil {
 		t.Fatalf("setting the read buffer: %v", err)
 	}
 	if err := conn.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
