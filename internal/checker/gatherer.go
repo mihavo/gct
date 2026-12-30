@@ -34,6 +34,9 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 	ticker := time.NewTicker(c.Config.Interval)
 	defer ticker.Stop()
 	defer func() {
+		if c.gaveUp.Load() {
+			return
+		}
 		table.lastLines = 0
 		present()
 	}()

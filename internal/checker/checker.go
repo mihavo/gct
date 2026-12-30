@@ -22,6 +22,7 @@ type Checker struct {
 	results chan Result
 	busy    chan string
 	health  atomic.Pointer[healthSnapshot]
+	gaveUp  atomic.Bool
 	now     func() time.Time
 }
 
