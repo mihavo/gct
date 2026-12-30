@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -445,10 +446,11 @@ func TestComposeConnectsTheDashboardToEveryProgram(t *testing.T) {
 	programs := []struct {
 		service, variable string
 		server            *ServerConfig
+		published         []any
 	}{
-		{"checker", "CHECKER_URL", &checker.Server},
-		{"gate", "GATE_URL", gate.StatusServer},
-		{"tailer", "TAILER_URL", tailer.Server},
+		{"checker", "CHECKER_URL", &checker.Server, nil},
+		{"gate", "GATE_URL", gate.StatusServer, []any{"8080:8080"}},
+		{"tailer", "TAILER_URL", tailer.Server, nil},
 	}
 	for _, program := range programs {
 		t.Run(program.service, func(t *testing.T) {
@@ -458,17 +460,12 @@ func TestComposeConnectsTheDashboardToEveryProgram(t *testing.T) {
 			if program.server.ListenAddress != "0.0.0.0" {
 				t.Errorf("it listens on %q, which other containers can't reach", program.server.ListenAddress)
 			}
-			port := strconv.Itoa(program.server.Port)
-			want := "http://" + program.service + ":" + port
+			want := "http://" + program.service + ":" + strconv.Itoa(program.server.Port)
 			if got := compose.Services["dashboard"].Environment[program.variable]; got != want {
 				t.Errorf("%s = %q, want %q", program.variable, got, want)
 			}
-			for name, service := range compose.Services {
-				for _, published := range service.Ports {
-					if strings.Contains(fmt.Sprint(published), port) {
-						t.Errorf("service %q publishes port %s: %v", name, port, published)
-					}
-				}
+			if got := compose.Services[program.service].Ports; !slices.Equal(got, program.published) {
+				t.Errorf("it publishes ports %v, want %v", got, program.published)
 			}
 		})
 	}
