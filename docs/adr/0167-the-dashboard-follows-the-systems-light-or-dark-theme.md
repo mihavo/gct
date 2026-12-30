@@ -1,6 +1,6 @@
 # ADR-0167: The dashboard follows the system's light or dark theme
 
-- Status: Accepted
+- Status: Superseded by [ADR-0256](0256-the-dashboard-has-a-theme-switch.md) (the dashboard now has a switch)
 - Date: 2026-12-28
 - Component: dashboard
 - Related: [ADR-0156](0156-the-dashboard-is-styled-with-tailwind-and-shadcn-ui.md), [ADR-0161](0161-the-dashboard-uses-the-panel-layout.md)

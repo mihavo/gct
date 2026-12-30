@@ -241,7 +241,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0164 | [The dashboard says "Failed in a row" and shows the real count](0164-the-dashboard-says-failed-in-a-row-and-shows-the-real-count.md) | Accepted | 2026-12-28 |
 | 0165 | [The dashboard has status squares and health filters, but no search or sorting](0165-the-dashboard-has-status-squares-and-health-filters-but-no-search-or-sorting.md) | Accepted | 2026-12-28 |
 | 0166 | [The dashboard has no table view](0166-the-dashboard-has-no-table-view.md) | Accepted | 2026-12-28 |
-| 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Accepted | 2026-12-28 |
+| 0167 | [The dashboard follows the system's light or dark theme](0167-the-dashboard-follows-the-systems-light-or-dark-theme.md) | Superseded | 2026-12-28 |
 | 0168 | [The first version of the dashboard is for desktop only](0168-the-first-version-of-the-dashboard-is-for-desktop-only.md) | Accepted (amended) | 2026-12-28 |
 | 0169 | [The navigation shows Gate and Tailer as disabled](0169-the-navigation-shows-gate-and-tailer-as-disabled.md) | Accepted (amended) | 2026-12-28 |
 | 0170 | [The dashboard's CI job is required and runs on every pull request](0170-the-dashboards-ci-job-is-required-and-runs-on-every-pull-request.md) | Accepted | 2026-12-28 |
@@ -313,6 +313,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0249 | [The upstream step of a ready to test route says "next request"](0249-the-upstream-step-of-a-ready-to-test-route-says-next-request.md) | Accepted | 2026-12-30 |
 | 0250 | [An open breaker shows when it opened only with old data](0250-an-open-breaker-shows-when-it-opened-only-with-old-data.md) | Accepted | 2026-12-30 |
 | 0251 | [The request ID stays in its place in a line that can't be split](0251-the-request-id-stays-in-its-place-in-a-line-that-cant-be-split.md) | Accepted | 2026-12-30 |
+| 0256 | [The dashboard has a theme switch](0256-the-dashboard-has-a-theme-switch.md) | Accepted | 2026-12-30 |
 
 ## infra
 
