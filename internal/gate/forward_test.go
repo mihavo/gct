@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/mihavo/gct/internal/config"
@@ -272,5 +273,51 @@ func TestForwardJoinsTheLocationPath(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestForwardRequestsDoNotChangeTheRoutesLocation(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, r.RequestURI)
+	}))
+	t.Cleanup(upstream.Close)
+
+	location := upstream.URL + "/api%2Fv1/users?x=1"
+	table, err := buildRoutingTable([]config.RoutesConfig{
+		{Name: "users", Prefix: "/users", Location: location},
+		{Name: "people", Prefix: "/people", Location: location},
+	})
+	if err != nil {
+		t.Fatalf("building routing table: %v", err)
+	}
+	h := &Handler{Routes: &table}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 5 {
+				for _, tt := range []struct{ target, want string }{
+					{"/users?a=b", "/api%2Fv1/users?x=1&a=b"},
+					{"/people?c=d", "/api%2Fv1/users?x=1&c=d"},
+					{"/users/", "/api%2Fv1/users/?x=1"},
+					{"/users//1", "/api%2Fv1/users//1?x=1"},
+					{"/people/1/../2/.", "/api%2Fv1/users/1/../2/.?x=1"},
+					{"/users", "/api%2Fv1/users?x=1"},
+				} {
+					rec := httptest.NewRecorder()
+					h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.target, nil))
+					if rec.Code != http.StatusOK || rec.Body.String() != tt.want {
+						t.Errorf("GET %s = %d, upstream request %q, want 200 and %q", tt.target, rec.Code, rec.Body.String(), tt.want)
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+
+	for _, route := range table.routes {
+		if got := route.Upstream.String(); got != location {
+			t.Errorf("route %q location after the requests = %q, want %q", route.Name, got, location)
+		}
 	}
 }
