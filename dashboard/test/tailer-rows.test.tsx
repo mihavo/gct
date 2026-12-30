@@ -46,7 +46,7 @@ function look(row: HTMLElement, word: string) {
 }
 
 describe("a row", () => {
-  test("has the whole text of every real line, in the written order", async () => {
+  test("has the whole text of every real line as written", async () => {
     const texts = [
       ...[...gateLines, ...otherLines].map(({ text }) => text),
       ...checkerTable,
@@ -101,7 +101,8 @@ describe("a row", () => {
   test("shows markup in every part only as text", async () => {
     const script = "<script>window.ran=1</script>"
     const image = '"<img src=x onerror=\\"window.ran=1\\">"'
-    const text = `${time} WARN ${script} <b>=${script} RequestID=${script} ${image}=${image}`
+    const fields = `<b>=${script} RequestID=${script} ${image}=${image}`
+    const text = `${time} WARN ${script} ${fields}`
     const [row] = await show(text)
     expect(row.textContent).toBe(`gate ${text}`)
     expect(row.querySelector("script, img, b")).toBeNull()

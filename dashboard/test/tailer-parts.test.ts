@@ -179,6 +179,7 @@ describe("the message and the fields", () => {
     'm RequestID=1 err="open a=1 b=2',
     'm RequestID=1 err="',
     'm RequestID=1 err="a \\',
+    'm RequestID=1 err="open a=1 b=2\\',
     'm RequestID=1 err="a \\" b=2 \\\\',
     'm RequestID=1 err="a \\" b=2',
   ])("stay whole when a value isn't closed: %j", (rest) => {
@@ -307,10 +308,10 @@ describe("a long line", () => {
       (start) => ["", '"', "\\", " z=1", '" z'].map((end) => start + body + end)
     )
     const started = performance.now()
-    const parts = texts.map((text) => takeApart(opening + text))
-    expect(performance.now() - started).toBeLessThan(generousMs)
-    expect(
-      parts.every((part, index) => putTogether(part) === opening + texts[index])
-    ).toBe(true)
+    for (const text of texts) {
+      const parts = takeApart(opening + text)
+      expect(performance.now() - started).toBeLessThan(generousMs)
+      expect(putTogether(parts) === opening + text).toBe(true)
+    }
   })
 })
