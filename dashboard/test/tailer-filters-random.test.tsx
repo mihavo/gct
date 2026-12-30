@@ -3,6 +3,9 @@ import { advance } from "./dashboard"
 import {
   createModel,
   createStream,
+  kept,
+  sendTable,
+  tableWith,
   type ModelRow,
   type Sent,
 } from "./rounds-model"
@@ -39,13 +42,14 @@ const texts = [
   " 1.207MS ",
   "3ms",
   "eof",
-  "200     ok",
+  "200       ok",
   "16:02:06",
   "12/29 16:02:06 w",
   "ROUND AT",
   "requestid=7 path",
   "[a.b]",
   "plain",
+  "target-0007",
   "é",
   "zzz",
 ]
@@ -222,6 +226,12 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])(
     }
 
     await send(next(20))
+    if (seed % 2 === 0) {
+      while (model.countLines() < kept - 100) {
+        const source = allSources[roll(2)]
+        await send([...sendTable(source, tableWith(20 + roll(40))), ...next(9)])
+      }
+    }
     for (let step = 0; step < 30; step++) {
       await send(next(1 + roll(step % 10 === 9 ? 900 : 25)))
       if (roll(3) === 0) {
