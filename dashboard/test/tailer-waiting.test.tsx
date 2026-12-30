@@ -1,0 +1,353 @@
+import { act, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, test } from "vitest"
+import { mixed } from "./checker-tables"
+import { advance, hideTab, openPage, showTab } from "./dashboard"
+import { setTimeZone } from "./reading"
+import {
+  expectLost,
+  hello,
+  line,
+  lineOf,
+  list,
+  manyLines,
+  missingLines,
+  openTailer,
+  readState,
+  restarted,
+  rowElements,
+  rows,
+  say,
+} from "./tailer"
+import { choice, filterBy, lineCount, switchChoice } from "./tailer-filters"
+import { openedLines, roundButtons, toggleRound } from "./tailer-rounds"
+
+const rowHeight = 22
+const shownHeight = 220
+
+beforeEach(() => setTimeZone("UTC"))
+
+function layOut(element: HTMLElement) {
+  let position = 0
+  const isHidden = () =>
+    element.closest("[hidden], [style*='display: none']") !== null
+  const end = () => Math.max(0, element.scrollHeight - element.clientHeight)
+  Object.defineProperties(element, {
+    clientHeight: { get: () => (isHidden() ? 0 : shownHeight) },
+    scrollHeight: {
+      get: () => {
+        const lines = element.querySelectorAll("li, li > div").length
+        return isHidden() ? 0 : Math.max(shownHeight, lines * rowHeight)
+      },
+    },
+    scrollTop: {
+      get: () => (isHidden() ? 0 : Math.min(position, end())),
+      set: (value: number) => {
+        if (!isHidden()) {
+          position = Math.max(0, Math.min(value, end()))
+        }
+      },
+    },
+  })
+  function scrollTo(top: number) {
+    act(() => {
+      element.scrollTop = top
+      element.dispatchEvent(new Event("scroll"))
+    })
+  }
+  return { element, end, scrollTo }
+}
+
+async function openScrolledUp(...events: string[]) {
+  const page = await openTailer()
+  await say(page.streams[0], hello(), ...events)
+  const layout = layOut(list()!)
+  layout.scrollTo(layout.end())
+  layout.scrollTo(44)
+  return { ...page, ...layout }
+}
+
+function button() {
+  return screen.queryByRole("button", { name: /new lines?$/ })
+}
+
+function newLines() {
+  return button()?.textContent
+}
+
+function jump() {
+  act(() => button()!.click())
+}
+
+function numbers(from: number, to: number) {
+  return Array.from(
+    { length: to - from + 1 },
+    (_, index) => `gate line ${from + index}`
+  )
+}
+
+function table(from: number, texts = mixed) {
+  return texts
+    .map((text, index) => line(from + index, text, { source: "checker" }))
+    .join("")
+}
+
+describe("while scrolled up", () => {
+  test("new lines wait and are counted, and the button shows them", async () => {
+    const { streams, element, end } = await openScrolledUp(manyLines(1, 50))
+    expect(button()).toBeNull()
+    await say(streams[0], manyLines(51, 51))
+    expect(newLines()).toBe("1 new line")
+    await say(streams[0], manyLines(52, 88))
+    expect(newLines()).toBe("38 new lines")
+    expect(rows()).toEqual(numbers(1, 50))
+    expect(element.scrollTop).toBe(44)
+    expect(lineCount()).toBe("50 lines, keeps the latest 2,000")
+
+    act(() => button()!.focus())
+    jump()
+    expect(button()).toBeNull()
+    expect(rows()).toEqual(numbers(1, 88))
+    expect(element.scrollTop).toBe(end())
+    expect(document.activeElement).toBe(element)
+
+    await say(streams[0], manyLines(89, 90))
+    expect(rows()).toEqual(numbers(1, 90))
+    expect(element.scrollTop).toBe(end())
+  })
+
+  test("reaching the end by hand does the same", async () => {
+    const { streams, element, end, scrollTo } = await openScrolledUp(
+      manyLines(1, 50)
+    )
+    await say(streams[0], manyLines(51, 60))
+    scrollTo(end() - 5)
+    expect(newLines()).toBe("10 new lines")
+    scrollTo(end() - 4)
+    expect(button()).toBeNull()
+    expect(rows()).toEqual(numbers(1, 60))
+    expect(element.scrollTop).toBe(end())
+  })
+
+  test("no line drops off until the jump", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 2000))
+    await say(streams[0], manyLines(2001, 2300))
+    expect(rows()).toEqual(numbers(1, 2000))
+    expect(newLines()).toBe("300 new lines")
+    jump()
+    expect(rows()).toEqual(numbers(301, 2300))
+  })
+
+  test("the page stays as it is through a loss and a restart", async () => {
+    const { streams, element } = await openScrolledUp(
+      manyLines(1, 49),
+      line(50, "hidden", { source: "checker" })
+    )
+    await switchChoice("checker")
+    const before = element.innerHTML
+    streams[0].end()
+    await advance(0)
+    expectLost()
+    expect(element.innerHTML).toBe(before)
+
+    await advance(2000)
+    await say(
+      streams[1],
+      hello({ run: "b", sources: ["gate", "a-much-longer-name"] }),
+      lineOf("b", 1, "new")
+    )
+    expect(readState().header).toMatch(/^Live, 2 sources/)
+    expect(choice("a-much-longer-name")).toBeDefined()
+    expect(element.innerHTML).toBe(before)
+    expect(element.scrollTop).toBe(44)
+    expect(lineCount()).toBe("49 of 50 lines, keeps the latest 2,000")
+    expect(newLines()).toBe("1 new line")
+
+    jump()
+    expect(rows().slice(-3)).toEqual(["checker hidden", restarted, "gate new"])
+  })
+
+  test.each([
+    ["a hidden tab", hideTab, showTab],
+    ["another page", () => openPage("Checker"), () => openPage("Tailer")],
+  ])("%s changes nothing, and missed lines wait", async (_, leave, comeBack) => {
+    const { streams, element } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], manyLines(51, 52))
+    await leave()
+    await advance(60_000)
+    await comeBack()
+    await say(streams[1], hello(), manyLines(53, 60))
+    expect(rows()).toEqual(numbers(1, 50))
+    expect(element.scrollTop).toBe(44)
+    expect(newLines()).toBe("10 new lines")
+  })
+})
+
+describe("more than 2,000 waiting lines", () => {
+  test("leave a row that says how many are missing", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], manyLines(51, 2050))
+    expect(newLines()).toBe("2,000 new lines")
+    await say(streams[0], manyLines(2051, 2060))
+    await say(streams[0], manyLines(2061, 2170))
+    expect(newLines()).toBe("2,000 new lines")
+    expect(rows()).toEqual(numbers(1, 50))
+    jump()
+    expect(rows()).toEqual(["120 lines are missing", ...numbers(171, 2170)])
+  })
+
+  test("add up with what the tailer reports among them", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], missingLines(5), manyLines(56, 65), missingLines(7))
+    await say(streams[0], manyLines(73, 2062))
+    expect(newLines()).toBe("2,000 new lines")
+    await say(streams[0], manyLines(2063, 2072))
+    jump()
+    expect(rows()).toEqual(["22 lines are missing", ...numbers(73, 2072)])
+  })
+
+  test("add up with a dashed row that was already at the end", async () => {
+    const first = manyLines(1, 50) + missingLines(5)
+    const { streams } = await openScrolledUp(first)
+    await say(streams[0], manyLines(56, 2057))
+    expect(rows().at(-1)).toBe("5 lines are missing")
+    jump()
+    expect(rows()).toEqual(["7 lines are missing", ...numbers(58, 2057)])
+  })
+
+  test("with a restart among the dropped ones say only that", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], hello({ run: "b" }), manyLines(1, 2100))
+    jump()
+    expect(rows()).toEqual([restarted, ...numbers(101, 2100)])
+  })
+})
+
+test("a gap stands at its place among the waiting lines", async () => {
+  const { streams } = await openScrolledUp(manyLines(1, 50))
+  await say(
+    streams[0],
+    manyLines(51, 52),
+    missingLines(3),
+    manyLines(56, 57)
+  )
+  expect(rows()).toEqual(numbers(1, 50))
+  expect(newLines()).toBe("4 new lines")
+  jump()
+  expect(rows()).toEqual([
+    ...numbers(1, 52),
+    "3 lines are missing",
+    ...numbers(56, 57),
+  ])
+})
+
+describe("a round that was open when someone scrolled up", () => {
+  const start = manyLines(1, 50) + table(51, mixed.slice(0, 4))
+
+  test("grows only on the jump, and stays opened", async () => {
+    const { streams } = await openScrolledUp(start)
+    toggleRound()
+    await say(streams[0], table(55, mixed.slice(4)))
+    expect(newLines()).toBe("6 new lines")
+    expect(roundButtons()[0].textContent).toBe("checker round at 16:02:06")
+    expect(openedLines(rowElements().at(-1)!)).toEqual(mixed.slice(0, 4))
+    jump()
+    expect(openedLines(rowElements().at(-1)!)).toEqual(mixed)
+    expect(rows()).toHaveLength(51)
+  })
+
+  test("doesn't get lines from behind a gap", async () => {
+    const { streams } = await openScrolledUp(start)
+    await say(streams[0], missingLines(1), table(56, mixed.slice(5)))
+    jump()
+    expect(rows().slice(50)).toEqual([
+      "checker round at 16:02:06",
+      "1 line is missing",
+      ...mixed.slice(5).map((text) => `checker ${text}`),
+    ])
+  })
+})
+
+describe("filters while scrolled up", () => {
+  test("change the count, which counts lines and not rows", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], table(51), manyLines(61, 63))
+    expect(newLines()).toBe("13 new lines")
+    await switchChoice("checker")
+    expect(newLines()).toBe("3 new lines")
+    await switchChoice("No level")
+    expect(button()).toBeNull()
+    await switchChoice("checker", "No level")
+    await filterBy("orders")
+    expect(newLines()).toBe("1 new line")
+    await filterBy("not ok")
+    expect(newLines()).toBe("10 new lines")
+    await filterBy("refunds")
+    expect(button()).toBeNull()
+  })
+
+  test("count only new lines of a round that was there before", async () => {
+    const first = manyLines(1, 50) + table(51, mixed.slice(0, 9))
+    const { streams } = await openScrolledUp(first)
+    await say(streams[0], table(60, mixed.slice(9)))
+    await filterBy("not ok")
+    expect(rows()).toEqual([])
+    expect(newLines()).toBe("1 new line")
+    jump()
+    expect(rows()).toEqual(["checker round at 16:02:06, 6 of 7 not ok"])
+  })
+
+  test("the button also works when only waiting lines match", async () => {
+    const { streams, element, end } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], line(51, "refunds"))
+    await filterBy("refunds")
+    expect(element.hidden).toBe(true)
+    act(() => button()!.focus())
+    jump()
+    expect(rows()).toEqual(["gate refunds"])
+    expect(document.activeElement).toBe(element)
+    await filterBy("")
+    expect(element.scrollTop).toBe(end())
+  })
+
+  test.each([
+    ["nothing", ""],
+    ["only a dashed row", missingLines(5)],
+  ])("a filter that leaves %s keeps the place", async (_, gap) => {
+    const { streams, element } = await openScrolledUp(
+      manyLines(1, 50) + gap + manyLines(56, 60)
+    )
+    const before = element.innerHTML
+    await say(streams[0], manyLines(61, 62))
+    await filterBy("refunds")
+    expect(rows()).toHaveLength(gap ? 1 : 0)
+    element.scrollTop = 0
+    element.dispatchEvent(new Event("scroll"))
+    await say(streams[0], manyLines(63, 64))
+    await filterBy("")
+    expect(element.innerHTML).toBe(before)
+    expect(element.scrollTop).toBe(44)
+    expect(newLines()).toBe("4 new lines")
+  })
+
+  test("a filter that leaves too few lines to scroll shows new ones", async () => {
+    const { streams } = await openScrolledUp(manyLines(1, 50))
+    await say(streams[0], manyLines(51, 52))
+    await filterBy("line 5")
+    expect(button()).toBeNull()
+    expect(rows()).toEqual(["gate line 5", ...numbers(50, 52)])
+  })
+})
+
+test("opening a round at the end isn't scrolling up", async () => {
+  const page = await openTailer()
+  await say(page.streams[0], hello(), manyLines(1, 50), table(51))
+  const { element, end, scrollTo } = layOut(list()!)
+  scrollTo(end())
+  toggleRound()
+  expect(element.scrollTop).toBeLessThan(end())
+  scrollTo(element.scrollTop + 40)
+  await say(page.streams[0], manyLines(61, 61))
+  expect(button()).toBeNull()
+  expect(rows().at(-1)).toBe("gate line 61")
+  expect(element.scrollTop).toBe(end())
+})

@@ -420,7 +420,7 @@ describe("the list", () => {
 
     element.scrollTop = 300
     await say(streams[0], manyLines(2021, 2030))
-    expect(rows()).toEqual(numbers(31, 2030))
+    expect(rows()).toEqual(numbers(21, 2020))
     expect(element.scrollTop).toBe(300)
   })
 

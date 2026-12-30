@@ -30,11 +30,23 @@ If you copy a row or search with your browser, the text is in the order the prog
 
 The page opens with the lines from before, up to the newest 2,000 of all sources together, and then adds new ones as they arrive. It keeps the newest 2,000, and older ones drop off at the top.
 
-The list follows the newest line. If you scroll up it stops following, and it goes on when you scroll back to the end. While you are scrolled up, lines still drop off at the top.
+The list follows the newest line until you [scroll up](#read-while-new-lines-arrive).
 
 A line that is wider than the window isn't cut off. The whole list scrolls sideways. The tailer itself cuts a text over 16 KB, and that row then says "Cut at 16 KB".
 
 The header says how many sources the tailer follows and how long ago it read the last line. That age comes from the tailer's clock, so it is right even when the clock of your computer is wrong.
+
+## Read while new lines arrive
+
+Scroll up, and the list stands still: no line moves, changes or drops off, however many new ones arrive. The new lines wait, and a button at the bottom right counts them, such as "38 new lines". Click it to jump to the newest line. Scrolling down to the end does the same. After that, the list follows the newest line again.
+
+- The button counts lines, not rows, and only those that the [filters](#filter-the-lines) show. Without any, there is no button.
+- Up to 2,000 lines wait. If more arrive, the oldest waiting ones are left out. After the jump, a [dashed row](#when-lines-are-missing) says how many are missing.
+- A round that was still growing when you scrolled up gets the rest of its lines when you jump.
+- Lost connections, restarts of the tailer and visits to other pages don't move the list either. The header still says when the tailer can't be reached.
+- Scrolling sideways, opening a round and changing a filter don't count as scrolling up. If a filter leaves so few lines that you are at the end of the list, the list follows the newest line again.
+
+After the jump the page keeps the newest 2,000 lines again, so older ones drop off.
 
 ## Rounds of the checker
 
@@ -67,7 +79,7 @@ Three filters limit the list. A line is shown only if it passes all of them.
 
 The text is searched as you type it, so `[`, `*` and `.` are ordinary characters. Upper and lower case don't matter, and spaces at the ends are ignored. The search covers the whole line as the program wrote it, with its date and level, but not the name of the source. The request ID counts at the place where the program wrote it, not at the end of the row. If the tailer cut a line at 16 KB, only the part that is on the page is searched.
 
-The filters search only the lines on the page, not the log files. They only hide: new lines keep arriving and old ones drop off, and without the filter every line on the page is back in its place. The dashed rows about [missing lines](#when-lines-are-missing) are always shown, because the missing lines could have matched. At the bottom left, the page says how many of its lines are shown.
+The filters search only the lines on the page, not the log files. They only hide: new lines keep arriving, and without the filter every line on the page is back in its place. The dashed rows about [missing lines](#when-lines-are-missing) are always shown, because the missing lines could have matched. At the bottom left, the page says how many of its lines are shown. Lines that wait while you are scrolled up aren't included.
 
 If nothing matches, the page says "No lines match" and offers "Clear filters", which takes off all three.
 
@@ -106,7 +118,7 @@ After a failure the page tries again by itself every few seconds.
 
 While its tab is hidden or another page of the dashboard is open, the page isn't connected to the tailer. It connects again when you come back.
 
-After each new connection, the page continues after its last line and gets the ones it missed. No line is shown twice.
+After each new connection, the page continues after its last line and gets the ones it missed. No line is shown twice. If you had scrolled up, they wait like other new lines.
 
 ## When lines are missing
 
@@ -114,12 +126,12 @@ A dashed row says that lines are missing, or may be, at that place.
 
 | The row says | Meaning |
 | --- | --- |
-| 120 lines are missing | The page was away for too long, or your browser was too slow, and the tailer no longer has these lines. It keeps only the newest 2,000. |
+| 120 lines are missing | The page was away for too long, or your browser was too slow, and the tailer no longer has these lines. It keeps only the newest 2,000. Or more than 2,000 lines arrived while you were scrolled up. |
 | The tailer was restarted, lines may be missing | The tailer has started again since the lines above. If the page had none yet, the row is at the top. The tailer doesn't know how many lines were written while it was down. |
 
 An interruption that lost nothing leaves no dashed row.
 
-The page keeps the newest 2,000 lines. A round counts with all its lines and drops off as a whole, so there can be a few less. A dashed row doesn't count as one. It drops off together with the row below it. If the page missed more lines than the tailer keeps, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
+While it follows the newest line, the page keeps the newest 2,000 lines. A round counts with all its lines and drops off as a whole, so there can be a few less. A dashed row doesn't count as one. It drops off together with the row below it. If the page missed more lines than the tailer keeps, or left out waiting ones, the row is therefore at the very top, above 2,000 newer lines, and the next new line removes it.
 
 ## Next
 

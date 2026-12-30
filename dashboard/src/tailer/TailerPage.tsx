@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useDeferredValue,
   useLayoutEffect,
   useMemo,
@@ -12,6 +13,7 @@ import { Age } from "@/tailer/Age"
 import { FilterPane, formatLines } from "@/tailer/FilterPane"
 import {
   countLines,
+  countWaiting,
   createFilter,
   hidesSomething,
   noFilters,
@@ -20,12 +22,14 @@ import {
 } from "@/tailer/filters"
 import { LostIcon } from "@/tailer/icons"
 import { LineList } from "@/tailer/LineList"
-import type { Known } from "@/tailer/pageState"
+import { joinWaiting, type Known } from "@/tailer/pageState"
 import { formatDateAndTime, formatTime } from "@/tailer/times"
 import { useLines } from "@/tailer/useLines"
 
 export function TailerPage({ opened }: PageProps) {
-  const known = useLines()
+  const list = useRef<LineList>(null)
+  const notePosition = useCallback(() => list.current?.notePosition(), [])
+  const [known, follow] = useLines(notePosition)
   const [filters, change] = useFilters(opened)
   const { contact, run, lastReadAt: last } = known
   return (
@@ -53,7 +57,13 @@ export function TailerPage({ opened }: PageProps) {
       {run === undefined ? (
         <NoLines contact={contact} />
       ) : (
-        <FilteredLines known={known} filters={filters} onChange={change} />
+        <FilteredLines
+          known={known}
+          filters={filters}
+          list={list}
+          onChange={change}
+          onFollow={follow}
+        />
       )}
     </PagePanel>
   )
@@ -62,22 +72,37 @@ export function TailerPage({ opened }: PageProps) {
 function FilteredLines({
   known,
   filters,
+  list,
   onChange,
+  onFollow,
 }: {
   known: Known
   filters: Filters
+  list: RefObject<LineList | null>
   onChange: (changes: Partial<Filters>) => void
+  onFollow: (isFollowing: boolean) => void
 }) {
-  const { contact, sources, rows, lastReadAt } = known
+  const { contact, sources, rows, rowSources, waiting, lastReadAt } = known
   const input = useRef<HTMLInputElement>(null)
   const applied = useDeferredValue(filters)
   const filter = useMemo(
+    () => createFilter(applied, rowSources),
+    [applied, rowSources]
+  )
+  const nextFilter = useMemo(
     () => createFilter(applied, sources),
     [applied, sources]
   )
   const shownRows = useMemo(() => filter(rows), [filter, rows])
   const shown = useMemo(() => countLines(shownRows), [shownRows])
   const total = useMemo(() => countLines(rows), [rows])
+  const newLines = useMemo(
+    () =>
+      waiting.length > 0
+        ? countWaiting(nextFilter(joinWaiting({ rows, waiting })), waiting)
+        : 0,
+    [nextFilter, rows, waiting]
+  )
   const { hiddenLevels } = applied
   return (
     <div className="flex min-h-0 flex-1">
@@ -106,23 +131,26 @@ function FilteredLines({
         {lastReadAt === undefined ? (
           <NoLines contact={contact} />
         ) : (
-          <>
+          <div className="relative flex min-h-0 flex-1 flex-col">
             <LineList
+              ref={list}
               rows={shownRows}
-              sources={sources}
+              sources={rowSources}
+              newLines={newLines}
+              onFollow={onFollow}
               hasLines={shown > 0}
               isTinted={!(hiddenLevels.has("INFO") && hiddenLevels.has("none"))}
             />
             {shown === 0 && (
               <NoMatch
                 filters={applied}
-                sources={sources}
+                sources={rowSources}
                 total={total}
                 input={input}
                 onClear={() => onChange(noFilters)}
               />
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

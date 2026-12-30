@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState, type RefObject } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react"
 import type { Message } from "@/tailer/messages"
 import {
   afterEvents,
   afterHiding,
   afterLoss,
+  afterScroll,
   nothingKnown,
   type Known,
   type Received,
@@ -18,11 +25,22 @@ type Learn = (update: (known: Known) => Known) => void
 
 type LastId = RefObject<string | undefined>
 
-export function useLines() {
+export function useLines(beforeDraw: () => void) {
   const [known, setKnown] = useState(nothingKnown)
   const lastId = useRef<string>(undefined)
-  useEffect(() => watchLines(setKnown, lastId), [])
-  return known
+  useEffect(() => {
+    const learn: Learn = (update) => {
+      beforeDraw()
+      setKnown(update)
+    }
+    return watchLines(learn, lastId)
+  }, [beforeDraw])
+  const follow = useCallback(
+    (isFollowing: boolean) =>
+      setKnown((known) => afterScroll(known, isFollowing)),
+    []
+  )
+  return [known, follow] as const
 }
 
 function watchLines(learn: Learn, lastId: LastId) {
