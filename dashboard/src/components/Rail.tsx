@@ -1,11 +1,12 @@
 import { PageLink } from "@/components/PageLink"
+import { ThemeSwitch } from "@/components/ThemeSwitch"
 import { pages, whyClosed, type Page } from "@/pages"
 
 type RailProps = { current: Page; setUp: string[] }
 
 export function Rail({ current, setUp }: RailProps) {
   return (
-    <div className="flex w-[60px] shrink-0 flex-col items-center gap-2.5 px-1.5 pt-3.5">
+    <div className="flex w-[60px] shrink-0 flex-col items-center gap-2.5 px-1.5 pt-3.5 pb-2">
       <span className="font-semibold tracking-[-0.01em]">gct</span>
       <nav aria-label="Pages" className="flex w-full flex-col gap-0.5">
         {pages.map((page) => (
@@ -17,6 +18,7 @@ export function Rail({ current, setUp }: RailProps) {
           />
         ))}
       </nav>
+      <ThemeSwitch />
     </div>
   )
 }

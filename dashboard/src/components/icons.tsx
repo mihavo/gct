@@ -52,6 +52,15 @@ export function ClockIcon() {
   )
 }
 
+export function ThemeIcon() {
+  return (
+    <LineIcon>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" className="fill-current" />
+    </LineIcon>
+  )
+}
+
 const cross = "M4.3 4.3l5.4 5.4M9.7 4.3l-5.4 5.4"
 const dash = "M4.4 7h5.2"
 
