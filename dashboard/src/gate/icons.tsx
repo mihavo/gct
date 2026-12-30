@@ -28,6 +28,20 @@ export function HandlingIcon({ handling }: { handling: Route["handling"] }) {
   )
 }
 
+export function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-4 shrink-0 fill-none stroke-current stroke-[1.6]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m4 8.4 2.7 2.7L12 5.4" />
+    </svg>
+  )
+}
+
 export function WarningIcon() {
   return (
     <svg
@@ -48,11 +62,17 @@ const breakerLevers: Record<Breaker["state"], ReactNode> = {
   "half-open": <path d="m7.7 6.9 7.6-3.4" strokeDasharray="2.8 2.8" />,
 }
 
-export function BreakerIcon({ state }: { state: Breaker["state"] }) {
+export function BreakerIcon({
+  state,
+  large = false,
+}: {
+  state: Breaker["state"]
+  large?: boolean
+}) {
   return (
     <svg
       viewBox="0 0 24 11"
-      className="h-[11px] w-6 shrink-0 fill-none stroke-current stroke-[1.4]"
+      className={`shrink-0 fill-none stroke-current ${large ? "h-[22px] w-12 stroke-[1.2]" : "h-[11px] w-6 stroke-[1.4]"}`}
       strokeLinecap="round"
       aria-hidden="true"
     >

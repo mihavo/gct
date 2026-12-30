@@ -9,6 +9,7 @@ import {
   type PageState,
   type StateWithRows,
 } from "@/gate/pageState"
+import { RouteDetails } from "@/gate/RouteDetails"
 import { RouteList } from "@/gate/RouteList"
 import { fetchRoutes, type Route } from "@/gate/routes"
 import { timeLeft } from "@/gate/timeLeft"
@@ -61,15 +62,28 @@ export function GatePage({ opened }: PageProps) {
         <NothingToShow>No routes to show</NothingToShow>
       )}
       {rows && (
-        <RouteList
-          routes={routes}
-          stateName={rows.name}
-          selected={selected}
-          onSelect={select}
-          checker={rows.received.answer.checker}
-          old={rows.old}
-          timeLeft={timeLeftNow}
-        />
+        <div className="flex min-h-0 flex-1">
+          <RouteList
+            routes={routes}
+            stateName={rows.name}
+            selected={selected}
+            onSelect={select}
+            checker={rows.received.answer.checker}
+            old={rows.old}
+            timeLeft={timeLeftNow}
+          />
+          <div className="w-2/5 min-w-[460px] shrink-0 overflow-y-auto border-l">
+            {selected && (
+              <RouteDetails
+                route={selected}
+                checker={rows.received.answer.checker}
+                rateLimit={rows.received.answer.rate_limit}
+                old={rows.old}
+                timeLeft={timeLeftNow(selected)}
+              />
+            )}
+          </div>
+        </div>
       )}
     </PagePanel>
   )

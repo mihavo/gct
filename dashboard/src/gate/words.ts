@@ -1,5 +1,7 @@
+import { formatLength } from "@/gate/durations"
 import { isForwarded } from "@/gate/groups"
 import type {
+  Answer,
   Checker,
   Reason,
   RequestHandling,
@@ -11,6 +13,12 @@ import { formatTime } from "@/times"
 const reasons: Record<Reason, string> = {
   unhealthy: "unhealthy",
   breaker_open: "breaker open",
+}
+
+const intervals: Record<number, string> = {
+  1000: "second",
+  60_000: "minute",
+  3_600_000: "hour",
 }
 
 export function summarize(routes: Route[], old: boolean) {
@@ -64,38 +72,61 @@ export function describeHealth(
 }
 
 export function describeBreaker(
-  { breaker, settings }: Route,
+  route: Route,
   timeLeft: number | undefined,
   old: boolean
 ) {
-  const was = old ? "was " : ""
-  switch (breaker.state) {
-    case "closed":
-      return `${was}closed, ${breaker.failed_in_a_row} of ${settings.breaker_failure_threshold}`
-    case "half-open":
-      return `${was}half-open`
-    case "open":
-      if (old) {
-        return `was open, opened at ${formatTime(Date.parse(breaker.opened_at))}`
-      }
-      return timeLeft === undefined
-        ? "open"
-        : `open, ${formatTimeLeft(timeLeft)}`
-  }
+  const { breaker, settings } = route
+  const value =
+    breaker.state === "closed"
+      ? describeFailures(breaker.failed_in_a_row, settings)
+      : breaker.state === "open" && old
+        ? describeOpening(breaker.opened_at)
+        : timeLeft === undefined
+          ? undefined
+          : describeTimeLeft(timeLeft)
+  const state = describeBreakerState(route, old)
+  return value === undefined ? state : `${state}, ${value}`
 }
 
-function formatTimeLeft(milliseconds: number) {
-  if (milliseconds < 1000) {
-    return "less than 1s left"
-  }
-  const seconds = Math.floor(milliseconds / 1000)
-  const parts = [
-    [Math.floor(seconds / 3600), "h"],
-    [Math.floor(seconds / 60) % 60, "m"],
-    [seconds % 60, "s"],
-  ] as const
-  const shown = parts
-    .filter(([amount]) => amount > 0)
-    .map(([amount, unit]) => `${amount}${unit}`)
-  return `${shown.join(" ")} left`
+export function describeBreakerState({ breaker }: Route, old: boolean) {
+  return old ? `was ${breaker.state}` : breaker.state
+}
+
+export function describeFailures(
+  failed: number,
+  { breaker_failure_threshold }: Route["settings"]
+) {
+  return `${failed} of ${breaker_failure_threshold}`
+}
+
+export function describeOpening(openedAt: string) {
+  return `opened at ${formatTime(Date.parse(openedAt))}`
+}
+
+export function describeTimeLeft(milliseconds: number) {
+  return milliseconds < 1000
+    ? "less than 1s left"
+    : `${formatLength(Math.floor(milliseconds / 1000) * 1000)} left`
+}
+
+export function describeRateLimit({
+  bucket_size,
+  refill_tokens,
+  refill_per_ms,
+}: Answer["rate_limit"]) {
+  const interval = intervals[refill_per_ms] ?? formatLength(refill_per_ms)
+  return `Burst of ${bucket_size}, then ${refill_tokens} per ${interval}`
+}
+
+export function describeThreshold(failures: number) {
+  return failures === 1 ? "1 failure" : `${failures} failures in a row`
+}
+
+export function lowerFirst(text: string) {
+  return text.charAt(0).toLowerCase() + text.slice(1)
+}
+
+export function upperFirst(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

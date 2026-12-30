@@ -333,6 +333,7 @@ describe("the handling", () => {
 
 describe("the exact words", () => {
   const main = () => screen.getByRole("main").textContent
+  const inDetails = "[aria-label='Selected route'] *"
   const unknown = kinds["forwarded with unknown health"]("orders")
 
   test.each<[string, string, string, () => Response]>([
@@ -381,13 +382,16 @@ describe("the exact words", () => {
   ])("for %s are %j and, when old, %j", async (_, now, before, answer) => {
     const { next } = await openGate(answer)
     const shown = within(screen.getByRole("main"))
-    now.split("|").forEach((text) => shown.getByText(text))
+    const once = (text: string) => shown.getByText(text, { ignore: inDetails })
+    now.split("|").forEach(once)
+    expectCurrent()
     expect(main()).not.toMatch(/\b(was|were|had)\b/i)
 
     await next(failure)
-    before.split("|").forEach((text) => shown.getByText(text))
+    before.split("|").forEach(once)
     shown.getByText("Can't reach the gate")
     shown.getByText("Last answer at 14:02:19")
+    expectOld()
   })
 
   test("without rows are these", async () => {

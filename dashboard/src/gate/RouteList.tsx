@@ -17,7 +17,7 @@ import {
 } from "@/gate/words"
 
 const columns =
-  "grid grid-cols-[16px_minmax(0,1.87fr)_minmax(0,1fr)_minmax(0,1.25fr)] gap-x-3 px-2"
+  "grid grid-cols-[16px_minmax(0,1.87fr)_minmax(106px,1fr)_minmax(208px,1.25fr)] gap-x-3 px-2"
 
 type RowProps = {
   selected?: Route
