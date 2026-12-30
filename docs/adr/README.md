@@ -306,6 +306,8 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0246 | [The Gate page's countdown may go up when an answer arrives late](0246-the-gate-pages-countdown-may-go-up-when-an-answer-arrives-late.md) | Accepted | 2026-12-29 |
 | 0247 | [A newer gap without a line in between replaces the older one](0247-a-newer-gap-without-a-line-in-between-replaces-the-older-one.md) | Accepted | 2026-12-29 |
 | 0248 | [The row about missing lines drops off with the line below it](0248-the-row-about-missing-lines-drops-off-with-the-line-below-it.md) | Accepted | 2026-12-29 |
+| 0249 | [The upstream step of a ready to test route says "next request"](0249-the-upstream-step-of-a-ready-to-test-route-says-next-request.md) | Accepted | 2026-12-30 |
+| 0250 | [An open breaker shows when it opened only with old data](0250-an-open-breaker-shows-when-it-opened-only-with-old-data.md) | Accepted | 2026-12-30 |
 
 ## infra
 
