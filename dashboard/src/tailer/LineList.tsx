@@ -1,5 +1,7 @@
-import { Component, createRef, memo } from "react"
+import { cn } from "cn"
+import { Component, createRef, Fragment, memo } from "react"
 import { isGap, type Gap, type Row } from "@/tailer/pageState"
+import type { Field, Level } from "@/tailer/parts"
 import type { Line } from "@/tailer/stream"
 import "@/tailer/lines.css"
 
@@ -112,22 +114,42 @@ function describeGap(missing: Gap["missing"]) {
     : `${missing.toLocaleString("en-US")} lines are missing`
 }
 
+const levelLooks: Record<Level, { row?: string; label: string }> = {
+  INFO: { label: "mr-[2ch] text-muted-foreground" },
+  WARN: {
+    row: "bg-unknown-soft",
+    label: "mr-[2ch] rounded-[3px] font-bold text-unknown ring-1 ring-current",
+  },
+  ERROR: {
+    row: "bg-destructive-soft",
+    label:
+      "mr-[1ch] rounded-[3px] font-bold text-destructive-text ring-1 ring-current",
+  },
+}
+
 const LineRow = memo(function LineRow({
-  line: { source, text, cut },
+  line: { source, parts, cut },
   sourceLength,
 }: {
   line: Line
   sourceLength: number
 }) {
+  const { time, level, message, fields } = parts
   return (
-    <li className="h-[22px] px-4">
+    <li className={cn("h-[22px] px-4", level && levelLooks[level].row)}>
       <span
         className="mr-5 inline-block font-medium"
         style={{ minWidth: `${sourceLength}ch` }}
       >
         {source}
       </span>{" "}
-      <bdi>{text}</bdi>
+      {time && <span className="text-muted-foreground">{time}</span>}
+      {time && " "}
+      {level && <span className={levelLooks[level].label}>{level}</span>}
+      {level && " "}
+      <bdi className={cn(!time && "ml-[20ch]")}>{message}</bdi>
+      {fields.length > 0 && " "}
+      <Fields fields={fields} />
       {cut && (
         <span className="sticky right-0 ml-2 inline-block bg-secondary px-2 font-sans">
           Cut at 16 KB
@@ -136,3 +158,43 @@ const LineRow = memo(function LineRow({
     </li>
   )
 })
+
+function Fields({ fields }: { fields: Field[] }) {
+  const firstId = fields.findIndex(isRequestId)
+  const afterId = fields.findIndex(
+    (field, index) => index > firstId && !isRequestId(field)
+  )
+  if (firstId === -1 || afterId === -1) {
+    return <FieldsAsWritten fields={fields} />
+  }
+  return (
+    <>
+      <FieldsAsWritten fields={fields.slice(0, firstId)} />
+      {firstId > 0 && " "}
+      <bdi dir="rtl">
+        <bdi dir="ltr">
+          <FieldsAsWritten fields={fields.slice(firstId, afterId)} />
+        </bdi>{" "}
+        <bdi dir="ltr">
+          <Fields fields={fields.slice(afterId)} />
+        </bdi>
+      </bdi>
+    </>
+  )
+}
+
+function FieldsAsWritten({ fields }: { fields: Field[] }) {
+  return fields.map((field, index) => (
+    <Fragment key={index}>
+      {index > 0 && " "}
+      <span className="text-muted-foreground">
+        {field.key}={isRequestId(field) && field.value}
+      </span>
+      {!isRequestId(field) && field.value}
+    </Fragment>
+  ))
+}
+
+function isRequestId({ key }: Field) {
+  return key === "RequestID"
+}

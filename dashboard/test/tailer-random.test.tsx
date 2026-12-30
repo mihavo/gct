@@ -1,19 +1,10 @@
 import { expect, test } from "vitest"
 import { advance, hideTab, openPage, showTab } from "./dashboard"
 import { openWithTailer } from "./fake-tailer"
-import { expectLive, list, restarted, rows } from "./tailer"
+import { createDice, expectLive, list, restarted, rows } from "./tailer"
 
 const kept = 6
 const steps = 80
-
-function createDice(seed: number) {
-  let state = seed
-  return (sides: number) => {
-    state = (Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0
-    const mixed = Math.imul(state ^ (state >>> 13), 0x297a2d39)
-    return ((mixed ^ (mixed >>> 16)) >>> 0) % sides
-  }
-}
 
 function readRow(text: string) {
   if (text === restarted) {
