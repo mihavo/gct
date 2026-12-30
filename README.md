@@ -22,6 +22,7 @@ flowchart LR
     gate -.->|health, optional| checker
     gate -.->|log file| tailer[Tailer]
     checker -.->|log file| tailer
+    issuer -.->|log file| tailer
 ```
 
 The gate and the issuer work together and share a Redis server. The checker and the tailer also work on their own.
