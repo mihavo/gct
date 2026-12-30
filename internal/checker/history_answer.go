@@ -22,6 +22,7 @@ type unavailableHistoryResponse struct {
 type historyResponse struct {
 	Now       time.Time       `json:"now"`
 	Available bool            `json:"available"`
+	KeptFrom  time.Time       `json:"kept_from"`
 	Running   []period        `json:"running"`
 	Targets   []targetHistory `json:"targets"`
 }
@@ -142,16 +143,23 @@ func (c *Checker) newHistoryResponse(snapshot historySnapshot) historyResponse {
 	response := historyResponse{
 		Now:       moment(snapshot.now),
 		Available: true,
+		KeptFrom:  moment(from),
 		Running:   periods(running),
 		Targets:   make([]targetHistory, 0, len(totals.targets)),
 	}
 	for i, target := range totals.targets {
+		completeFrom := max(from, target.completeFrom)
+		noData := without(running, target.known)
+		if cut := len(noData) - maxNoData; cut > 0 {
+			completeFrom = max(completeFrom, noData[cut-1].to)
+			noData = noData[cut:]
+		}
 		response.Targets = append(response.Targets, targetHistory{
 			Name:         c.Config.Targets[i].Name,
-			CompleteFrom: moment(max(from, target.completeFrom)),
+			CompleteFrom: moment(completeFrom),
 			Days:         target.daysSince(from),
 			Outages:      target.outagesSince(from),
-			NoData:       periods(without(running, target.known)),
+			NoData:       periods(noData),
 		})
 	}
 	return response

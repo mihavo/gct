@@ -182,6 +182,7 @@ Returns the [history](/learn/checking#history) of every target in the config, in
 {
   "now": "2026-12-28T14:02:09Z",
   "available": true,
+  "kept_from": "2026-09-30T00:00:00Z",
   "running": [{ "from": "2026-12-28T07:52:00Z", "to": "2026-12-28T14:02:09Z" }],
   "targets": [{
     "name": "orders",
@@ -195,21 +196,22 @@ Returns the [history](/learn/checking#history) of every target in the config, in
 
 | Field | Meaning |
 | --- | --- |
-| `now` | The checker's time when it answered. The history goes up to here. |
+| `now` | The checker's time when it answered. The history goes up to here. If the machine's clock was [set back a little](/learn/checking#history), it stays at the latest recorded time until the clock has caught up. |
 | `available` | `false` when the [file](#history-file) can't be used. Then only `now` is sent with it. |
-| `running` | When the checker was running. At all other times it wasn't. |
+| `kept_from` | Start of the first day in this answer that [`history.retention_days`](#history-retention_days) still covers. The checker deletes what is older, so nothing is known about the days before. |
+| `running` | When the checker was running. At all other times from `kept_from` on, it wasn't. |
 | `name` | Name of the target |
-| `complete_from` | From this time on, `outages` and `no_data` have everything. It is later than the first day when a target had more than 1,000 outages. |
+| `complete_from` | From this time on, `outages` and `no_data` have everything. It is later than `kept_from` when a target has more than 1,000 of one of them. |
 | `days` | How long the target was healthy and unhealthy on each day in UTC, in milliseconds. A day without either is left out. These numbers count all outages, also those that aren't in `outages`. |
 | `outages` | The newest 1,000 outages |
 | `outages.from` | When the target became unhealthy. This can be before the first day. |
 | `outages.to` | When the target's health changed, or was last known. Left out while the outage goes on. |
 | `outages.result` | The [result](#results) that made the target unhealthy |
-| `no_data` | When the checker was running, but the target's health wasn't known |
+| `no_data` | The newest 1,000 times when the checker was running, but the target's health wasn't known |
 
-All lists go from old to new, and an empty one is `[]`. Times are in UTC, in whole milliseconds. For every day, `healthy_ms`, `unhealthy_ms`, the time in `no_data` and the time outside `running` add up to the whole day, or to the part of today that has passed.
+All lists go from old to new, and an empty one is `[]`. Times are in UTC, in whole milliseconds. For every day from `complete_from` on, `healthy_ms`, `unhealthy_ms`, the time in `no_data` and the time outside `running` add up to the whole day, or to the part of today that has passed.
 
-A change of health is in the answer as soon as it is in `GET /health`, also before it's saved to the file. If you keep less than 90 days, the days before that have nothing.
+A change of health is in the answer as soon as it is in `GET /health`, also before it's saved to the file.
 
 The answer is always `200`. If the checker is still reading its file, the request waits up to 2 seconds and then gets `"available": false`. A later request can then be answered. After an error at the start, it stays `false` until the next start.
 

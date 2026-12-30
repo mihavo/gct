@@ -52,9 +52,9 @@ The checker doesn't guess. When results stop coming in, the last health counts u
 
 The history belongs to the target's name. A new URL continues it, and a new name starts over. If you remove a target and add its name again later, its history is back, unless it's older than [`history.retention_days`](/reference/checker#history-retention_days).
 
-The checker notices a sleeping machine because its own clock jumps ahead, by more than that limit plus 10 seconds. A shorter sleep isn't noticed. It's no data if it's longer than the limit, and otherwise the last health continues.
+The checker notices a sleeping machine because its own clock jumps ahead by more than that limit. A shorter sleep isn't noticed.
 
-If the machine's clock is set back a little while the checker runs, the history waits until the clock has caught up. If it's set back by more than the limit plus 10 seconds, or by any time between a stop and the next start, the checker records from the new time on. It then replaces what it had recorded for the same time before.
+If the machine's clock is set back by no more than that limit, the history waits until the clock has caught up, and nothing recorded changes. If it's set back further, the checker records from the new time on, and replaces what it had recorded for the same time before. Both are also true when the clock is set back between a stop and the next start.
 
 ## Health in the gate
 

@@ -40,11 +40,16 @@ CREATE TABLE runs (
 CREATE TABLE stretches (
 	target  INTEGER NOT NULL REFERENCES targets (id),
 	started INTEGER NOT NULL,
+	repeat  INTEGER NOT NULL,
 	ended   INTEGER NOT NULL,
 	health  TEXT NOT NULL,
 	result  TEXT NOT NULL,
-	PRIMARY KEY (target, started)
+	PRIMARY KEY (target, started, repeat)
 ) STRICT, WITHOUT ROWID;
+CREATE TABLE latest (
+	id       INTEGER PRIMARY KEY CHECK (id = 1),
+	recorded INTEGER NOT NULL
+) STRICT;
 `
 
 var (
@@ -62,6 +67,7 @@ type historyFile struct {
 	epoch         epoch
 	nothingLater  bool
 	replacedTo    int64
+	repeat        int64
 }
 
 func openHistoryFile(settings config.HistoryConfig, targets []config.TargetConfig) (*historyFile, error) {
@@ -305,7 +311,10 @@ func (f *historyFile) inTransaction(work func() error) error {
 }
 
 func (f *historyFile) save(batch historyBatch) (bool, error) {
-	nothingLater, replacedTo := f.nothingLater, f.replacedTo
+	if len(batch.closed)+len(batch.open) == 0 {
+		return f.nothingLater, nil
+	}
+	nothingLater, replacedTo, repeat := f.nothingLater, f.replacedTo, f.repeat
 	ids := make(map[int]int64)
 	latest := batch.epoch.from
 	for _, stretches := range [][]stretch{batch.closed, batch.open} {
@@ -321,7 +330,14 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 			if nothingLater, err = f.hasNothingAfter(batch.epoch.from); err != nil {
 				return err
 			}
-			replacedTo = batch.epoch.from
+			replacedTo, repeat = batch.epoch.from, 0
+			if batch.epoch.continues {
+				replacedTo++
+				repeat, err = number(f.conn, "SELECT COALESCE(MAX(repeat) + 1, 0) FROM stretches WHERE started = ?", batch.epoch.from)
+				if err != nil {
+					return err
+				}
+			}
 		}
 		if !nothingLater {
 			replaced := span{from: replacedTo, to: latest + 1}
@@ -332,10 +348,13 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 		}
 		for _, stretches := range [][]stretch{batch.closed, batch.open} {
 			for _, s := range stretches {
-				if err := f.write(s, ids); err != nil {
+				if err := f.write(s, repeat, ids); err != nil {
 					return err
 				}
 			}
+		}
+		if err := f.run("INSERT OR REPLACE INTO latest (id, recorded) VALUES (1, ?)", latest); err != nil {
+			return err
 		}
 		if keptFrom != f.keptFrom {
 			return f.deleteBefore(keptFrom)
@@ -346,11 +365,18 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 		return false, err
 	}
 
-	f.epoch, f.nothingLater, f.replacedTo, f.keptFrom = batch.epoch, nothingLater, replacedTo, keptFrom
+	f.epoch, f.nothingLater, f.replacedTo, f.repeat, f.keptFrom = batch.epoch, nothingLater, replacedTo, repeat, keptFrom
 	for target, id := range ids {
 		f.ids[target] = id
 	}
 	return nothingLater, nil
+}
+
+func (f *historyFile) latest() (sql.NullInt64, error) {
+	var at sql.NullInt64
+	err := f.conn.QueryRowContext(context.Background(),
+		"SELECT MAX(ended) FROM runs WHERE started <= (SELECT recorded FROM latest)").Scan(&at)
+	return at, err
 }
 
 func (f *historyFile) hasNothingAfter(at int64) (bool, error) {
@@ -358,7 +384,11 @@ func (f *historyFile) hasNothingAfter(at int64) (bool, error) {
 	return later == 0, err
 }
 
-func (f *historyFile) totalsBefore(end int64) (*historyTotals, error) {
+func (f *historyFile) totalsBefore(next epoch) (*historyTotals, error) {
+	end, startedBefore := next.from, next.from
+	if next.continues {
+		startedBefore++
+	}
 	totals := newHistoryTotals(len(f.targets))
 	start := historyStart(end, int(f.retentionDays))
 	lastEnd := int64(math.MinInt64)
@@ -371,7 +401,7 @@ func (f *historyFile) totalsBefore(end int64) (*historyTotals, error) {
 	}
 
 	rows, err := f.conn.QueryContext(context.Background(),
-		"SELECT started, ended FROM runs WHERE started < ? AND ended >= ? ORDER BY started", end, start)
+		"SELECT started, ended FROM runs WHERE started < ? AND ended >= ? ORDER BY started", startedBefore, start)
 	err = eachRow(rows, err, func() error {
 		s := stretch{target: runningChecker}
 		if err := rows.Scan(&s.from, &s.to); err != nil {
@@ -388,8 +418,8 @@ func (f *historyFile) totalsBefore(end int64) (*historyTotals, error) {
 		lastEnd = math.MinInt64
 		rows, err := f.conn.QueryContext(context.Background(),
 			`SELECT started, ended, health, result FROM stretches
-				WHERE target = (SELECT id FROM targets WHERE name = ?) AND started < ? AND ended >= ? ORDER BY started`,
-			target.Name, end, start)
+				WHERE target = (SELECT id FROM targets WHERE name = ?) AND started < ? AND ended >= ? ORDER BY started, repeat`,
+			target.Name, startedBefore, start)
 		err = eachRow(rows, err, func() error {
 			s := stretch{target: i}
 			if err := rows.Scan(&s.from, &s.to, &s.health, &s.result); err != nil {
@@ -422,7 +452,7 @@ func startOfDay(at int64) int64 {
 	return at - at%millisecondsPerDay
 }
 
-func (f *historyFile) write(s stretch, ids map[int]int64) error {
+func (f *historyFile) write(s stretch, repeat int64, ids map[int]int64) error {
 	if s.target == runningChecker {
 		return f.run(`INSERT INTO runs (started, ended) VALUES (?, ?)
 			ON CONFLICT (started) DO UPDATE SET ended = excluded.ended`, s.from, s.to)
@@ -442,17 +472,17 @@ func (f *historyFile) write(s stretch, ids map[int]int64) error {
 		}
 		ids[s.target] = id
 	}
-	return f.run(`INSERT INTO stretches (target, started, ended, health, result) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (target, started) DO UPDATE SET ended = excluded.ended, health = excluded.health, result = excluded.result`,
-		id, s.from, s.to, string(s.health), s.result)
+	return f.run(`INSERT INTO stretches (target, started, repeat, ended, health, result) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (target, started, repeat) DO UPDATE SET ended = excluded.ended, health = excluded.health, result = excluded.result`,
+		id, s.from, repeat, s.to, string(s.health), s.result)
 }
 
 func (f *historyFile) makeRoom(replaced span) error {
 	for _, statement := range []string{
 		`INSERT INTO runs (started, ended)
 			SELECT :to, ended FROM runs WHERE started < :from AND ended > :to`,
-		`INSERT INTO stretches (target, started, ended, health, result)
-			SELECT target, :to, ended, health, result FROM stretches WHERE started < :from AND ended > :to`,
+		`INSERT INTO stretches (target, started, repeat, ended, health, result)
+			SELECT target, :to, repeat, ended, health, result FROM stretches WHERE started < :from AND ended > :to`,
 		`UPDATE runs SET started = :to WHERE started >= :from AND started < :to AND ended > :to`,
 		`UPDATE stretches SET started = :to WHERE started >= :from AND started < :to AND ended > :to`,
 		`UPDATE runs SET ended = :from WHERE started < :from AND ended > :from`,

@@ -30,8 +30,9 @@ type span struct {
 }
 
 type epoch struct {
-	number int
-	from   int64
+	number    int
+	from      int64
+	continues bool
 }
 
 type stretch struct {
@@ -58,7 +59,6 @@ type history struct {
 	retentionDays int
 	indexes       map[string]int
 	maxAge        time.Duration
-	maxPause      time.Duration
 
 	mu           sync.Mutex
 	stopped      bool
@@ -104,7 +104,6 @@ func (c *Checker) startHistory(ctx context.Context) {
 	}
 	h.current = make([]currentStretch, len(h.targets))
 	h.maxAge = c.maxResultAge()
-	h.maxPause = h.maxAge + historySaveInterval
 	h.mu.Unlock()
 
 	h.mark(c.now())
@@ -113,7 +112,7 @@ func (c *Checker) startHistory(ctx context.Context) {
 }
 
 func (h *history) keepMarking(ctx context.Context, now func() time.Time) {
-	ticker := time.NewTicker(historyMarkInterval)
+	ticker := time.NewTicker(max(min(historyMarkInterval, h.maxAge/4), time.Millisecond))
 	defer ticker.Stop()
 	for {
 		select {
@@ -240,10 +239,10 @@ func (h *history) observe(at time.Time) {
 	switch {
 	case !h.running:
 		h.beginRun(now, true)
-	case passed > h.maxPause:
+	case passed > h.maxAge:
 		h.endRun()
 		h.beginRun(now, !h.nothingLater)
-	case passed < -h.maxPause:
+	case passed < -h.maxAge:
 		h.endRun()
 		h.beginRun(now, true)
 	case passed > 0:
@@ -391,12 +390,68 @@ func (h *history) giveUp() {
 	}
 }
 
+func (h *history) loadFirst(file *historyFile) error {
+	latest, err := file.latest()
+	if err != nil {
+		return err
+	}
+	if latest.Valid {
+		h.continueAfter(latest.Int64)
+	}
+	return h.load(file)
+}
+
+func (h *history) continueAfter(latest int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	const first = 1
+	continues := func(e epoch) bool {
+		return e.number == first && e.from <= latest && time.Duration(latest-e.from)*time.Millisecond <= h.maxAge
+	}
+	move := func(s *stretch) {
+		if continues(s.epoch) {
+			s.epoch = epoch{number: first, from: latest, continues: true}
+			s.from, s.to = max(s.from, latest), max(s.to, latest)
+		}
+	}
+
+	replaced := make(map[int]bool)
+	for i := range h.current {
+		current := &h.current[i]
+		if current.known && continues(current.epoch) {
+			move(&current.stretch)
+			current.resultAt = max(current.resultAt, latest*int64(time.Millisecond))
+			replaced[i] = current.from == latest
+		}
+	}
+	for i := len(h.pending) - 1; i >= 0; i-- {
+		s := &h.pending[i]
+		if !continues(s.epoch) {
+			continue
+		}
+		move(s)
+		if s.target == runningChecker || s.from > latest {
+			continue
+		}
+		if replaced[s.target] {
+			h.pending = slices.Delete(h.pending, i, i+1)
+			continue
+		}
+		replaced[s.target] = true
+	}
+	move(&h.run)
+	if continues(h.epoch) {
+		h.epoch = epoch{number: first, from: latest, continues: true}
+		h.clock = max(h.clock, latest*int64(time.Millisecond))
+	}
+}
+
 func (h *history) load(file *historyFile) error {
 	h.mu.Lock()
 	current := h.epoch
 	h.mu.Unlock()
 
-	totals, err := file.totalsBefore(current.from)
+	totals, err := file.totalsBefore(current)
 	if err != nil {
 		return err
 	}
@@ -426,7 +481,7 @@ func (h *history) keepSaving(settings config.HistoryConfig) {
 	defer close(h.done)
 	file, err := openHistoryFile(settings, h.targets)
 	if err == nil {
-		if err = h.load(file); err != nil {
+		if err = h.loadFirst(file); err != nil {
 			file.close()
 		}
 	}

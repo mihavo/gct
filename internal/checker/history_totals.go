@@ -2,7 +2,10 @@ package checker
 
 import "slices"
 
-const maxOutages = 1000
+const (
+	maxOutages = 1000
+	maxNoData  = 1000
+)
 
 type dayTotal struct {
 	day       int64
