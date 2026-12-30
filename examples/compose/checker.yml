@@ -7,6 +7,10 @@ timeout: 10s
 workers: 4
 failure_threshold: 2
 
+history:
+  path: "/var/lib/gct/history/checker-history.db"
+  retention_days: 90
+
 targets:
   - name: "users"
     url: "http://users:80/"

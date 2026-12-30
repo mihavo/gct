@@ -38,6 +38,22 @@ If the checker itself gets stuck, old answers would look like good news. So `GET
 
 To see why a target is unhealthy, ask [`GET /targets`](/reference/checker#get-%2Ftargets). It adds each target's latest probe result. When results stop, it keeps the last ones and marks them as stale.
 
+## History
+
+Health tells you how a target is now. The checker also records how it was, in a [file](/reference/checker#history-file) that survives restarts. At any moment in this **history**, a target is one of these:
+
+- **Healthy** or **unhealthy**, as `GET /health` said at that time. A stretch of unhealthy time is an **outage**. It starts with the target probe that made the target unhealthy, not with the first failed one, and the history has the result of that target probe.
+- **No data:** the checker was running, but didn't know the target's health. This is so until the first results settle it, and when two results are further apart than `timeout` plus three times `interval`.
+- **Checker not running:** it was stopped, it crashed, or its machine was asleep.
+
+The checker doesn't guess. When results stop coming in, the last health counts until that limit has passed. After that, all the time since the last result is no data. The same goes for the time between a target's last result and a stop. After a restart, a target's health is unknown until its results settle it again, even if it was unhealthy before.
+
+The history belongs to the target's name. A new URL continues it, and a new name starts over. If you remove a target and add its name again later, its history is back, unless it's older than [`history.retention_days`](/reference/checker#history-retention_days).
+
+The checker notices a sleeping machine because its own clock jumps ahead, by more than that limit plus 10 seconds. A shorter sleep isn't noticed. It's no data if it's longer than the limit, and otherwise the last health continues.
+
+If the machine's clock is set back a little while the checker runs, the history waits until the clock has caught up. If it's set back by more than the limit plus 10 seconds, or by any time between a stop and the next start, the checker records from the new time on. It then replaces what it had recorded for the same time before.
+
 ## Health in the gate
 
 The [breaker](/learn/retries-and-breaker#the-breaker) finds out that an upstream is down when client requests fail. To find out that it's back, it has to risk another one.

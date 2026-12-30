@@ -19,6 +19,9 @@ configs/*.local.yml
 
 # Runtime data (checker history, tailer test logs)
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.log
 

@@ -57,9 +57,12 @@ func newHealthSnapshot(cfg config.CheckerConfig, states map[string]healthState, 
 	return &healthSnapshot{response: healthResponse{Targets: targets}, targets: statuses, resultAt: resultAt}
 }
 
+func (c *Checker) maxResultAge() time.Duration {
+	return c.Config.Timeout + maxMissedIntervals*c.Config.Interval
+}
+
 func (c *Checker) isStale(snapshot *healthSnapshot, now time.Time) bool {
-	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
-	return now.Sub(snapshot.resultAt) > maxAge
+	return now.Sub(snapshot.resultAt) > c.maxResultAge()
 }
 
 func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {

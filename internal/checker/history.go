@@ -1,0 +1,446 @@
+package checker
+
+import (
+	"context"
+	"log/slog"
+	"math"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/mihavo/gct/internal/config"
+)
+
+const (
+	defaultHistoryPath    = "./checker-history.db"
+	defaultRetentionDays  = 90
+	historyMarkInterval   = time.Second
+	historySaveInterval   = 10 * time.Second
+	historyRetryInterval  = time.Second
+	historyStopTimeout    = 1500 * time.Millisecond
+	historyStopRetryDelay = 50 * time.Millisecond
+	maxUnsavedStretches   = 10_000
+
+	runningChecker = -1
+	notInFile      = math.MinInt64
+)
+
+type span struct {
+	from, to int64
+}
+
+type epoch struct {
+	number int
+	from   int64
+}
+
+type stretch struct {
+	span
+	epoch  epoch
+	target int
+	health healthState
+	result string
+	fileTo int64
+}
+
+type currentStretch struct {
+	stretch
+	known    bool
+	resultAt int64
+}
+
+type history struct {
+	wake     chan struct{}
+	stopping chan struct{}
+	done     chan struct{}
+
+	targets  []config.TargetConfig
+	indexes  map[string]int
+	maxAge   time.Duration
+	maxPause time.Duration
+
+	mu           sync.Mutex
+	stopped      bool
+	stoppedAt    time.Time
+	unavailable  bool
+	failing      bool
+	clock        int64
+	running      bool
+	run          stretch
+	current      []currentStretch
+	epoch        epoch
+	nothingLater bool
+	pending      []stretch
+	writing      []stretch
+}
+
+type historyBatch struct {
+	epoch  epoch
+	closed []stretch
+	open   []stretch
+}
+
+func newHistory() *history {
+	return &history{
+		wake:     make(chan struct{}, 1),
+		stopping: make(chan struct{}),
+		done:     make(chan struct{}),
+	}
+}
+
+func (c *Checker) startHistory(ctx context.Context) {
+	h := c.history
+	h.mu.Lock()
+	h.targets = c.Config.Targets
+	h.indexes = make(map[string]int, len(h.targets))
+	for i, target := range h.targets {
+		h.indexes[target.Name] = i
+	}
+	h.current = make([]currentStretch, len(h.targets))
+	h.maxAge = c.maxResultAge()
+	h.maxPause = h.maxAge + historySaveInterval
+	h.mu.Unlock()
+
+	h.mark(c.now())
+	go h.keepMarking(ctx, c.now)
+	go h.keepSaving(c.Config.History)
+}
+
+func (h *history) keepMarking(ctx context.Context, now func() time.Time) {
+	ticker := time.NewTicker(historyMarkInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			h.stop(now())
+			return
+		case <-h.stopping:
+			return
+		case <-ticker.C:
+			h.mark(now())
+		}
+	}
+}
+
+func (h *history) mark(at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.stopped {
+		h.observe(at)
+	}
+}
+
+func (h *history) record(at time.Time, name string, health healthState, outcome Outcome) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.stopped {
+		return false
+	}
+	h.observe(at)
+	i, ok := h.indexes[name]
+	if !ok {
+		return true
+	}
+
+	current := &h.current[i]
+	if current.known {
+		switch {
+		case h.clock-current.resultAt > int64(h.maxAge):
+			h.keep(current.stretch)
+		case current.health == health:
+			current.to = h.run.to
+			current.resultAt = h.clock
+			return true
+		default:
+			current.to = h.run.to
+			if current.to > current.from {
+				h.keep(current.stretch)
+			}
+		}
+	}
+
+	*current = currentStretch{}
+	if health == "" {
+		return true
+	}
+	current.known = true
+	current.resultAt = h.clock
+	current.stretch = stretch{
+		span:   span{from: h.run.to, to: h.run.to},
+		epoch:  h.epoch,
+		target: i,
+		health: health,
+		fileTo: notInFile,
+	}
+	if health == healthUnhealthy {
+		current.result = outcome.String()
+	}
+	h.saveSoon()
+	return true
+}
+
+func (h *history) saveSoon() {
+	select {
+	case h.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (h *history) stop(at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.stopped {
+		return
+	}
+	h.observe(at)
+	h.endRun()
+	h.stopped = true
+	h.stoppedAt = time.Now()
+	close(h.stopping)
+}
+
+func (h *history) wait() {
+	h.mu.Lock()
+	left := time.Until(h.stoppedAt.Add(historyStopTimeout))
+	h.mu.Unlock()
+
+	timeout := time.NewTimer(left)
+	defer timeout.Stop()
+	select {
+	case <-h.done:
+		return
+	case <-timeout.C:
+	}
+	select {
+	case <-h.done:
+		return
+	default:
+	}
+
+	h.mu.Lock()
+	logged := h.failing
+	h.failing = true
+	h.mu.Unlock()
+	if !logged {
+		logWithGracePeriod(func() {
+			slog.Error("storing the history failed, the last changes can be missing", "waited", historyStopTimeout)
+		})
+	}
+}
+
+func (h *history) observe(at time.Time) {
+	now := at.UnixNano()
+	passed := time.Duration(now - h.clock)
+	switch {
+	case !h.running:
+		h.beginRun(now, true)
+	case passed > h.maxPause:
+		h.endRun()
+		h.beginRun(now, !h.nothingLater)
+	case passed < -h.maxPause:
+		h.endRun()
+		h.beginRun(now, true)
+	case passed > 0:
+		h.clock = now
+		h.run.to = now / int64(time.Millisecond)
+	}
+}
+
+func (h *history) beginRun(now int64, newEpoch bool) {
+	from := now / int64(time.Millisecond)
+	if newEpoch {
+		h.epoch = epoch{number: h.epoch.number + 1, from: from}
+		h.nothingLater = false
+		h.saveSoon()
+	}
+	h.running = true
+	h.clock = now
+	h.run = stretch{
+		span:   span{from: from, to: from},
+		epoch:  h.epoch,
+		target: runningChecker,
+		fileTo: notInFile,
+	}
+}
+
+func (h *history) endRun() {
+	for i := range h.current {
+		if h.current[i].known {
+			h.keep(h.current[i].stretch)
+			h.current[i] = currentStretch{}
+		}
+	}
+	h.keep(h.run)
+	h.running = false
+}
+
+func (h *history) keep(closed stretch) {
+	if h.unavailable {
+		return
+	}
+	h.pending = append(h.pending, closed)
+	h.dropWhatDoesNotFit()
+}
+
+func (h *history) dropWhatDoesNotFit() {
+	excess := len(h.pending) - maxUnsavedStretches
+	if excess <= 0 {
+		return
+	}
+	kept := make([]stretch, 0, maxUnsavedStretches+1)
+	for _, s := range h.pending {
+		switch {
+		case excess == 0 || s.to == s.fileTo:
+		case s.fileTo == notInFile:
+			excess--
+			continue
+		default:
+			s.to = s.fileTo
+		}
+		kept = append(kept, s)
+	}
+	h.pending = kept
+}
+
+func (h *history) take() (historyBatch, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	batch := historyBatch{epoch: h.epoch}
+	if len(h.pending) > 0 {
+		batch.epoch = h.pending[0].epoch
+	}
+	end := slices.IndexFunc(h.pending, func(s stretch) bool { return s.epoch != batch.epoch })
+	if end < 0 {
+		end = len(h.pending)
+	}
+	batch.closed = h.pending[:end:end]
+	h.pending = slices.Clone(h.pending[end:])
+	h.writing = batch.closed
+
+	if h.running && batch.epoch == h.epoch {
+		for _, current := range h.current {
+			if current.known {
+				batch.open = append(batch.open, current.stretch)
+			}
+		}
+		batch.open = append(batch.open, h.run)
+	}
+	more := batch.epoch != h.epoch
+	return batch, more
+}
+
+func (h *history) putBack() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.pending = append(h.writing, h.pending...)
+	h.writing = nil
+	h.dropWhatDoesNotFit()
+}
+
+func (h *history) saved(batch historyBatch, nothingLater bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.writing = nil
+	if batch.epoch == h.epoch {
+		h.nothingLater = nothingLater
+	}
+	for _, written := range batch.open {
+		h.markSaved(written)
+	}
+}
+
+func (h *history) markSaved(written stretch) {
+	same := func(s stretch) bool {
+		return s.target == written.target && s.epoch == written.epoch && s.from == written.from && s.health == written.health
+	}
+	if h.running && same(h.run) {
+		h.run.fileTo = written.to
+		return
+	}
+	if written.target != runningChecker && same(h.current[written.target].stretch) {
+		h.current[written.target].fileTo = written.to
+		return
+	}
+	if i := slices.IndexFunc(h.pending, same); i >= 0 {
+		h.pending[i].fileTo = written.to
+	}
+}
+
+func (h *history) giveUp() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.unavailable = true
+	h.pending = nil
+}
+
+func (h *history) isStopped() (bool, time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.stopped, h.stoppedAt
+}
+
+func (h *history) keepSaving(settings config.HistoryConfig) {
+	defer close(h.done)
+	file, err := openHistoryFile(settings, h.targets)
+	if err != nil {
+		h.giveUp()
+		logWithGracePeriod(func() {
+			slog.Error("opening the history failed, there is none until the next start", "path", settings.Path, "error", err)
+		})
+		return
+	}
+	defer file.close()
+
+	ticker := time.NewTicker(historySaveInterval)
+	defer ticker.Stop()
+	for {
+		stopped, stoppedAt := h.isStopped()
+		err := h.save(file)
+		h.reportSave(err)
+		if stopped {
+			if err == nil || time.Since(stoppedAt) >= historyStopTimeout {
+				return
+			}
+			time.Sleep(historyStopRetryDelay)
+			continue
+		}
+
+		var retry <-chan time.Time
+		if err != nil {
+			retry = time.After(historyRetryInterval)
+		}
+		select {
+		case <-h.wake:
+		case <-ticker.C:
+		case <-retry:
+		case <-h.stopping:
+		}
+	}
+}
+
+func (h *history) save(file *historyFile) error {
+	for {
+		batch, more := h.take()
+		nothingLater, err := file.save(batch)
+		if err != nil {
+			h.putBack()
+			return err
+		}
+		h.saved(batch, nothingLater)
+		if !more {
+			return nil
+		}
+	}
+}
+
+func (h *history) reportSave(err error) {
+	h.mu.Lock()
+	report := err != nil && !h.failing
+	h.failing = err != nil
+	h.mu.Unlock()
+	if report {
+		logWithGracePeriod(func() {
+			slog.Error("storing the history failed, trying again", "error", err)
+		})
+	}
+}

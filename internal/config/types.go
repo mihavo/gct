@@ -52,7 +52,13 @@ type CheckerConfig struct {
 	Timeout          time.Duration  `yaml:"timeout"`
 	Workers          int            `yaml:"workers"`
 	FailureThreshold int            `yaml:"failure_threshold"`
+	History          HistoryConfig  `yaml:"history"`
 	Targets          []TargetConfig `yaml:"targets"`
+}
+
+type HistoryConfig struct {
+	Path          string `yaml:"path"`
+	RetentionDays int    `yaml:"retention_days"`
 }
 
 type TargetConfig struct {

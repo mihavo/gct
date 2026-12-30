@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ func newHealthChecker(t *testing.T, threshold int, targets ...Target) *Checker {
 	t.Helper()
 	c, err := NewChecker(config.CheckerConfig{
 		Server:           config.ServerConfig{ListenAddress: "127.0.0.1", Port: 1},
+		History:          config.HistoryConfig{Path: filepath.Join(t.TempDir(), "history.db")},
 		Interval:         5 * time.Millisecond,
 		Timeout:          10 * time.Second,
 		Workers:          len(targets),

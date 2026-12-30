@@ -40,6 +40,14 @@ Whole number above 0. Required. How many target probes can run [at the same time
 
 Whole number, 0 or more. Default `2`. How many target probes in a row must fail before a target is [unhealthy](/learn/checking#health). `0` means the default. It changes only the [endpoints](#endpoints), not the table.
 
+### `history.path`
+
+Path of the file that holds the [history](#history-file). Default `./checker-history.db`, in the directory the checker starts in. The checker creates the file, but not its directory. Two checkers need different files.
+
+### `history.retention_days`
+
+Whole number of days, 0 or more. Default `90`. How long the [history](/learn/checking#history) is kept. `0` means the default, and a negative number stops the checker at the start. Days are UTC days and are deleted as a whole, so nothing younger than this is deleted.
+
 ### `targets`
 
 List. At least one [target](/learn/checking) is required.
@@ -95,6 +103,22 @@ users    200     200       OK           812µs
 Each target has one line in the table. A control character in an error, such as a line break, shows as a space. Bytes that aren't valid UTF-8 show as the replacement character `�`.
 
 The table and the log hide the password in a target's `url`. Everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query, unless you write the `@` as `%40`. If the port isn't a number, or if it's empty and more text follows, everything after the `:` is hidden as well, because it can be the start of a password that YAML cut off: `http://localhost:808O/api` and `http://localhost:/api` become `http://localhost:***`. If the cause of an error could show a part of the hidden text, the row leaves it out and says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
+
+## History file
+
+The checker always records the [history](/learn/checking#history) of its targets, also without [`server.port`](#server-port). It keeps it in a SQLite file at [`history.path`](#history-path).
+
+It saves a change of health at once, and the times of the latest results every 10 seconds. If the checker is killed, up to 10 seconds are lost. While it writes, SQLite keeps a second file next to the first one, with `-journal` at the end of its name. In a container, put the whole directory on a volume. Without one, the history is lost when the container is replaced.
+
+Problems with the file never stop the checker, and never change the table or a target's health:
+
+| Problem | What happens |
+| --- | --- |
+| The file can't be opened, read or written at the start | The checker logs `opening the history failed` and runs without a history until the next start |
+| The file is damaged, or isn't a history of the checker | The same. The checker leaves the file as it is. |
+| A later write fails, for example because the disk is full | The checker logs `storing the history failed` once and keeps trying. It holds up to 10,000 changes of health in memory. What doesn't fit has no data. |
+
+To start over with an empty history, stop the checker and move the file away.
 
 ## Endpoints
 
@@ -157,5 +181,7 @@ The answer has no target URLs and no error texts. The exact error is only in the
 ## Stopping
 
 The checker stops on `Ctrl+C` or `SIGTERM`. It cuts off the running target probes and prints one [last table](#results). If its output is blocked, for example because it goes to a pipe that nobody reads, the checker waits up to 2 seconds. Then it stops and logs `giving up on the last table, the output is blocked`, unless the log is blocked too. The last table can then be missing or cut off.
+
+At the same time it saves the rest of the [history](#history-file). This can take up to 1.5 seconds. After that the checker logs `storing the history failed` and stops without it.
 
 With [`server.port`](#server-port) set, requests to the [endpoints](#endpoints) that are still running get up to 8 seconds to finish.
