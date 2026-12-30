@@ -66,7 +66,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0140 | [The gate logs when a route's health becomes unknown](0140-the-gate-logs-when-a-routes-health-becomes-unknown.md) | Accepted | 2026-12-24 |
 | 0142 | [The gate refuses duplicate and empty route names](0142-the-gate-refuses-duplicate-and-empty-route-names.md) | Accepted | 2026-12-26 |
 | 0143 | [A zero duration in the gate config is written `0s`](0143-a-zero-duration-in-the-gate-config-is-written-0s.md) | Accepted | 2026-12-26 |
-| 0146 | [The gate passes flushes through and refuses upgrades](0146-the-gate-passes-flushes-through-and-refuses-upgrades.md) | Accepted | 2026-12-27 |
+| 0146 | [The gate passes flushes through and refuses upgrades](0146-the-gate-passes-flushes-through-and-refuses-upgrades.md) | Accepted (amended) | 2026-12-27 |
 | 0182 | [The checker and the gate keep different time zones in the demo](0182-the-checker-and-the-gate-keep-different-time-zones-in-the-demo.md) | Accepted | 2026-12-28 |
 | 0195 | [The gate serves its status on a second port without a login](0195-the-gate-serves-its-status-on-a-second-port-without-a-login.md) | Accepted | 2026-12-29 |
 | 0196 | [The gate refuses to start when it can't open its status port](0196-the-gate-refuses-to-start-when-it-cant-open-its-status-port.md) | Accepted | 2026-12-29 |
@@ -81,6 +81,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
 | 0242 | [The gate refuses the same port number for clients and status](0242-the-gate-refuses-the-same-port-number-for-clients-and-status.md) | Accepted | 2026-12-29 |
+| 0253 | [The gate forwards an upgrade request without the upgrade](0253-the-gate-forwards-an-upgrade-request-without-the-upgrade.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
@@ -144,6 +145,8 @@ The token issuer: signing keys, rotation and endpoints.
 | 0070 | [Delay 60 minutes, gate refresh 5 minutes, both in minutes and configurable](0070-delay-60-minutes-gate-refresh-5-minutes-both-in-minutes-and.md) | Accepted | 2026-11-25 |
 | 0071 | [A superseded key is removed after the signer's takeover plus the token lifetime plus a margin](0071-a-superseded-key-is-removed-after-the-signer-s-takeover.md) | Accepted | 2026-11-25 |
 | 0072 | [The JWK type is the issuer's own, and the handler owns its keys](0072-the-jwk-type-is-the-issuer-s-own-and-the-handler-owns-its.md) | Accepted | 2026-11-25 |
+| 0254 | [The issuer writes its log to `LOG_FILE`](0254-the-issuer-writes-its-log-to-log-file.md) | Accepted | 2026-12-30 |
+| 0255 | [The issuer refuses to start with `enable_ssl: true`](0255-the-issuer-refuses-to-start-with-enable-ssl.md) | Accepted | 2026-12-30 |
 
 ## checker
 
@@ -193,6 +196,7 @@ The health checker: workers, scheduling, results and output.
 | 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
 | 0235 | [Text that looks like a password is hidden in a URL](0235-text-that-looks-like-a-password-is-hidden-in-a-url.md) | Accepted | 2026-12-29 |
 | 0236 | [A port that isn't a number is hidden](0236-a-port-that-isnt-a-number-is-hidden.md) | Accepted | 2026-12-29 |
+| 0252 | [The checker waits two seconds for its last table](0252-the-checker-waits-two-seconds-for-its-last-table.md) | Accepted | 2026-12-30 |
 
 ## tailer
 

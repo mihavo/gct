@@ -1,6 +1,6 @@
 # ADR-0146: The gate passes flushes through and refuses upgrades
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0253](0253-the-gate-forwards-an-upgrade-request-without-the-upgrade.md) (the gate forwards the request without the upgrade)
 - Date: 2026-12-27
 - Component: gateway
 - Related: [ADR-0015](0015-logging-outermost-recovery-directly-inside-it.md)
