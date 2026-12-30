@@ -239,11 +239,10 @@ func fill(t *testing.T, fd int) int {
 	return written
 }
 
-func (p *testPipe) rest(t *testing.T, chunk int, pause time.Duration) string {
-	t.Helper()
+func (p *testPipe) readRest(chunk int, pause time.Duration) (string, error) {
 	p.w.Close()
 	if err := p.r.SetReadDeadline(time.Now().Add(20 * time.Second)); err != nil {
-		t.Fatalf("setting a deadline: %v", err)
+		return "", fmt.Errorf("setting a deadline: %w", err)
 	}
 	var all []byte
 	buffer := make([]byte, chunk)
@@ -254,14 +253,23 @@ func (p *testPipe) rest(t *testing.T, chunk int, pause time.Duration) string {
 			break
 		}
 		if err != nil {
-			t.Fatalf("reading the output: %v", err)
+			return "", fmt.Errorf("reading the output: %w", err)
 		}
 		time.Sleep(pause)
 	}
 	if len(all) < p.filled {
-		t.Fatalf("the pipe had %d bytes, want at least the %d it was filled with", len(all), p.filled)
+		return "", fmt.Errorf("the pipe had %d bytes, want at least the %d it was filled with", len(all), p.filled)
 	}
-	return string(all[p.filled:])
+	return string(all[p.filled:]), nil
+}
+
+func (p *testPipe) rest(t *testing.T, chunk int, pause time.Duration) string {
+	t.Helper()
+	output, err := p.readRest(chunk, pause)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return output
 }
 
 func newFullFIFO(t *testing.T) string {
@@ -531,8 +539,15 @@ func TestCheckerWritesTheWholeLastTableWhenSomeoneReads(t *testing.T) {
 			hanging, inFlight := hangingServer(t)
 			out := newPipe(t)
 			p := startChecker(t, checkerSetup{stage: readyWhenWorking, stdout: out.w, settings: checkerSettings(0, "20ms", "users", target.URL, "stuck", hanging.URL)})
-			read := make(chan string, 1)
-			go func() { read <- out.rest(t, 64<<10, 0) }()
+			type result struct {
+				output string
+				err    error
+			}
+			read := make(chan result, 1)
+			go func() {
+				output, err := out.readRest(64<<10, 0)
+				read <- result{output, err}
+			}()
 			p.waitUntilReady(t)
 			waitFor(t, "a probe hangs", func() bool { return inFlight.Load() == 1 })
 
@@ -541,7 +556,11 @@ func TestCheckerWritesTheWholeLastTableWhenSomeoneReads(t *testing.T) {
 			if code != 0 {
 				t.Errorf("%s: exit code = %d, want 0", sig, code)
 			}
-			tables := requireOnlyWholeTables(t, <-read)
+			got := <-read
+			if got.err != nil {
+				t.Fatal(got.err)
+			}
+			tables := requireOnlyWholeTables(t, got.output)
 			if last := tables[len(tables)-1]; !strings.Contains(last, "PENDING") || strings.Contains(last, "canceled") {
 				t.Errorf("%s: the last table shows the probe that was cut off:\n%s", sig, last)
 			}

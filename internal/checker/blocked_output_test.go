@@ -17,6 +17,7 @@ import (
 
 const (
 	tableLimit   = 2 * time.Second
+	logLimit     = 250 * time.Millisecond
 	givingUpText = "giving up on the last table, the output is blocked"
 )
 
@@ -261,13 +262,15 @@ func TestScheduleEndsWhenItsLogIsBlocked(t *testing.T) {
 		name          string
 		stuck         func(message string) bool
 		outputBlocked bool
+		want          time.Duration
+		wantBegun     int64
 		wantTable     bool
 	}{
-		{"every line and the output", func(string) bool { return true }, true, false},
-		{"every line", func(string) bool { return true }, false, false},
-		{"only the message about giving up", func(m string) bool { return m == givingUpText }, true, false},
-		{"only the scheduler's last line", func(m string) bool { return strings.Contains(m, "scheduler") }, false, true},
-		{"only the workers' last lines", func(m string) bool { return strings.Contains(m, "worker") }, false, true},
+		{"every line and the output", func(string) bool { return true }, true, tableLimit + logLimit, 0, false},
+		{"every line", func(string) bool { return true }, false, tableLimit + logLimit, 0, false},
+		{"only the message about giving up", func(m string) bool { return m == givingUpText }, true, tableLimit + logLimit, 1, false},
+		{"only the scheduler's last line", func(m string) bool { return strings.Contains(m, "scheduler") }, false, tableLimit, 1, true},
+		{"only the workers' last lines", func(m string) bool { return strings.Contains(m, "worker") }, false, tableLimit, 1, true},
 	}
 
 	for _, tt := range tests {
@@ -282,14 +285,17 @@ func TestScheduleEndsWhenItsLogIsBlocked(t *testing.T) {
 				s := newStopScene(t)
 				s.start(t.Context())
 				time.Sleep(25 * time.Second)
+				release := func() {}
 				if tt.outputBlocked {
-					defer s.out.block()()
+					release = s.out.block()
 				}
-				before := s.out.count()
+				defer release()
+				synctest.Wait()
+				before, begun := s.out.count(), s.out.begun.Load()
 
 				s.cancel()
-				if got := <-s.elapsed; got < tableLimit || got > tableLimit+time.Second {
-					t.Errorf("Schedule returned %s after the stop, want about %s", got, tableLimit)
+				if got := <-s.elapsed; got != tt.want {
+					t.Errorf("Schedule returned %s after the stop, want %s", got, tt.want)
 				}
 				if tt.wantTable {
 					if got := s.out.count() - before; got != 1 {
@@ -298,6 +304,11 @@ func TestScheduleEndsWhenItsLogIsBlocked(t *testing.T) {
 				}
 				close(unblock)
 				synctest.Wait()
+				release()
+				synctest.Wait()
+				if got := s.out.begun.Load() - begun; got != tt.wantBegun {
+					t.Errorf("%d tables begun after the stop, want %d", got, tt.wantBegun)
+				}
 				if got := logs.with("giving up"); tt.wantTable && len(got) != 0 {
 					t.Errorf("the log has %q although the last table was written", got)
 				}
