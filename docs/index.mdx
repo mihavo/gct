@@ -34,6 +34,7 @@ flowchart LR
     gate -.->|health, optional| checker
     gate -.->|log file| tailer[Tailer]
     checker -.->|log file| tailer
+    issuer -.->|log file| tailer
 ```
 
 The gate and the issuer share a Redis server. The checker and the tailer don't need the other programs. You can point the checker at any URL and the tailer at any log files. The gate doesn't need the checker either, but it can [use its results](/learn/checking#health-in-the-gate) to turn away requests for upstreams that are down.

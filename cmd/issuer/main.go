@@ -20,6 +20,7 @@ import (
 	"github.com/mihavo/gct/internal/gate"
 	"github.com/mihavo/gct/internal/issuer"
 	"github.com/mihavo/gct/internal/keystore"
+	"github.com/mihavo/gct/internal/logging"
 	"github.com/mihavo/gct/internal/serve"
 )
 
@@ -72,6 +73,16 @@ func runKeygen(args []string) {
 
 func runServe() {
 	ctx := context.Background()
+
+	_, closeLogs, err := logging.Setup()
+	if err != nil {
+		log.Fatalf("setting up logging: %v", err)
+	}
+	defer closeLogs()
+	if os.Getenv(logging.EnvLogFile) != "" {
+		gate.RouteRedisLogsToSlog()
+	}
+
 	configPath, ok := os.LookupEnv("ISSUER_CONFIG_PATH")
 	if !ok {
 		configPath = "./configs/issuer.yml"
@@ -81,6 +92,9 @@ func runServe() {
 		log.Fatalf("loading issuer config: %v", err)
 	}
 	slog.Debug("issuer config loaded", "config", cfg)
+	if cfg.Server.EnableSsl {
+		log.Fatal("server.enable_ssl is true, but the issuer serves plain HTTP only: set it to false and put a proxy with TLS in front of the issuer")
+	}
 
 	keysDir := keysDirFromEnv()
 	created, err := keystore.EnsureKey(keysDir)
