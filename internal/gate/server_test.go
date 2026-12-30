@@ -6,6 +6,32 @@ import (
 	"github.com/mihavo/gct/internal/config"
 )
 
+func TestLookupWithTheRootPrefix(t *testing.T) {
+	table, err := buildRoutingTable([]config.RoutesConfig{
+		{Name: "rest", Prefix: "/", Location: "http://localhost:8081"},
+		{Name: "users", Prefix: "/users", Location: "http://localhost:8082"},
+		{Name: "orders", Prefix: "/orders/", Location: "http://localhost:8083"},
+	})
+	if err != nil {
+		t.Fatalf("building routing table: %v", err)
+	}
+	h := &Handler{Routes: &table}
+
+	for path, want := range map[string]string{
+		"/":          "rest",
+		"/billing":   "rest",
+		"/users-old": "rest",
+		"/orders":    "rest",
+		"/orders/42": "orders",
+		"/users":     "users",
+		"/users/42":  "users",
+	} {
+		if route, ok := h.Lookup(path); !ok || route.Name != want {
+			t.Errorf("Lookup(%q) = %q, %v, want %q", path, route.Name, ok, want)
+		}
+	}
+}
+
 func TestLookup(t *testing.T) {
 	table, err := buildRoutingTable([]config.RoutesConfig{
 		{Name: "auth", Prefix: "/auth", Location: "http://localhost:8081"},

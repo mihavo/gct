@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/mihavo/gct/internal/config"
@@ -64,6 +65,54 @@ func TestForwardKeepsEncodedSlashes(t *testing.T) {
 			}
 			if got := res.Header.Get("X-Seen-Escaped-Path"); got != tt.wantEscaped {
 				t.Errorf("GET %s upstream escaped path = %q, want %q", tt.target, got, tt.wantEscaped)
+			}
+		})
+	}
+}
+
+func TestForwardTakesTheAcceptedPrefixesAsWritten(t *testing.T) {
+	routes := []config.RoutesConfig{
+		{Name: "rest", Prefix: "/", Location: newEchoUpstream(t, "rest").URL},
+		{Name: "orders", Prefix: "/orders/", Location: newEchoUpstream(t, "orders").URL},
+		{Name: "cafe", Prefix: "/caf\u00e9", Location: newEchoUpstream(t, "cafe").URL + "/v1"},
+		{Name: "slashes", Prefix: "//", Location: newEchoUpstream(t, "slashes").URL},
+	}
+	table, err := buildRoutingTable(routes)
+	if err != nil {
+		t.Fatalf("building routing table: %v", err)
+	}
+	h := &Handler{Routes: &table}
+
+	for _, tt := range []struct {
+		target, wantRoute, wantEscaped, wantPrefix string
+	}{
+		{"/", "rest", "/", "/"},
+		{"/billing/a%2Fb", "rest", "/billing/a%2Fb", "/"},
+		{"/orders", "rest", "/orders", "/"},
+		{"/orders/", "orders", "/", "/orders/"},
+		{"/orders/42/a%2Fb", "orders", "/42/a%2Fb", "/orders/"},
+		{"/caf%C3%A9/menu", "cafe", "/v1/menu", "/caf\u00e9"},
+		{"//billing", "slashes", "/billing", "//"},
+	} {
+		t.Run(tt.target, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			target, err := url.ParseRequestURI(tt.target)
+			if err != nil {
+				t.Fatalf("parsing the target: %v", err)
+			}
+			req.URL = target
+			rec := httptest.NewRecorder()
+
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK || rec.Body.String() != tt.wantRoute {
+				t.Fatalf("answer = %d %q, want 200 from %q", rec.Code, rec.Body.String(), tt.wantRoute)
+			}
+			if got := rec.Header().Get("X-Seen-Escaped-Path"); got != tt.wantEscaped {
+				t.Errorf("upstream path = %q, want %q", got, tt.wantEscaped)
+			}
+			if got := rec.Header().Get("X-Seen-Prefix"); got != tt.wantPrefix {
+				t.Errorf("X-Forwarded-Prefix = %q, want %q", got, tt.wantPrefix)
 			}
 		})
 	}

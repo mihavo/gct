@@ -16,7 +16,7 @@ Look for the status code or message you see. The gate's log has a line for each 
 
 ### 404
 
-`Requested path ... not found` means that no route matches. Check that the route's [`prefix`](/reference/gate#routes-prefix) starts with `/` and doesn't end with one. If the body looks different, the `404` comes from your upstream. It receives the path [without the prefix](/learn/routing#matching).
+`Requested path ... not found` means that no route matches. Check that the route's [`prefix`](/reference/gate#routes-prefix) is the start of the path, written decoded and without a query or a fragment, and that it doesn't end with `/`. For requests to `/a%20b`, the prefix is `/a b`. If the body looks different, the `404` comes from your upstream. It receives the path [without the prefix](/learn/routing#matching).
 
 ### 429
 
@@ -103,6 +103,10 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `parsing issuer_url` | Correct [`issuer_url`](/reference/gate#issuer_url) |
 | `invalid port ":***"` | Use a number for the port in the URL. If the URL has a password, put quotes around the URL, because a `,` or ` #` can cut it off, and percent-encode special characters in the password. |
 | `reason not shown` | [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in the URL's password, such as `%2F` for `/`. If the URL has a port and an `@` later on, write the `@` as `%40`. |
+| `server.enable_ssl is true`, `status_server.enable_ssl is true` | Set [`enable_ssl`](/reference/gate#server-enable_ssl) to `false` in the block that the message names. The gate serves plain HTTP only, so put a [proxy with TLS](/guides/deploy) in front of it. |
+| `prefix must not be empty` | Add a [`prefix`](/reference/gate#routes-prefix) to the route that the message names. Use `/` for a route that takes every path no other route matches. |
+| `must start with /` | Put a `/` at the start of the route's [`prefix`](/reference/gate#routes-prefix), such as `/users` |
+| `must not contain control characters` | Remove line breaks, tabs and other control characters from the route's [`prefix`](/reference/gate#routes-prefix). The message shows them as codes such as `\n`. A prefix written with `prefix: \|` ends with a line break, so write it on the same line as `prefix:`. |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
 | `duplicate name` | Two routes have the same [`name`](/reference/gate#routes-name). Give each its own. |
 | `name must not be empty` | Add a [`name`](/reference/gate#routes-name) to the route with the prefix in the message |

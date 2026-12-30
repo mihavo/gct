@@ -310,7 +310,7 @@ func TestALoggedConfigHasNoPasswords(t *testing.T) {
 	}
 	for _, u := range urls {
 		gate := func(location string) GateConfig {
-			return GateConfig{Server: ServerConfig{Port: 8080}, IssuerURL: location, CheckerURL: location, Routes: []RoutesConfig{{Name: "orders", Prefix: "/orders", Location: location}, {Name: "users", Location: location}}}
+			return GateConfig{Server: ServerConfig{Port: 8080}, IssuerURL: location, CheckerURL: location, Routes: []RoutesConfig{{Name: "orders", Prefix: "/orders", Location: location}, {Name: "users", Prefix: location, Location: location}}}
 		}
 		checker := func(location string) CheckerConfig {
 			return CheckerConfig{Workers: 2, Targets: []TargetConfig{{Name: "orders", URL: location, ExpectedStatus: 200}, {Name: "users", URL: location}}}
@@ -354,6 +354,15 @@ func TestACopyWithoutPasswordsSharesNothingWithTheConfig(t *testing.T) {
 	checkerCopy.Targets[0] = TargetConfig{Name: "changed"}
 	if want := (TargetConfig{Name: "orders", URL: location}); checker.Targets[0] != want {
 		t.Errorf("changing the copy changed the checker's target to %+v", checker.Targets[0])
+	}
+}
+
+func TestALoggedConfigShowsOrdinaryPrefixesAsTheyAre(t *testing.T) {
+	for _, prefix := range []string{"", "/", "//", "/users", "/orders/", "users", "/v1/users:batch", "/users:", "/@me", "/a b", "/a%20b", "/users?x=1", "/caf\u00e9", "/users\n"} {
+		shown := GateConfig{Routes: []RoutesConfig{{Prefix: prefix}}}.WithoutPasswords()
+		if got := shown.Routes[0].Prefix; got != prefix {
+			t.Errorf("prefix %q is shown as %q", prefix, got)
+		}
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"uuid"
 
 	"github.com/mihavo/gct/internal/config"
@@ -28,15 +29,25 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 	seenNames := make(map[string]bool, len(configs))
 
 	for _, rc := range configs {
+		shownPrefix := redact.URL(rc.Prefix)
 		if rc.Name == "" {
-			return RoutingTable{}, fmt.Errorf("route with prefix %q: name must not be empty", rc.Prefix)
+			return RoutingTable{}, fmt.Errorf("route with prefix %q: name must not be empty", shownPrefix)
+		}
+		if rc.Prefix == "" {
+			return RoutingTable{}, fmt.Errorf("route %q: prefix must not be empty", rc.Name)
+		}
+		if !strings.HasPrefix(rc.Prefix, "/") {
+			return RoutingTable{}, fmt.Errorf("route %q: prefix %q must start with /", rc.Name, shownPrefix)
+		}
+		if strings.ContainsFunc(rc.Prefix, unicode.IsControl) {
+			return RoutingTable{}, fmt.Errorf("route %q: prefix %q must not contain control characters", rc.Name, shownPrefix)
 		}
 		if seenPrefixes[rc.Prefix] {
-			return RoutingTable{}, fmt.Errorf("route %q: duplicate prefix %q", rc.Name, rc.Prefix)
+			return RoutingTable{}, fmt.Errorf("route %q: duplicate prefix %q", rc.Name, shownPrefix)
 		}
 		seenPrefixes[rc.Prefix] = true
 		if seenNames[rc.Name] {
-			return RoutingTable{}, fmt.Errorf("route with prefix %q: duplicate name %q", rc.Prefix, rc.Name)
+			return RoutingTable{}, fmt.Errorf("route with prefix %q: duplicate name %q", shownPrefix, rc.Name)
 		}
 		seenNames[rc.Name] = true
 
