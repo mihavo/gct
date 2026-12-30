@@ -1,12 +1,14 @@
 package checker
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -45,7 +47,10 @@ CREATE TABLE stretches (
 ) STRICT, WITHOUT ROWID;
 `
 
-var errNotAHistory = errors.New("the file exists and isn't a history of this checker")
+var (
+	errNotAHistory = errors.New("the file exists and isn't a history of this checker")
+	errDamagedRow  = errors.New("the file is damaged: it has a stretch of time that can't be true")
+)
 
 type historyFile struct {
 	db            *sql.DB
@@ -180,7 +185,45 @@ func checkContents(conn *sql.Conn) error {
 	if damage != "ok" {
 		return fmt.Errorf("the file is damaged: %s", oneLine(damage))
 	}
-	return nil
+	return checkRows(conn)
+}
+
+func checkRows(conn *sql.Conn) error {
+	var running []span
+	rows, err := conn.QueryContext(context.Background(), "SELECT started, ended FROM runs ORDER BY started")
+	err = eachRow(rows, err, func() error {
+		var run span
+		if err := rows.Scan(&run.from, &run.to); err != nil {
+			return err
+		}
+		if run.from > run.to {
+			return errDamagedRow
+		}
+		running = appendSpan(running, run)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	rows, err = conn.QueryContext(context.Background(), "SELECT started, ended, health FROM stretches")
+	return eachRow(rows, err, func() error {
+		var known span
+		var health healthState
+		if err := rows.Scan(&known.from, &known.to, &health); err != nil {
+			return err
+		}
+		if known.from > known.to || (health != healthHealthy && health != healthUnhealthy) {
+			return errDamagedRow
+		}
+		after, _ := slices.BinarySearchFunc(running, known.from+1, func(run span, from int64) int {
+			return cmp.Compare(run.from, from)
+		})
+		if known.from < known.to && (after == 0 || running[after-1].to < known.to) {
+			return errDamagedRow
+		}
+		return nil
+	})
 }
 
 func checkIdentity(conn *sql.Conn) error {
@@ -313,6 +356,66 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 func (f *historyFile) hasNothingAfter(at int64) (bool, error) {
 	later, err := number(f.conn, "SELECT EXISTS (SELECT 1 FROM runs WHERE ended > ?)", at)
 	return later == 0, err
+}
+
+func (f *historyFile) totalsBefore(end int64) (*historyTotals, error) {
+	totals := newHistoryTotals(len(f.targets))
+	start := historyStart(end, int(f.retentionDays))
+	lastEnd := int64(math.MinInt64)
+	add := func(s stretch) {
+		s.from, s.to = max(s.from, lastEnd), min(s.to, end)
+		if s.from <= s.to {
+			totals.add(s, false)
+			lastEnd = s.to
+		}
+	}
+
+	rows, err := f.conn.QueryContext(context.Background(),
+		"SELECT started, ended FROM runs WHERE started < ? AND ended >= ? ORDER BY started", end, start)
+	err = eachRow(rows, err, func() error {
+		s := stretch{target: runningChecker}
+		if err := rows.Scan(&s.from, &s.to); err != nil {
+			return err
+		}
+		add(s)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	for i, target := range f.targets {
+		lastEnd = math.MinInt64
+		rows, err := f.conn.QueryContext(context.Background(),
+			`SELECT started, ended, health, result FROM stretches
+				WHERE target = (SELECT id FROM targets WHERE name = ?) AND started < ? AND ended >= ? ORDER BY started`,
+			target.Name, end, start)
+		err = eachRow(rows, err, func() error {
+			s := stretch{target: i}
+			if err := rows.Scan(&s.from, &s.to, &s.health, &s.result); err != nil {
+				return err
+			}
+			add(s)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return totals, nil
+}
+
+func eachRow(rows *sql.Rows, err error, read func() error) error {
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := read(); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 func startOfDay(at int64) int64 {

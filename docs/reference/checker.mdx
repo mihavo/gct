@@ -66,7 +66,7 @@ Whole number, such as `200`. The status code that counts as `OK`. Without it, no
 
 ### `server.port`
 
-Whole number, 1 to 65535. Turns on the [endpoints](#endpoints) on this port, which serve each target's [health](/learn/checking#health) and latest probe result. Without it, or with `0`, the checker serves nothing.
+Whole number, 1 to 65535. Turns on the [endpoints](#endpoints) on this port, which serve each target's [health](/learn/checking#health), latest probe result and [history](/learn/checking#history). Without it, or with `0`, the checker serves nothing.
 
 ### `server.listen_address`
 
@@ -173,6 +173,47 @@ A target that hasn't been probed yet has no `status`, `duration_ms` or `probed_a
 The answer is always `200`. When results stop, it keeps the last ones and `stale` is `true` until the next result arrives.
 
 The answer has no target URLs and no error texts. The exact error is only in the [table](#results).
+
+### `GET /history`
+
+Returns the [history](/learn/checking#history) of every target in the config, in the order of the config file. It covers the last 90 days in UTC, today included:
+
+```json
+{
+  "now": "2026-12-28T14:02:09Z",
+  "available": true,
+  "running": [{ "from": "2026-12-28T07:52:00Z", "to": "2026-12-28T14:02:09Z" }],
+  "targets": [{
+    "name": "orders",
+    "complete_from": "2026-09-30T00:00:00Z",
+    "days": [{ "day": "2026-12-28", "healthy_ms": 21307000, "unhealthy_ms": 901000 }],
+    "outages": [{ "from": "2026-12-28T13:47:08Z", "result": "UNREACHABLE" }],
+    "no_data": [{ "from": "2026-12-28T07:52:00Z", "to": "2026-12-28T07:52:01Z" }]
+  }]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `now` | The checker's time when it answered. The history goes up to here. |
+| `available` | `false` when the [file](#history-file) can't be used. Then only `now` is sent with it. |
+| `running` | When the checker was running. At all other times it wasn't. |
+| `name` | Name of the target |
+| `complete_from` | From this time on, `outages` and `no_data` have everything. It is later than the first day when a target had more than 1,000 outages. |
+| `days` | How long the target was healthy and unhealthy on each day in UTC, in milliseconds. A day without either is left out. These numbers count all outages, also those that aren't in `outages`. |
+| `outages` | The newest 1,000 outages |
+| `outages.from` | When the target became unhealthy. This can be before the first day. |
+| `outages.to` | When the target's health changed, or was last known. Left out while the outage goes on. |
+| `outages.result` | The [result](#results) that made the target unhealthy |
+| `no_data` | When the checker was running, but the target's health wasn't known |
+
+All lists go from old to new, and an empty one is `[]`. Times are in UTC, in whole milliseconds. For every day, `healthy_ms`, `unhealthy_ms`, the time in `no_data` and the time outside `running` add up to the whole day, or to the part of today that has passed.
+
+A change of health is in the answer as soon as it is in `GET /health`, also before it's saved to the file. If you keep less than 90 days, the days before that have nothing.
+
+The answer is always `200`. If the checker is still reading its file, the request waits up to 2 seconds and then gets `"available": false`. A later request can then be answered. After an error at the start, it stays `false` until the next start.
+
+Like the other two, this answer needs no login and has no target URLs and no error texts.
 
 <Warning>
   The endpoints have no authentication and show the names of your targets. Don't expose them outside your private network.

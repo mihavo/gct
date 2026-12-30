@@ -54,10 +54,11 @@ type history struct {
 	stopping chan struct{}
 	done     chan struct{}
 
-	targets  []config.TargetConfig
-	indexes  map[string]int
-	maxAge   time.Duration
-	maxPause time.Duration
+	targets       []config.TargetConfig
+	retentionDays int
+	indexes       map[string]int
+	maxAge        time.Duration
+	maxPause      time.Duration
 
 	mu           sync.Mutex
 	stopped      bool
@@ -72,12 +73,15 @@ type history struct {
 	nothingLater bool
 	pending      []stretch
 	writing      []stretch
+	totals       *historyTotals
+	ready        chan struct{}
 }
 
 type historyBatch struct {
-	epoch  epoch
-	closed []stretch
-	open   []stretch
+	epoch     epoch
+	closed    []stretch
+	open      []stretch
+	hasTotals bool
 }
 
 func newHistory() *history {
@@ -85,6 +89,7 @@ func newHistory() *history {
 		wake:     make(chan struct{}, 1),
 		stopping: make(chan struct{}),
 		done:     make(chan struct{}),
+		ready:    make(chan struct{}),
 	}
 }
 
@@ -92,6 +97,7 @@ func (c *Checker) startHistory(ctx context.Context) {
 	h := c.history
 	h.mu.Lock()
 	h.targets = c.Config.Targets
+	h.retentionDays = c.Config.History.RetentionDays
 	h.indexes = make(map[string]int, len(h.targets))
 	for i, target := range h.targets {
 		h.indexes[target.Name] = i
@@ -251,6 +257,10 @@ func (h *history) beginRun(now int64, newEpoch bool) {
 	if newEpoch {
 		h.epoch = epoch{number: h.epoch.number + 1, from: from}
 		h.nothingLater = false
+		if h.totals != nil {
+			h.totals = nil
+			h.ready = make(chan struct{})
+		}
 		h.saveSoon()
 	}
 	h.running = true
@@ -313,6 +323,7 @@ func (h *history) take() (historyBatch, bool) {
 	if end < 0 {
 		end = len(h.pending)
 	}
+	batch.hasTotals = batch.epoch != h.epoch || h.totals != nil
 	batch.closed = h.pending[:end:end]
 	h.pending = slices.Clone(h.pending[end:])
 	h.writing = batch.closed
@@ -343,6 +354,10 @@ func (h *history) saved(batch historyBatch, nothingLater bool) {
 	h.writing = nil
 	if batch.epoch == h.epoch {
 		h.nothingLater = nothingLater
+		for _, s := range batch.closed {
+			h.totals.add(s, false)
+		}
+		h.totals.forgetBefore(historyStart(h.run.to, h.retentionDays))
 	}
 	for _, written := range batch.open {
 		h.markSaved(written)
@@ -371,6 +386,33 @@ func (h *history) giveUp() {
 	defer h.mu.Unlock()
 	h.unavailable = true
 	h.pending = nil
+	if h.totals == nil {
+		close(h.ready)
+	}
+}
+
+func (h *history) load(file *historyFile) error {
+	h.mu.Lock()
+	current := h.epoch
+	h.mu.Unlock()
+
+	totals, err := file.totalsBefore(current.from)
+	if err != nil {
+		return err
+	}
+	nothingLater, err := file.hasNothingAfter(current.from)
+	if err != nil {
+		return err
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.epoch == current && h.totals == nil {
+		h.totals = totals
+		h.nothingLater = nothingLater
+		close(h.ready)
+	}
+	return nil
 }
 
 func (h *history) isStopped() (bool, time.Time) {
@@ -382,6 +424,11 @@ func (h *history) isStopped() (bool, time.Time) {
 func (h *history) keepSaving(settings config.HistoryConfig) {
 	defer close(h.done)
 	file, err := openHistoryFile(settings, h.targets)
+	if err == nil {
+		if err = h.load(file); err != nil {
+			file.close()
+		}
+	}
 	if err != nil {
 		h.giveUp()
 		logWithGracePeriod(func() {
@@ -421,6 +468,13 @@ func (h *history) keepSaving(settings config.HistoryConfig) {
 func (h *history) save(file *historyFile) error {
 	for {
 		batch, more := h.take()
+		if !batch.hasTotals {
+			h.putBack()
+			if err := h.load(file); err != nil {
+				return err
+			}
+			continue
+		}
 		nothingLater, err := file.save(batch)
 		if err != nil {
 			h.putBack()
