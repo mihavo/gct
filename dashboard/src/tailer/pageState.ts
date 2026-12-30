@@ -1,7 +1,7 @@
 import { addToRound, startRound, type Round } from "@/tailer/rounds"
 import type { Line, TailerEvent } from "@/tailer/stream"
 
-const keptLines = 2000
+export const keptLines = 2000
 
 export type Clock = { now: number; at: number }
 
@@ -18,6 +18,7 @@ export type Known = {
   run?: string
   rows: Row[]
   lastReadAt?: number
+  lastReadBySource: ReadonlyMap<string, number>
 }
 
 export const nothingKnown: Known = {
@@ -25,6 +26,7 @@ export const nothingKnown: Known = {
   clock: { now: 0, at: 0 },
   sources: [],
   rows: [],
+  lastReadBySource: new Map(),
 }
 
 export function isGap(row: Row): row is Gap {
@@ -37,6 +39,7 @@ export function isRound(row: Row): row is Round {
 
 export function afterEvents(known: Known, received: Received[]): Known {
   let { contact, clock, sources, run, lastReadAt } = known
+  const readNow = new Map<string, number>()
   let changes: Changes | undefined
   const change = () => (changes ??= changeRows(known.rows))
 
@@ -45,6 +48,7 @@ export function afterEvents(known: Known, received: Received[]): Known {
       case "line":
         change().addLine(event.line)
         lastReadAt = event.line.readAt
+        readNow.set(event.line.source, lastReadAt)
         break
       case "missing":
         change().addGap(event.lines)
@@ -66,7 +70,11 @@ export function afterEvents(known: Known, received: Received[]): Known {
     }
   }
   const rows = changes?.finish() ?? known.rows
-  return { contact, clock, sources, run, rows, lastReadAt }
+  const lastReadBySource =
+    readNow.size > 0
+      ? new Map([...known.lastReadBySource, ...readNow])
+      : known.lastReadBySource
+  return { contact, clock, sources, run, rows, lastReadAt, lastReadBySource }
 }
 
 export function afterLoss(known: Known): Known {

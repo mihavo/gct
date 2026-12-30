@@ -9,6 +9,10 @@ const summary = /^(\d+) targets, \d+ ok, (\d+) not ok$/
 
 const empty = "no results"
 
+const targetsStart = 2
+
+export const resultCell = 3
+
 export type Round = {
   id: string
   source: string
@@ -46,6 +50,10 @@ export function addToRound(round: Round, line: Line): Round | undefined {
     return { ...grown, result: describeResult(end[1], end[2]), isOver: true }
   }
   return splitTarget(line.text, round.columns) && grown
+}
+
+export function targetLines({ lines, columns, result }: Round) {
+  return columns ? lines.slice(targetsStart, result ? -1 : undefined) : []
 }
 
 export function splitTarget(text: string, columns: number[]) {
