@@ -20,7 +20,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0011 | [JSON error responses via `internal/core/json`](0011-json-error-responses-via-internal-core-json.md) | Accepted | 2026-10-14 |
 | 0012 | [Strip the route prefix, and send it in `X-Forwarded-Prefix`](0012-strip-the-route-prefix-and-send-it-in-x-forwarded-prefix.md) | Accepted | 2026-10-16 |
 | 0013 | [One `httputil.ReverseProxy` per route, built at startup, using `Rewrite`](0013-one-httputil-reverseproxy-per-route-built-at-startup-using.md) | Accepted | 2026-10-16 |
-| 0014 | [Request ID is a stdlib `uuid.New()` (v7), carried in the request context](0014-request-id-is-a-stdlib-uuid-new-v7-carried-in-the-request.md) | Accepted | 2026-10-17 |
+| 0014 | [Request ID is a stdlib `uuid.New()` (v7), carried in the request context](0014-request-id-is-a-stdlib-uuid-new-v7-carried-in-the-request.md) | Accepted (amended) | 2026-10-17 |
 | 0015 | [Logging outermost, recovery directly inside it](0015-logging-outermost-recovery-directly-inside-it.md) | Accepted | 2026-10-18 |
 | 0016 | [Graceful shutdown in `main` with an 8 s limit](0016-graceful-shutdown-in-main-with-an-8-s-limit.md) | Accepted | 2026-10-18 |
 | 0017 | [Middleware as an exported interface with `Process`, applied by `Chain`](0017-middleware-as-an-exported-interface-with-process-applied-by.md) | Accepted | 2026-10-18 |
@@ -89,6 +89,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0280 | [The gate logs one line when it is up](0280-the-gate-logs-one-line-when-it-is-up.md) | Accepted | 2026-12-30 |
 | 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
 | 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
+| 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
