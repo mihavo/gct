@@ -40,6 +40,10 @@ Text. Default: every address of the machine. The address the gate [listens on](/
 
 Whole number, 1 to 65535. The port the gate [listens on](/learn/routing). Always set it: without it, the gate picks a random free port.
 
+### `server.enable_ssl`
+
+`true` or `false`. Default `false`. With `true`, the gate doesn't start, because it serves plain HTTP only. TLS belongs in a proxy in front of it, as in the [setup guide](/guides/deploy).
+
 ### `limiter.bucket_size`
 
 Whole number above 0. Required. How many tokens a caller's [bucket](/learn/rate-limiting#buckets) holds.
@@ -76,6 +80,10 @@ Whole number, 1 to 65535. Required with a `status_server` block. The gate serves
 
 Text. Default: every address of the machine. The address that the [status](#status) port listens on.
 
+### `status_server.enable_ssl`
+
+`true` or `false`. Default `false`. With `true`, the gate doesn't start, as with [`server.enable_ssl`](#server-enable_ssl).
+
 ### `routes`
 
 List. At least one [route](/learn/routing) is required.
@@ -88,16 +96,15 @@ Two routes can have the same `location`, but each needs its own name. To give bo
 
 ### `routes.prefix`
 
-Text that starts with `/` and doesn't end with one, such as `/users`. Unique. The [path prefix](/learn/routing#matching) the route matches.
+Text that starts with `/`, such as `/users`. Required and unique. The [path prefix](/learn/routing#matching) the route matches. The gate doesn't start if a prefix is empty or doesn't start with `/`.
 
-The gate accepts other forms, but they behave differently:
+A `/` at the end changes what matches:
 
 | Value | What matches |
 | --- | --- |
 | `/users` | `/users`, `/users/` and everything below it |
 | `/users/` | `/users/` and everything below it, but not `/users` |
-| `users` | Nothing |
-| `/` or empty | Every path that no longer prefix matches |
+| `/` | Every path that no longer prefix matches |
 
 ### `routes.location`
 
@@ -127,7 +134,7 @@ Duration. Default `30s`. How long the [breaker](/learn/retries-and-breaker#the-b
 
 ### Settings with no effect
 
-The gate reads `enable_ssl` and `health_probe_timeout` in the `server` and `status_server` blocks, but does nothing with them. It always serves plain HTTP.
+The gate reads `health_probe_timeout` in the `server` and `status_server` blocks, but does nothing with it.
 
 ## Answers
 

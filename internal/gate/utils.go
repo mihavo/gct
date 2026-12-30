@@ -31,6 +31,12 @@ func buildRoutingTable(configs []config.RoutesConfig) (RoutingTable, error) {
 		if rc.Name == "" {
 			return RoutingTable{}, fmt.Errorf("route with prefix %q: name must not be empty", rc.Prefix)
 		}
+		if rc.Prefix == "" {
+			return RoutingTable{}, fmt.Errorf("route %q: prefix must not be empty", rc.Name)
+		}
+		if !strings.HasPrefix(rc.Prefix, "/") {
+			return RoutingTable{}, fmt.Errorf("route %q: prefix %q must start with /", rc.Name, rc.Prefix)
+		}
 		if seenPrefixes[rc.Prefix] {
 			return RoutingTable{}, fmt.Errorf("route %q: duplicate prefix %q", rc.Name, rc.Prefix)
 		}

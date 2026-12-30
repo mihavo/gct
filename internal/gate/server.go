@@ -80,6 +80,9 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 	if gateConfig.StatusServer != nil && gateConfig.StatusServer.Port == gateConfig.Server.Port {
 		return nil, fmt.Errorf("server.port and status_server.port are both %d, but they must differ", gateConfig.Server.Port)
 	}
+	if err := checkPlainHTTP(gateConfig); err != nil {
+		return nil, err
+	}
 
 	routes, err := buildRoutingTable(gateConfig.Routes)
 	if err != nil {
@@ -140,6 +143,17 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		Server:       &server,
 		StatusServer: statusServer,
 	}, nil
+}
+
+func checkPlainHTTP(gateConfig config.GateConfig) error {
+	const refusal = "%s.enable_ssl is true, but the gate serves plain HTTP only: set it to false and put a proxy with TLS in front of the gate"
+	if gateConfig.Server.EnableSsl {
+		return fmt.Errorf(refusal, "server")
+	}
+	if gateConfig.StatusServer != nil && gateConfig.StatusServer.EnableSsl {
+		return fmt.Errorf(refusal, "status_server")
+	}
+	return nil
 }
 
 func (g *Gate) LogValue() slog.Value {

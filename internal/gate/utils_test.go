@@ -86,7 +86,7 @@ func TestRequireEnv(t *testing.T) {
 	}
 }
 
-func TestBuildRoutingTableRejectsEmptyAndDuplicateRoutes(t *testing.T) {
+func TestBuildRoutingTableRejectsBadNamesAndPrefixes(t *testing.T) {
 	route := func(name, prefix string) config.RoutesConfig {
 		return config.RoutesConfig{Name: name, Prefix: prefix, Location: "http://127.0.0.1:9"}
 	}
@@ -129,6 +129,21 @@ func TestBuildRoutingTableRejectsEmptyAndDuplicateRoutes(t *testing.T) {
 			name:    "duplicate name and prefix",
 			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "/orders"), route("users", "/users")},
 			wantErr: `route "users": duplicate prefix "/users"`,
+		},
+		{
+			name:    "empty prefix",
+			routes:  []config.RoutesConfig{route("users", "/users"), route("orders", "")},
+			wantErr: `route "orders": prefix must not be empty`,
+		},
+		{
+			name:    "prefix without a slash",
+			routes:  []config.RoutesConfig{route("users", "users"), route("orders", "/orders")},
+			wantErr: `route "users": prefix "users" must start with /`,
+		},
+		{
+			name:    "prefix with a space before the slash",
+			routes:  []config.RoutesConfig{route("users", " /users")},
+			wantErr: `route "users": prefix " /users" must start with /`,
 		},
 	}
 
