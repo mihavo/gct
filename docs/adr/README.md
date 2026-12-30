@@ -86,6 +86,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0260 | [A route prefix starts with a slash](0260-a-route-prefix-starts-with-a-slash.md) | Accepted | 2026-12-30 |
 | 0273 | [The gate refuses control characters in route prefixes](0273-the-gate-refuses-control-characters-in-route-prefixes.md) | Accepted | 2026-12-30 |
 | 0274 | [A route prefix is written as the decoded path](0274-a-route-prefix-is-written-as-the-decoded-path.md) | Accepted | 2026-12-30 |
+| 0280 | [The gate logs one line when it is up](0280-the-gate-logs-one-line-when-it-is-up.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
