@@ -88,6 +88,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0274 | [A route prefix is written as the decoded path](0274-a-route-prefix-is-written-as-the-decoded-path.md) | Accepted | 2026-12-30 |
 | 0280 | [The gate logs one line when it is up](0280-the-gate-logs-one-line-when-it-is-up.md) | Accepted | 2026-12-30 |
 | 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
+| 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
