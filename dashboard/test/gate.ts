@@ -281,8 +281,7 @@ function readRow(button: HTMLButtonElement) {
   }
 }
 
-function readGroups() {
-  const region = list()
+function readGroups(region: HTMLElement | null) {
   if (!region) {
     return []
   }
@@ -387,18 +386,19 @@ export type Mark = "empty" | "check" | "handling" | "dashed"
 
 export type StepRead = [name: string, mark: Mark, shown: string, spoken: string]
 
-export function partOf(title: string) {
-  const heading = within(details()!).getByRole("heading", {
-    level: 3,
-    name: title,
-  })
+export function partOf(title: string, region = details()!) {
+  const headings = Array.from(region.querySelectorAll("h3")).filter(
+    ({ textContent }) => textContent === title
+  )
+  expect(headings).toHaveLength(1)
+  const [heading] = headings
   const [first, content, ...none] = heading.parentElement!.children
   expect([first, none]).toEqual([heading, []])
   return content as HTMLElement
 }
 
-export function stepElements() {
-  const path = partOf("Request path")
+export function stepElements(region = details()!) {
+  const path = partOf("Request path", region)
   expect(path.tagName).toBe("DL")
   return Array.from(path.children, (step) => {
     const said = Array.from(readable(step).children, ({ tagName }) => tagName)
@@ -426,8 +426,8 @@ function readMark(mark: Element, handlingIcon: string): Mark {
   return icon.innerHTML === handlingIcon ? "handling" : "check"
 }
 
-function readBreakerBox() {
-  const box = partOf("Breaker")
+function readBreakerBox(region: HTMLElement) {
+  const box = partOf("Breaker", region)
   const [icon, state, value, ...none] = box.children
   expect([icon.tagName, none]).toEqual(["svg", []])
   const parts = Array.from(value.children)
@@ -448,8 +448,7 @@ function readBreakerBox() {
   }
 }
 
-export function readDetails() {
-  const region = details()
+export function readDetails(region = details()) {
   if (!region) {
     return undefined
   }
@@ -458,9 +457,10 @@ export function readDetails() {
   const [name, prefix, ...rest] = title.children
   const [badge, code, ...more] = badges.children
   expect([none, rest, more]).toEqual([[], [], []])
-  expect(within(region).getByRole("heading", { level: 2 })).toBe(name)
+  expect(Array.from(region.querySelectorAll("h2"))).toEqual([name])
   const handlingIcon = badge.querySelector("svg")!.innerHTML
-  const steps = stepElements().map(({ name, mark, state }): StepRead => {
+  const elements = stepElements(region)
+  const steps = elements.map(({ name, mark, state }): StepRead => {
     const hidden = state.querySelector(".sr-only")?.textContent ?? ""
     const shown = readable(state)
     shown.querySelectorAll(".sr-only").forEach((part) => part.remove())
@@ -476,8 +476,8 @@ export function readDetails() {
       spoken,
     ]
   })
-  const box = readBreakerBox()
-  const rateLimit = partOf("Rate limit").textContent ?? ""
+  const box = readBreakerBox(region)
+  const rateLimit = partOf("Rate limit", region).textContent ?? ""
   expect(rateLimit).toMatch(rateLimitText)
   const list = region.lastElementChild!
   const settings = Array.from(list.children, (setting) => {
@@ -512,7 +512,7 @@ export function readDetails() {
       read.handling,
       read.code,
       "Request path",
-      ...stepElements().map(({ step }) => step.textContent),
+      ...elements.map(({ step }) => step.textContent),
       "Breaker",
       box.state,
       ...box.value,
@@ -589,8 +589,12 @@ function boxOf({ handling, breaker, left, openedAt, old }: RowRead) {
   return { state: said + notInUse, value }
 }
 
-function expectDetailsOf(row: RowRead, button: HTMLElement) {
-  const read = readDetails()!
+function expectDetailsOf(
+  row: RowRead,
+  button: HTMLElement,
+  region: HTMLElement
+) {
+  const read = readDetails(region)!
   const { handling, old } = row
   expect(read).toMatchObject({
     name: row.name,
@@ -602,17 +606,16 @@ function expectDetailsOf(row: RowRead, button: HTMLElement) {
   expect(read.code).toBe(handling.startsWith("Turned away") ? "503" : undefined)
   const [icon, , breakerIcon] = button.closest("li")!.querySelectorAll("svg")
   expect(read.handlingIcon).toBe(icon.innerHTML)
-  expect(partOf("Breaker").querySelector("svg")!.innerHTML).toBe(
+  expect(partOf("Breaker", region).querySelector("svg")!.innerHTML).toBe(
     breakerIcon.innerHTML
   )
   const hasBar = / of /.test(row.breaker) || row.left !== undefined
   expect(read.box.bars.length > 0).toBe(hasBar)
-  const text = details()!.textContent ?? ""
+  const text = region.textContent ?? ""
   expect(text.match(timesLeft) ?? []).toHaveLength(row.left ? 1 : 0)
   if (old) {
-    expect(classesIn(details()!)).not.toMatch(loudColor)
+    expect(classesIn(region)).not.toMatch(loudColor)
   }
-  const region = details()!
   const stops = [region, ...region.querySelectorAll<HTMLElement>("*")].filter(
     ({ tabIndex }) => tabIndex >= 0
   )
@@ -623,8 +626,10 @@ function expectDetailsOf(row: RowRead, button: HTMLElement) {
 const timesLeft = /\d[hms] left/g
 
 export function readGate() {
+  const panel = details()
+  const region = list()
   const { summary, ...header } = readHeader()
-  const groups = readGroups()
+  const groups = readGroups(region)
   const rows = groups.flatMap((group) => group.rows)
   const nothing = within(main()).queryByText(words.nothingToShow) !== null
   const buttons = rowButtons()
@@ -645,14 +650,14 @@ export function readGate() {
   const text = main().textContent ?? ""
   const counting = rows.filter(({ left }) => left !== undefined)
   const countingIn = (text: string) => text.match(timesLeft)?.length ?? 0
-  const listed = countingIn(list()?.textContent ?? "")
-  const detailed = countingIn(details()?.textContent ?? "")
+  const listed = countingIn(region?.textContent ?? "")
+  const detailed = countingIn(panel?.textContent ?? "")
   expect(listed).toBe(counting.length)
   expect(countingIn(text)).toBe(listed + detailed)
   expect(counting.map(({ handling }) => handling)).not.toContain("Ready to test")
 
-  if (!list()) {
-    expect([rows, summary, details()]).toEqual([[], undefined, null])
+  if (!region) {
+    expect([rows, summary, panel]).toEqual([[], undefined, null])
     expect(header.updated).toBeUndefined()
     expect([header.loading, header.unreachable].toSorted()).toEqual([
       false,
@@ -678,7 +683,7 @@ export function readGate() {
     )
     expect(header.updated).toBeUndefined()
     expect(header.lastAnswerAt).toMatch(/^\d\d:\d\d:\d\d$/)
-    expect(classesIn(list()!)).not.toMatch(loudColor)
+    expect(classesIn(region)).not.toMatch(loudColor)
     expect(classesIn(summary!)).not.toMatch(loudColor)
   } else {
     expect(header.unreachable).toBe(false)
@@ -709,11 +714,10 @@ export function readGate() {
 
   expect(selected).toHaveLength(rows.length === 0 ? 0 : 1)
   if (rows.length === 0) {
-    expect(details()).toBeNull()
+    expect(panel).toBeNull()
   } else {
-    expectDetailsOf(rows[buttons.indexOf(selected[0])], selected[0])
+    expectDetailsOf(rows[buttons.indexOf(selected[0])], selected[0], panel!)
   }
-  const region = list()!
   const stops = [region, ...region.querySelectorAll<HTMLElement>("*")].filter(
     ({ tabIndex }) => tabIndex >= 0
   )

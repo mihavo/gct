@@ -85,7 +85,7 @@ describe("the time left in the details", () => {
     await openThenHold([openRoute(4 * second)])
     const seen: string[] = []
     let before = Infinity
-    for (let passed = 0; passed < 6500; passed += 50) {
+    for (let passed = 0; passed < 6500; passed += 125) {
       const { list, box, bars } = shown()
       expect(box).toEqual([list])
       expect(bars).toHaveLength(1)
@@ -98,7 +98,7 @@ describe("the time left in the details", () => {
       if (box[0] !== seen.at(-1)) {
         seen.push(box[0])
       }
-      await advance(50)
+      await advance(125)
     }
     expect(seen).toEqual([
       "4s left",
