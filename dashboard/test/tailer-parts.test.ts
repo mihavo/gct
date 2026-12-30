@@ -258,7 +258,7 @@ describe("a character that slog escapes in every field", () => {
 
   test.each(
     named(
-      "\u0020\u007e\u00a0\u00a1\u00ad\u061b\u061d\u200b\u200d\u2010" +
+      "\u0020\u007e\u007f\u00a0\u00a1\u00ad\u061b\u061d\u200b\u200d\u2010" +
         "\u2027\u202f\u2065\u206a\u3000\ufeff\u05e9\u0627"
     )
   )("isn't %s", (_, character) => {
@@ -269,6 +269,18 @@ describe("a character that slog escapes in every field", () => {
       "b=2",
     ])
   })
+})
+
+test("a path with a raw U+007F doesn't keep the gate's line whole", () => {
+  expect(
+    readRest("m RequestID=1 method=GET path=/users/a\u007fb status=200")
+  ).toEqual([
+    "m",
+    "RequestID=1",
+    "method=GET",
+    "path=/users/a\u007fb",
+    "status=200",
+  ])
 })
 
 describe("a line that ends too early", () => {

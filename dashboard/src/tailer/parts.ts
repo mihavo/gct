@@ -8,7 +8,7 @@ const field =
 const unclosedField =
   /(?:"[^"\\]*(?:\\[^][^"\\]*)*"|[^\s"=]+)="[^"\\]*(?:\\[^][^"\\]*)*\\?$/y
 
-const escapedInFields = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u
+const escapedInFields = /(?!\x7f)[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u
 
 export type Level = "INFO" | "WARN" | "ERROR"
 
