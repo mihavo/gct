@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/mihavo/gct/internal/config"
@@ -120,6 +121,28 @@ func TestPanicAnswerCarriesTheRequestID(t *testing.T) {
 	id := checkOneRequestID(t, buf, rec.Result().Header)
 	if want := `{"error":"error in request: ` + id + `"}` + "\n"; rec.Code != http.StatusInternalServerError || rec.Body.String() != want {
 		t.Errorf("answer = %d %q, want %d %q", rec.Code, rec.Body, http.StatusInternalServerError, want)
+	}
+}
+
+func TestRequestIDIsAVersion7UUID(t *testing.T) {
+	captureDefaultLog(t)
+	h := Chain(http.NotFoundHandler(), &LoggingMiddleware{})
+	before := time.Now().UnixMilli()
+	header := breakerGet(h, "/x").Result().Header.Get("X-Request-Id")
+	after := time.Now().UnixMilli()
+	id, err := uuid.Parse(header)
+	if err != nil {
+		t.Fatalf("X-Request-Id %q is not a UUID: %v", header, err)
+	}
+	if version := id[6] >> 4; version != 7 {
+		t.Fatalf("X-Request-Id %q has version %d, want 7", header, version)
+	}
+	var made int64
+	for _, b := range id[:6] {
+		made = made<<8 | int64(b)
+	}
+	if made < before || made > after {
+		t.Errorf("X-Request-Id %q has the time %d, want %d to %d", header, made, before, after)
 	}
 }
 

@@ -68,7 +68,7 @@ func (l *LimiterMiddleware) Process(next http.Handler) http.Handler {
 func (l *LoggingMiddleware) Process(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-		requestId := uuid.New()
+		requestId := uuid.NewV7()
 		rwWrapper := ResponseWriterWithCode{
 			code:           200,
 			requestID:      requestId.String(),

@@ -180,12 +180,12 @@ Every other answer comes from the upstream, including its own `503`. The gate pa
 Every answer in the table and every answer from an upstream has an `X-Request-Id` header with the request's ID:
 
 ```
-X-Request-Id: 5f0c1d7e-9b3a-4c62-8e15-2a7d94b6f083
+X-Request-Id: 019b7029-5c1e-7a43-9d0e-3f6b8c2a71d4
 ```
 
 To find out what happened to a request, search the gate's log for this ID. It's the `RequestID` of the request's [`Request Details:`](#log-lines) line, and of the line that explains a `500`, `502` or `504`. The upstream [receives the same ID](#headers-the-upstream-receives).
 
-The ID is always the gate's own. If a client sends an `X-Request-Id`, the gate ignores it. If an upstream sends one, the gate replaces it, and removes it from the trailers after the body.
+The ID is always the gate's own, and IDs sort by the time of the request. If a client sends an `X-Request-Id`, the gate ignores it. If an upstream sends one, the gate replaces it, and removes it from the trailers after the body.
 
 A few requests are answered before the gate gives them an ID, so their answers have no header and the log has no line for them. Examples are a request that isn't valid HTTP (`400`), one with too large headers (`431`), one with an `Expect` header other than `100-continue` (`417`), and `OPTIONS *`.
 
