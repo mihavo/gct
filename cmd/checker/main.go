@@ -16,16 +16,18 @@ import (
 	"github.com/mihavo/gct/internal/serve"
 )
 
-const shutdownTimeout = 8 * time.Second
+const (
+	shutdownTimeout = 8 * time.Second
+	logGracePeriod  = 250 * time.Millisecond
+)
 
 func main() {
 	ctx := context.Background()
 
-	logOut, closeLogs, err := logging.Setup()
+	logOut, _, err := logging.Setup()
 	if err != nil {
 		log.Fatalf("setting up logging: %v", err)
 	}
-	defer closeLogs()
 
 	configPath, ok := os.LookupEnv("CHECKER_CONFIG_PATH")
 	if !ok {
@@ -37,16 +39,30 @@ func main() {
 	}
 	slog.Debug("checker config loaded", "config", checkerConfig)
 
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	chck, err := checker.NewChecker(*checkerConfig)
-
 	if err != nil {
 		log.Fatalf("creating checker: %v", err)
 	}
 	chck.Out = logOut
+
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if err := run(ctx, chck); err != nil {
-		log.Fatalf("checker server: %v", err)
+		logServerError(err)
+		os.Exit(1)
+	}
+}
+
+func logServerError(err error) {
+	logged := make(chan struct{})
+	go func() {
+		defer close(logged)
+		log.Printf("checker server: %v", err)
+	}()
+
+	select {
+	case <-logged:
+	case <-time.After(logGracePeriod):
 	}
 }
 

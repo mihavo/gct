@@ -7,13 +7,64 @@ import (
 	"time"
 )
 
+const (
+	outputTimeout  = 2 * time.Second
+	logGracePeriod = 250 * time.Millisecond
+)
+
 func (c *Checker) Schedule(ctx context.Context) {
+	gathered := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c.schedule(ctx, gathered)
+	}()
+
+	select {
+	case <-done:
+		return
+	case <-ctx.Done():
+	}
+
+	timeout := time.NewTimer(outputTimeout)
+	defer timeout.Stop()
+	select {
+	case <-done:
+		return
+	case <-timeout.C:
+	}
+
+	c.gaveUp.Store(true)
+	select {
+	case <-gathered:
+	default:
+		logGivingUp()
+	}
+}
+
+func logGivingUp() {
+	logged := make(chan struct{})
+	go func() {
+		defer close(logged)
+		slog.Warn("giving up on the last table, the output is blocked", "waited", outputTimeout)
+	}()
+
+	select {
+	case <-logged:
+	case <-time.After(logGracePeriod):
+	}
+}
+
+func (c *Checker) schedule(ctx context.Context, gathered chan<- struct{}) {
 	defer slog.Info("Shutting down scheduler...")
 	ticker := time.NewTicker(c.Config.Interval)
 	defer ticker.Stop()
 	busy := map[string]struct{}{}
 	var workers, gatherer sync.WaitGroup
-	gatherer.Go(func() { c.GatherAndPresent(ctx) })
+	gatherer.Go(func() {
+		defer close(gathered)
+		c.GatherAndPresent(ctx)
+	})
 	for i := 0; i < c.Config.Workers; i++ {
 		workers.Go(func() {
 			c.Check(ctx)

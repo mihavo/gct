@@ -151,3 +151,9 @@ The answer has no target URLs and no error texts. The exact error is only in the
 <Warning>
   The endpoints have no authentication and show the names of your targets. Don't expose them outside your private network.
 </Warning>
+
+## Stopping
+
+The checker stops on `Ctrl+C` or `SIGTERM`. It cuts off the running target probes and prints one [last table](#results). If its output is blocked, for example because it goes to a pipe that nobody reads, the checker waits up to 2 seconds. Then it stops and logs `giving up on the last table, the output is blocked`, unless the log is blocked too. The last table can then be missing or cut off.
+
+With [`server.port`](#server-port) set, requests to the [endpoints](#endpoints) that are still running get up to 8 seconds to finish.
