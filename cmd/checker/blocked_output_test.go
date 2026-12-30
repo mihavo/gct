@@ -30,6 +30,13 @@ const (
 	readyWhenWriting = "writing"
 	readyWhenOpening = "opening the log"
 
+	reachedMain   = "reached main\n"
+	reachedStage  = "ready\n"
+	readyLimit    = 20 * time.Second
+	stacksAfter   = 15 * time.Second
+	quitLimit     = 3 * time.Second
+	stageInterval = 50 * time.Millisecond
+
 	tableLimit      = 2 * time.Second
 	wideMargin      = 5 * time.Second
 	givingUpText    = "giving up on the last table, the output is blocked"
@@ -41,13 +48,23 @@ func TestBlockedOutputHelperProcess(t *testing.T) {
 	if stage == "" {
 		return
 	}
+	reports := os.NewFile(3, "reports")
 	go exitWithTheParent()
-	go reportStage(stage, os.NewFile(3, "reports"))
+	stacks := time.AfterFunc(stacksAfter, func() {
+		_, _ = fmt.Fprintf(reports, "not %q after %s, goroutines:\n%s\n", stage, stacksAfter, allStacks())
+	})
+	_, _ = io.WriteString(reports, reachedMain)
+	go func() {
+		waitForStage(stage)
+		stacks.Stop()
+		_, _ = io.WriteString(reports, reachedStage)
+		reports.Close()
+	}()
 	main()
 	os.Exit(0)
 }
 
-func reportStage(stage string, reports *os.File) {
+func waitForStage(stage string) {
 	reached := map[string]func() bool{
 		readyWhenWorking: func() bool { return len(goroutinesMatching(funcName((*checker.Checker).Check)+"(")) > 0 },
 		readyWhenOpening: func() bool { return len(goroutinesMatching(funcName(logging.Setup)+"(")) > 0 },
@@ -61,10 +78,8 @@ func reportStage(stage string, reports *os.File) {
 		},
 	}[stage]
 	for !reached() {
-		time.Sleep(2 * time.Millisecond)
+		time.Sleep(stageInterval)
 	}
-	_, _ = reports.Write([]byte{'r'})
-	reports.Close()
 }
 
 type lockedBuffer struct {
@@ -151,12 +166,40 @@ func startChecker(t *testing.T, setup checkerSetup) *checkerProcess {
 
 func (p *checkerProcess) waitUntilReady(t *testing.T) {
 	t.Helper()
-	if err := p.reports.SetReadDeadline(time.Now().Add(20 * time.Second)); err != nil {
+	if err := p.reports.SetReadDeadline(time.Now().Add(readyLimit)); err != nil {
 		t.Fatalf("setting a deadline: %v", err)
 	}
-	if _, err := io.ReadFull(p.reports, make([]byte, 1)); err != nil {
-		t.Fatalf("the program did not get ready: %v, log:\n%s", err, p.log)
+	reports := bufio.NewReader(p.reports)
+	reported := ""
+	for {
+		line, err := reports.ReadString('\n')
+		if line == reachedStage {
+			return
+		}
+		reported += line
+		if err != nil {
+			p.failNotReady(t, err, reported)
+		}
 	}
+}
+
+func (p *checkerProcess) failNotReady(t *testing.T, err error, reported string) {
+	t.Helper()
+	stacks, inMain := strings.CutPrefix(reported, reachedMain)
+	progress := "it had not reached main"
+	if inMain {
+		progress = "it had reached main but not the state the test waits for"
+	}
+	if stacks == "" {
+		_ = p.cmd.Process.Signal(syscall.SIGQUIT)
+		select {
+		case <-p.exited:
+			stacks = fmt.Sprintf("it ended with %q, and any goroutines are in the log\n", p.cmd.ProcessState)
+		case <-time.After(quitLimit):
+			stacks = fmt.Sprintf("it gave no goroutines and did not end within %s of SIGQUIT\n", quitLimit)
+		}
+	}
+	t.Fatalf("the program did not get ready: %v, %s\n%slog:\n%s", err, progress, stacks, p.log)
 }
 
 func (p *checkerProcess) signal(t *testing.T, sig syscall.Signal) {
