@@ -90,7 +90,7 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
 | `mapping key` with `already defined` | The config file has the same setting or block twice. The message has the lines of both. Move what you need into one of them and remove the other. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
-| `address already in use` | Another program uses the port. Stop it, or change `server.port`. If the message has `status server` in it, change the gate's [`status_server.port`](/reference/gate#status_server-port) instead. |
+| `address already in use` | Another program uses the port. Stop it, or change `server.port`. If the message has `status server` in it, change the gate's [`status_server.port`](/reference/gate#status_server-port) instead. For the dashboard, change [`PORT`](/dashboard#port). |
 
 If a setting seems to have no effect, check its spelling. No program reports a name it doesn't know.
 
@@ -189,7 +189,7 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down, unless their breaker is open. |
 | `Turned away: unhealthy` | The [checker reports the target as unhealthy](#the-checker-reports-the-target-as-unhealthy) |
 | `Turned away: breaker open` | The [breaker is open](#the-breaker-is-open) |
-| `Ready to test` for a long time | Nothing is wrong. The route waits for its next request. |
+| `Ready to test` for a long time | The route waits for its next request, which tests whether the upstream works again. On a quiet route that can take long. |
 | `Testing` for a long time | On a quiet route, nothing is wrong either. If the route has requests, the breaker probe is still waiting for a slow upstream. |
 
 [Gate page](/dashboard/gate) explains every other text.
@@ -202,7 +202,7 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | `No lines yet` | The tailer works, but no source has written a line since it started. If one should have, see [The tailer shows no new lines](#the-tailer-shows-no-new-lines). |
 | `No lines match` | A filter hides every line. Click "Clear filters". |
 | `120 lines are missing` | Nothing is wrong. The tailer and the page each keep only the newest 2,000 lines. The missing ones are in the log files. |
-| `The tailer was restarted, lines may be missing` | Lines that were written while the tailer was down are only in the log files |
+| `The tailer was restarted, lines may be missing` | Lines that were written while the tailer was down are only in the log files. So are lines from before the restart that the page hadn't received yet, for example because its tab was hidden. |
 
 [Tailer page](/dashboard/tailer) explains every other text.
 
