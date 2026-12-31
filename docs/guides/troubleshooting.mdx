@@ -185,7 +185,7 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | You see | Fix |
 | --- | --- |
 | `Can't reach the gate` | Start the gate, and check that [`GATE_URL`](/dashboard#gate_url) has its address and the port of its [`status_server`](/reference/gate#status_server-port) block, not the port for clients. Without that block the gate serves no status. |
-| `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down. |
+| `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down, unless their breaker is open. |
 | `Turned away: unhealthy` | The [checker reports the target as unhealthy](#the-checker-reports-the-target-as-unhealthy) |
 | `Turned away: breaker open` | The [breaker is open](#the-breaker-is-open) |
 | `Ready to test` or `Testing` for a long time | Nothing is wrong. The route waits for its next request. |
@@ -206,7 +206,7 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 
 ### "Not set up"
 
-The dashboard was started without the address of that page's program. Set [`GATE_URL`](/dashboard#gate_url) or [`TAILER_URL`](/dashboard#tailer_url), restart the dashboard and reload the page.
+The dashboard was started without the address of that page's program. Set [`GATE_URL`](/dashboard#gate_url) or [`TAILER_URL`](/dashboard#tailer_url) and start the dashboard again with it. With Compose, run `docker compose up -d dashboard`, because `docker compose restart` keeps the old values. Then reload the page.
 
 ## The tailer shows no new lines
 
