@@ -15,10 +15,24 @@ gct is one Go module. Each program has a small `main.go` in `cmd/`, and the work
 | `internal/tailer` | [Following files and rotation](/learn/log-streams) |
 | `internal/config` | One type per config file. Every setting starts here. |
 
-Run the tests with:
+The [dashboard](/dashboard) is a web app of its own in `dashboard/`, written in TypeScript:
+
+| Folder | Holds |
+| --- | --- |
+| `dashboard/server` | The Node server that sends the pages and asks the checker, the gate and the tailer for the data |
+| `dashboard/src` | The pages, with one folder each: `checker`, `gate` and `tailer` |
+
+Run the tests of the Go programs with:
 
 ```bash
 go test -race ./...
+```
+
+And those of the dashboard, in `dashboard/`, with:
+
+```bash
+pnpm install
+pnpm test
 ```
 
 The reason behind each design decision is in the [decision records](https://github.com/mihavo/gct/tree/main/docs/adr). A pull request that changes a setting or a behavior also updates its page here.

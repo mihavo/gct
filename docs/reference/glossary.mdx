@@ -13,6 +13,16 @@ description: "What the words in these docs mean."
 
 **Breaker probe:** the single client request that a half-open breaker lets through to decide whether it closes or opens again.
 
+**Request handling:** what the gate does with the next request for a route: forwarded, turned away, testing or ready to test. The [Gate page](/dashboard/gate#the-list) shows it.
+
+**Forwarded:** said of a route whose requests go to its upstream.
+
+**Turned away:** said of a route whose requests the gate answers itself, because the route is unhealthy or its breaker is open.
+
+**Ready to test:** said of a route whose breaker has been open long enough, so that the next request becomes the breaker probe.
+
+**Testing:** said of a route whose breaker is half-open.
+
 ## Checking
 
 **Target:** a named address the checker watches. It can be an upstream, but it doesn't have to belong to any route.
@@ -29,7 +39,15 @@ description: "What the words in these docs mean."
 
 **Stale:** said of the checker's probe results as a whole when no new one has arrived for any target for too long, so they no longer count as current.
 
-**Dashboard:** the read-only web page that shows a person the health and latest probe result of every target. See [Dashboard](/dashboard).
+**Dashboard:** the read-only web app that shows a person the health and latest probe result of every target, the request handling of every route, and the latest lines of every source. See [Dashboard](/dashboard).
+
+## Logs
+
+**Source:** a named log file the tailer follows. See [Log streams](/learn/log-streams).
+
+**Line:** one line of text from a source, numbered in the order the tailer read it.
+
+**Round:** the table of every target's latest probe result that the checker writes at each interval. In the log it is several lines, and on the [Tailer page](/dashboard/tailer#rounds-of-the-checker) it is one row.
 
 ## Clients
 
