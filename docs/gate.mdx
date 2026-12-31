@@ -58,7 +58,7 @@ With a checker, the gate answers `503` for a route while the checker reports its
 
 ## See what the gate does with each route
 
-The gate can show its status on a second port. It's off until you add this block:
+The gate can show its status on a second port. The `configs/gate.yml` in the repository already has the block for it. Without the block, the gate serves no status:
 
 ```yaml gate.yml
 status_server:
