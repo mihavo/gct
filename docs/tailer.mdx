@@ -32,7 +32,7 @@ go run ./cmd/tailer
 
 ## Serve the lines
 
-With a port set, other programs can read the latest lines and follow the new ones:
+With a port set, other programs can read the latest lines and follow the new ones. Without this block, the tailer only prints. The `configs/tailer.yml` in the repository already has it:
 
 ```yaml tailer.yml
 server:

@@ -20,7 +20,7 @@ flowchart LR
 
 Only Caddy can be reached from outside. It gets a TLS certificate by itself.
 
-The [dashboard](/dashboard) isn't part of this setup, because it has no login. Anyone who could open it would see the names of your services and how they fail.
+The [dashboard](/dashboard) isn't part of this setup, because it has no login. Whoever can open it sees how your services fail and which routes the gate turns away, and can read whole log lines, with the IP addresses in them. This setup also has no checker and no tailer, and its gate doesn't serve its [status](/reference/gate#status).
 
 ## Before you start
 

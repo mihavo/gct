@@ -112,7 +112,7 @@ function Choice({
         aria-describedby={note ? noteId : undefined}
         title={children}
         onClick={onClick}
-        className={`min-w-0 truncate text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring ${isOn ? "font-medium" : "text-muted-foreground"}`}
+        className={`min-w-0 flex-1 truncate text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring ${isOn ? "font-medium" : "text-muted-foreground"}`}
       >
         {children}
       </button>

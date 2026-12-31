@@ -45,6 +45,8 @@ Then start the server with the checker's address:
 CHECKER_URL=http://localhost:9091 pnpm start
 ```
 
+For the Gate and Tailer pages, also set [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url). With the configs in the repository they are `http://localhost:9092` and `http://localhost:9093`.
+
 Open `http://127.0.0.1:3000`. The Checker page asks for new data every two seconds, and not at all while its tab is hidden.
 
 The dashboard has no login, so by default the server listens only on `127.0.0.1` and other machines can't open it. [`HOST`](#host) changes that.
