@@ -189,7 +189,7 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down, unless their breaker is open. |
 | `Turned away: unhealthy` | The [checker reports the target as unhealthy](#the-checker-reports-the-target-as-unhealthy) |
 | `Turned away: breaker open` | The [breaker is open](#the-breaker-is-open) |
-| `Ready to test` for a long time | The route waits for its next request, which tests whether the upstream works again. On a quiet route that can take long. |
+| `Ready to test` for a long time | The route waits for the next request with a valid token that is within the rate limit. That request tests whether the upstream works again. On a quiet route it can take long to come. |
 | `Testing` for a long time | On a quiet route, nothing is wrong either. If the route has requests, the breaker probe is still waiting for a slow upstream. |
 
 [Gate page](/dashboard/gate) explains every other text.
