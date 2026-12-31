@@ -94,7 +94,7 @@ The selected route stays selected when it moves to the other group or a filter h
 
 `/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address. A name in the address doesn't change the filter, so the filter can hide the row of the selected route.
 
-When you come back from another page, your selection and filter are as you left them. A reload forgets both.
+When you come back from another page, your selection and filter are as you left them. If you come back to an address with a name, such as `/gate?route=orders`, that name is selected again. A reload forgets both.
 
 ## Details of a route
 
@@ -109,7 +109,7 @@ Two links next to the name open another page of the dashboard for the selected r
 | Show in Checker | The [Checker page](/dashboard#details-of-a-target) with the target of the same name selected | The checker has no target with the route's name. It then says "No target". |
 | Show in Tailer | The [Tailer page](/dashboard/tailer#filter-the-lines) with the route's name in its text filter | [`TAILER_URL`](/dashboard#tailer_url) isn't set. It then says "Not set up". |
 
-You can also open them in a new tab. The back button brings you back to the Gate page. Both also work while the data is [old](#old-data).
+You can also open them in a new tab. The back button brings you back to the Gate page. Both also work while the data is [old](#old-data). If the route had no target, "Show in Checker" stays disabled then and says "Had no target".
 
 If the gate runs without a checker, it can't tell whether there is such a target, so "Show in Checker" always works. If there is none, the Checker page selects its first target.
 
