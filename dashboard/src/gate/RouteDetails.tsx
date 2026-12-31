@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { ShowIn } from "@/components/ShowIn"
 import { Badge } from "@/components/ui/badge"
 import { BreakerBox } from "@/gate/BreakerBox"
 import { formatLength } from "@/gate/durations"
@@ -8,8 +9,10 @@ import { RequestPath } from "@/gate/RequestPath"
 import type { Answer, Checker, Route } from "@/gate/routes"
 import {
   describeHandling,
+  describeHealth,
   describeRateLimit,
   describeThreshold,
+  upperFirst,
 } from "@/gate/words"
 
 const handlingVariants = {
@@ -25,25 +28,43 @@ export function RouteDetails({
   rateLimit,
   old,
   timeLeft,
+  setUp,
 }: {
   route: Route
   checker: Checker
   rateLimit: Answer["rate_limit"]
   old: boolean
   timeLeft: number | undefined
+  setUp: string[]
 }) {
-  const { name, prefix, handling, settings } = route
+  const { name, prefix, handling, health, settings } = route
+  const hasNoTarget = checker !== "not_used" && health === "no_target"
   return (
     <section
       aria-label="Selected route"
       className={old ? "text-muted-foreground" : ""}
     >
       <div className="px-[22px] pt-4 pb-4">
-        <div className="flex flex-wrap items-baseline gap-x-2.5">
-          <h2 className="text-xl/7 font-semibold tracking-[-0.015em] wrap-anywhere text-foreground">
-            {name}
-          </h2>
-          <p className="wrap-anywhere text-muted-foreground">{prefix}</p>
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+          <div className="flex flex-1 basis-40 flex-wrap items-baseline gap-x-2.5">
+            <h2 className="text-xl/7 font-semibold tracking-[-0.015em] wrap-anywhere text-foreground">
+              {name}
+            </h2>
+            <p className="wrap-anywhere text-muted-foreground">{prefix}</p>
+          </div>
+          <div className="flex gap-2">
+            <ShowIn
+              page="checker"
+              name={name}
+              setUp={setUp}
+              closed={
+                hasNoTarget
+                  ? upperFirst(describeHealth(health, checker, old))
+                  : undefined
+              }
+            />
+            <ShowIn page="tailer" name={name} setUp={setUp} />
+          </div>
         </div>
         <div className="mt-2 flex items-center gap-3">
           <Badge

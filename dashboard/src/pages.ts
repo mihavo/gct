@@ -3,13 +3,13 @@ import { checkerPage } from "@/checker/page"
 import { gatePage } from "@/gate/page"
 import { tailerPage } from "@/tailer/page"
 
-export type PageProps = { opened: URLSearchParams }
+export type PageProps = { opened: URLSearchParams; setUp: string[] }
 
 export type Page = {
   id: "checker" | "gate" | "tailer"
   name: string
   Icon: ComponentType
-  Content?: ComponentType<PageProps>
+  Content: ComponentType<PageProps>
 }
 
 export const pages: Page[] = [checkerPage, gatePage, tailerPage]
@@ -25,9 +25,6 @@ export function readSetUpPages() {
   return ["checker", ...(meta?.content.split(" ") ?? [])]
 }
 
-export function whyClosed({ id, Content }: Page, setUp: string[]) {
-  if (!Content) {
-    return "Soon"
-  }
+export function whyClosed(id: Page["id"], setUp: string[]) {
   return setUp.includes(id) ? undefined : "Not set up"
 }

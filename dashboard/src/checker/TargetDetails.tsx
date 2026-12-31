@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { ResultBadge } from "@/checker/ResultBadge"
 import { HealthShape } from "@/components/icons"
+import { ShowIn } from "@/components/ShowIn"
 import { Badge } from "@/components/ui/badge"
 import type { Target } from "@/targets"
 import { formatDuration } from "@/times"
@@ -12,6 +13,7 @@ type TargetDetailsProps = {
   threshold: number
   old: boolean
   when: (time: number) => string
+  setUp: string[]
 }
 
 export function TargetDetails({
@@ -19,6 +21,7 @@ export function TargetDetails({
   threshold,
   old,
   when,
+  setUp,
 }: TargetDetailsProps) {
   const { name, health, result, status, duration_ms, probed_at } = target
   const failed = target.failed_in_a_row
@@ -51,15 +54,8 @@ export function TargetDetails({
           {probed_at === undefined ? "-" : when(Date.parse(probed_at))}
         </Fact>
       </dl>
-      <div className="px-[22px] py-3.5">
-        <button
-          type="button"
-          disabled
-          className="flex h-[30px] cursor-not-allowed items-center gap-2 rounded-lg bg-secondary px-[11px] font-medium text-muted-foreground"
-        >
-          <span>Show in Tailer</span>
-          <span className="text-[0.625rem]/[0.75rem] font-normal">Soon</span>
-        </button>
+      <div className="flex px-[22px] py-3.5">
+        <ShowIn page="tailer" name={name} setUp={setUp} />
       </div>
     </section>
   )

@@ -17,7 +17,7 @@ test("the Tailer page opens from the navigation", async () => {
   expect(tailer.openStreams()).toHaveLength(1)
 })
 
-test("the Tailer page no longer says that it comes soon", async () => {
+test("the Tailer page says when it isn't set up", async () => {
   const checker = vi.fn(() => reply())
   await openDashboard(checker)
 
