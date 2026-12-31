@@ -20,6 +20,7 @@ const (
 	historyStopTimeout    = 1500 * time.Millisecond
 	historyStopRetryDelay = 50 * time.Millisecond
 	maxUnsavedStretches   = 10_000
+	maxUnsavedRuns        = 1_000
 
 	runningChecker = -1
 	notInFile      = math.MinInt64
@@ -37,11 +38,12 @@ type epoch struct {
 
 type stretch struct {
 	span
-	epoch  epoch
-	target int
-	health healthState
-	result string
-	fileTo int64
+	epoch      epoch
+	target     int
+	health     healthState
+	result     string
+	fileTo     int64
+	beingSaved bool
 }
 
 type currentStretch struct {
@@ -292,14 +294,23 @@ func (h *history) keep(closed stretch) {
 }
 
 func (h *history) dropWhatDoesNotFit() {
+	h.joinRunsThatDoNotFit()
 	excess := len(h.pending) - maxUnsavedStretches
 	if excess <= 0 {
 		return
 	}
-	kept := make([]stretch, 0, maxUnsavedStretches+1)
+	for _, s := range h.pending {
+		if s.target == runningChecker {
+			excess--
+		}
+	}
+	if excess <= 0 {
+		return
+	}
+	kept := h.pending[:0]
 	for _, s := range h.pending {
 		switch {
-		case excess == 0 || s.to == s.fileTo:
+		case excess <= 0 || s.target == runningChecker || s.beingSaved || s.to == s.fileTo:
 		case s.fileTo == notInFile:
 			excess--
 			continue
@@ -308,7 +319,50 @@ func (h *history) dropWhatDoesNotFit() {
 		}
 		kept = append(kept, s)
 	}
+	clear(h.pending[len(kept):])
 	h.pending = kept
+}
+
+func (h *history) joinRunsThatDoNotFit() {
+	for len(h.pending) > maxUnsavedRuns {
+		var runs []int
+		for i, s := range h.pending {
+			if s.target == runningChecker {
+				runs = append(runs, i)
+			}
+		}
+		if len(runs) <= maxUnsavedRuns || (!h.joinOldestRuns(runs) && !h.dropOldestEpoch()) {
+			return
+		}
+	}
+}
+
+func (h *history) joinOldestRuns(runs []int) bool {
+	for i, second := range runs[1:] {
+		first, next := &h.pending[runs[i]], h.pending[second]
+		if next.epoch != first.epoch && (next.epoch == h.epoch || next.from < first.to) {
+			continue
+		}
+		first.to = next.to
+		for j := range h.pending {
+			if h.pending[j].epoch == next.epoch {
+				h.pending[j].epoch = first.epoch
+			}
+		}
+		h.pending = slices.Delete(h.pending, second, second+1)
+		return true
+	}
+	return false
+}
+
+func (h *history) dropOldestEpoch() bool {
+	for _, s := range h.pending {
+		if s.epoch != h.epoch && (len(h.writing) == 0 || s.epoch != h.writing[0].epoch) {
+			h.pending = slices.DeleteFunc(h.pending, func(other stretch) bool { return other.epoch == s.epoch })
+			return true
+		}
+	}
+	return false
 }
 
 func (h *history) take() (historyBatch, bool) {
@@ -328,12 +382,15 @@ func (h *history) take() (historyBatch, bool) {
 	h.writing = batch.closed
 
 	if h.running && batch.epoch == h.epoch {
-		for _, current := range h.current {
+		for i := range h.current {
+			current := &h.current[i]
 			if current.known {
 				batch.open = append(batch.open, current.stretch)
+				current.beingSaved = true
 			}
 		}
 		batch.open = append(batch.open, h.run)
+		h.run.beingSaved = true
 	}
 	more := batch.epoch != h.epoch
 	return batch, more
@@ -342,6 +399,7 @@ func (h *history) take() (historyBatch, bool) {
 func (h *history) putBack() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.nothingIsBeingSaved()
 	h.pending = append(h.writing, h.pending...)
 	h.writing = nil
 	h.dropWhatDoesNotFit()
@@ -360,6 +418,18 @@ func (h *history) saved(batch historyBatch, nothingLater bool) {
 	}
 	for _, written := range batch.open {
 		h.markSaved(written)
+	}
+	h.nothingIsBeingSaved()
+	h.dropWhatDoesNotFit()
+}
+
+func (h *history) nothingIsBeingSaved() {
+	h.run.beingSaved = false
+	for i := range h.current {
+		h.current[i].beingSaved = false
+	}
+	for i := range h.pending {
+		h.pending[i].beingSaved = false
 	}
 }
 

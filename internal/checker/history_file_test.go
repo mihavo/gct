@@ -511,3 +511,126 @@ func TestALockDuringTheStart(t *testing.T) {
 		s.requireTimeline("after the lock", "a", "0s healthy", "5s not running", "10s now")
 	})
 }
+
+const tooManyChanges = 10_100
+
+func (s *historyScene) sleepAndChangeTooOften(name string) time.Duration {
+	at := 21 * time.Second
+	for i := range tooManyChanges {
+		s.at(at).report([]Outcome{OutcomeOK, OutcomeFail}[i%2], name)
+		at += 100 * time.Millisecond
+	}
+	return at
+}
+
+func TestAHistoryThatDidNotFitInMemoryCanBeOpenedAgain(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a").report(OutcomeOK, "a")
+		synctest.Wait()
+		unlock := lockHistory(t, s.path, "IMMEDIATE")
+		s.at(time.Second).report(OutcomeFail, "a")
+		time.Sleep(time.Millisecond)
+		at := s.sleepAndChangeTooOften("a")
+		unlock()
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		s.read()
+		s.restart(at, 1, "a")
+		s.read()
+	})
+}
+
+func TestRunningTimeThatDidNotFitInMemoryIsNoData(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "busy", "quiet").report(OutcomeOK, "busy", "quiet")
+		synctest.Wait()
+		unlock := lockHistory(t, s.path, "IMMEDIATE")
+		s.at(time.Second).report(OutcomeFail, "busy")
+		s.sleepAndChangeTooOften("busy")
+		time.Sleep(700 * time.Millisecond)
+		answer := s.read()
+		unlock()
+		for _, name := range []string{"busy", "quiet"} {
+			if got := stateAt(t, answer, name, historyBase.Add(500*time.Millisecond)); got != unknown {
+				t.Errorf("%q: half a second after the start is %q, want no data: the checker was running", name, got)
+			}
+		}
+	})
+}
+
+func TestSleepingAgainAndAgainWhileNothingCanBeSavedKeepsTheRunningTime(t *testing.T) {
+	const (
+		sleeps = maxUnsavedRuns + 200
+		cycle  = 20 * time.Second
+	)
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a").report(OutcomeOK, "a")
+		synctest.Wait()
+		unlock := lockHistory(t, s.path, "IMMEDIATE")
+		for i := range sleeps {
+			at := time.Duration(i) * cycle
+			s.at(at).report(OutcomeOK, "a")
+			s.at(at+time.Second).report(OutcomeFail, "a")
+			s.at(at+2*time.Second).report(OutcomeOK, "a")
+		}
+		s.at(sleeps * cycle)
+
+		s.c.history.mu.Lock()
+		runs := 0
+		for _, unsaved := range s.c.history.pending {
+			if unsaved.target == runningChecker {
+				runs++
+			}
+		}
+		s.c.history.mu.Unlock()
+		if runs > maxUnsavedRuns {
+			t.Errorf("%d running times in memory after %d sleeps, want %d at most", runs, sleeps, maxUnsavedRuns)
+		}
+
+		for _, when := range []string{"before the save", "after the save", "after a restart"} {
+			answer := s.read()
+			if got, want := dayTotals(answer.target(t, "a")), fmt.Sprintf("2026-05-20 %s %s", sleeps*time.Second, sleeps*time.Second); got != want {
+				t.Errorf("%s: days are %s, want %s", when, got, want)
+			}
+			if got := stateAt(t, answer, "a", historyBase.Add(cycle/2)); got != unknown {
+				t.Errorf("%s: the oldest sleep is %q, want no data", when, got)
+			}
+			if got := stateAt(t, answer, "a", historyBase.Add(sleeps*cycle-cycle/2)); got != "not running" {
+				t.Errorf("%s: the newest sleep is %q, want not running", when, got)
+			}
+			if when == "before the save" {
+				unlock()
+				time.Sleep(3 * time.Second)
+				synctest.Wait()
+			} else {
+				s.restart(sleeps*cycle, 1, "a")
+			}
+		}
+	})
+}
+
+func TestALeftoverOfAMissingFileStays(t *testing.T) {
+	for _, suffix := range []string{"-journal", "-wal"} {
+		t.Run(suffix, func(t *testing.T) {
+			log := recordLog(t, nil)
+			inBubble(t, func(t *testing.T, s *historyScene) {
+				if err := os.WriteFile(s.path+suffix, []byte("the only copy of something"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				before := treeOf(t, filepath.Dir(s.path))
+				s.start(1, "a").report(OutcomeOK, "a")
+				if _, body := readHistoryBody(t, s.c); body != notAvailable {
+					t.Errorf("GET /history = %s, want %s", body, notAvailable)
+				}
+				s.stop()
+				if after := treeOf(t, filepath.Dir(s.path)); !maps.Equal(before, after) {
+					t.Errorf("the directory has\n%v\nwant\n%v", after, before)
+				}
+			})
+			requireOneError(t, log, openingFailed)
+			if len(log.with("history.db"+suffix)) != 1 {
+				t.Errorf("no log line names the leftover file history.db%s", suffix)
+			}
+		})
+	}
+}

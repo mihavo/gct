@@ -78,6 +78,9 @@ func openHistoryFile(settings config.HistoryConfig, targets []config.TargetConfi
 	info, err := os.Stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
+		if left := unfinishedWrites(path); len(left) > 0 {
+			return nil, fmt.Errorf("the file is missing, but %s is still there", path+left[0])
+		}
 	case err != nil:
 		return nil, err
 	case !info.Mode().IsRegular():
@@ -134,11 +137,7 @@ func checkWithoutTouching(path string) error {
 		return err
 	}
 
-	unfinished := slices.DeleteFunc([]string{"-journal", "-wal"}, func(suffix string) bool {
-		_, err := os.Stat(path + suffix)
-		return errors.Is(err, fs.ErrNotExist)
-	})
-	if len(unfinished) > 0 {
+	if unfinished := unfinishedWrites(path); len(unfinished) > 0 {
 		dir, err := os.MkdirTemp("", "checker-history-")
 		if err != nil {
 			return fmt.Errorf("checking the file after an unfinished write: %w", err)
@@ -160,6 +159,13 @@ func checkWithoutTouching(path string) error {
 	defer db.Close()
 	defer conn.Close()
 	return checkContents(conn)
+}
+
+func unfinishedWrites(path string) []string {
+	return slices.DeleteFunc([]string{"-journal", "-wal"}, func(suffix string) bool {
+		_, err := os.Lstat(path + suffix)
+		return errors.Is(err, fs.ErrNotExist)
+	})
 }
 
 func copyFile(to, from string) error {

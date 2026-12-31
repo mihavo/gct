@@ -757,3 +757,56 @@ func TestTheHistoryHasNoURLAndNoErrorText(t *testing.T) {
 		}
 	})
 }
+
+func TestTimeAfterABigSetBackKeepsWhatWasRecordedForIt(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("restart %t", restart), func(t *testing.T) {
+			inBubble(t, func(t *testing.T, s *historyScene) {
+				s.timeout = time.Minute
+				s.start(1, "a")
+				for at := time.Duration(0); at <= 60*time.Minute; at += time.Minute {
+					s.at(at).report(OutcomeOK, "a")
+				}
+				for at := 10 * time.Minute; at <= 20*time.Minute; at += time.Minute {
+					s.at(at).report(OutcomeFail, "a")
+				}
+				if restart {
+					s.stop()
+					s.at(40*time.Minute).start(1, "a")
+				} else {
+					s.at(40 * time.Minute)
+				}
+				got := timelineOf(t, s.read(), "a")
+				want := []string{"0s healthy", "10m0s FAIL", "20m0s not running", "20m0.001s healthy", "40m0s now"}
+				if !slices.Equal(got, want) {
+					t.Errorf("restart %t:\n got %q\nwant %q", restart, got, want)
+				}
+			})
+		})
+	}
+}
+
+func TestAStartWithAClockYearsBackKeepsTheHistory(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.timeout = 6 * time.Hour
+		s.at(-89*day).start(1, "a")
+		for at := -89 * day; at <= 0; at += 6 * time.Hour {
+			s.at(at).report([]Outcome{OutcomeOK, OutcomeFail}[int(-at/(6*time.Hour))%2], "a")
+		}
+		before := s.read()
+		s.stop()
+		s.at(-50*365*day).start(1, "a").report(OutcomeFail, "a")
+		s.at(-50*365*day+time.Second).report(OutcomeOK, "a")
+		s.at(10*time.Hour).report(OutcomeOK, "a")
+		for _, when := range []string{"after the clock was corrected", "after a restart"} {
+			answer := s.read()
+			if got, want := dayTotals(answer.target(t, "a")), dayTotals(before.target(t, "a")); got != want {
+				t.Fatalf("%s: days are\n  %s\nwant\n  %s", when, got, want)
+			}
+			if got, want := len(answer.target(t, "a").Outages), len(before.target(t, "a").Outages); got != want {
+				t.Fatalf("%s: %d outages, want %d", when, got, want)
+			}
+			s.restart(10*time.Hour, 1, "a")
+		}
+	})
+}
