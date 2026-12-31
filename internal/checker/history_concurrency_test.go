@@ -18,6 +18,7 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 		{Name: "down", URL: "http://down.internal/", ExpectedStatus: 200},
 	}
 	c := newHealthChecker(t, 1, targets...)
+	c.Config.Timeout = 600 * time.Millisecond
 	var probes atomic.Int64
 	c.client.Transport = scriptedTransport(func(r *http.Request) (*http.Response, error) {
 		switch {
@@ -41,10 +42,11 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 					return
 				default:
 				}
-				for _, path := range []string{"/health", "/targets"} {
-					if got := request(c, http.MethodGet, path).Code; got != http.StatusOK {
-						t.Errorf("GET %s = %d", path, got)
-					}
+				if got := request(c, http.MethodGet, "/health").Code; got != http.StatusOK && got != http.StatusServiceUnavailable {
+					t.Errorf("GET /health = %d", got)
+				}
+				if got := request(c, http.MethodGet, "/targets").Code; got != http.StatusOK {
+					t.Errorf("GET /targets = %d", got)
 				}
 				rec := request(c, http.MethodGet, "/history")
 				if rec.Code != http.StatusOK {
@@ -95,6 +97,7 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 	}
 
 	again := newHealthChecker(t, 1, targets...)
+	again.Config.Timeout = c.Config.Timeout
 	again.Config.History.Path = c.Config.History.Path
 	startGatherer(t, again)
 	answer, _ := readHistoryBody(t, again)

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -411,6 +412,11 @@ func TestChangesThatDoNotFitInMemoryAreNoData(t *testing.T) {
 	})
 }
 
+func everyStack() string {
+	buffer := make([]byte, 1<<20)
+	return string(buffer[:runtime.Stack(buffer, true)])
+}
+
 func TestALockedFileDelaysNeitherProbesNorAnswersNorTheStop(t *testing.T) {
 	for _, mode := range []string{"IMMEDIATE", "EXCLUSIVE"} {
 		t.Run(mode, func(t *testing.T) {
@@ -439,6 +445,7 @@ func TestALockedFileDelaysNeitherProbesNorAnswersNorTheStop(t *testing.T) {
 			if took := time.Since(began); took > outputTimeout {
 				t.Errorf("the stop took %s, want %s at most", took, outputTimeout)
 			}
+			waitFor(t, "nothing of the history runs on after the stop", func() bool { return !strings.Contains(everyStack(), "checker.(*history)") })
 			requireOneError(t, log, storingFailed)
 			unlock()
 
