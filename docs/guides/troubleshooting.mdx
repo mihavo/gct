@@ -88,6 +88,7 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | `cannot unmarshal`, `was used where` | A value has the wrong type. `[5:11]` in the message means line 5, column 11. Durations need a unit, such as `2s`. The message doesn't quote the file, because a line near the mistake could hold a password. |
 | `not shown, because it can hold a password` | The faulty word can hold a URL's password, so the message leaves it out. If the message has a position such as `[5:11]`, look there for a stray character such as `*` or `>`. If it says `invalid duration`, look for a duration with a URL, an `@` or a `:` in it. |
 | `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
+| `mapping key` with `already defined` | The config file has the same setting or block twice. The message has the lines of both. Keep one. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
 | `address already in use` | Another program uses the port. Stop it, or change `server.port`. If the message has `status server` in it, change the gate's [`status_server.port`](/reference/gate#status_server-port) instead. |
 
@@ -188,7 +189,8 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down, unless their breaker is open. |
 | `Turned away: unhealthy` | The [checker reports the target as unhealthy](#the-checker-reports-the-target-as-unhealthy) |
 | `Turned away: breaker open` | The [breaker is open](#the-breaker-is-open) |
-| `Ready to test` or `Testing` for a long time | Nothing is wrong. The route waits for its next request. |
+| `Ready to test` for a long time | Nothing is wrong. The route waits for its next request. |
+| `Testing` for a long time | On a quiet route, nothing is wrong either. If the route has requests, the breaker probe is still waiting for a slow upstream. |
 
 [Gate page](/dashboard/gate) explains every other text.
 
@@ -206,10 +208,11 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 
 ### "Not set up"
 
-The dashboard was started without the address of that page's program. Set [`GATE_URL`](/dashboard#gate_url) or [`TAILER_URL`](/dashboard#tailer_url) and start the dashboard again with it. With Compose, run `docker compose up -d dashboard`, because `docker compose restart` keeps the old values. Then reload the page.
+The dashboard was started without the address of that page's program. Set [`GATE_URL`](/dashboard#gate_url) or [`TAILER_URL`](/dashboard#tailer_url) and start the dashboard again with it. With Compose, add it under the dashboard's `environment` and run `docker compose up -d dashboard`, because `docker compose restart` keeps the old values. Then reload the page.
 
 ## The tailer shows no new lines
 
 - The tailer shows only lines written after it started.
+- The tailer's output is blocked, for example because someone selects text in its terminal. The Tailer page then gets no new lines either.
 - The log was rotated, and the program still writes to the old file. [Restart the program](/guides/rotate-logs).
 - Something [emptied the file](/learn/log-streams#rotation) instead of renaming it. Restart the tailer.

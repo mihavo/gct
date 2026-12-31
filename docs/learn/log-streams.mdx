@@ -15,7 +15,7 @@ The **tailer** follows several files and prints their new lines as one stream, w
 
 It starts at the end of each file, so you see only what is written after it started. Lines appear in the order the tailer reads them, not sorted by time.
 
-With a [`server`](/reference/tailer#server) block in its config, the tailer also serves its newest 2,000 lines and every new one. The dashboard's [Tailer page](/dashboard/tailer) shows them in the browser, with filters.
+With a [`server`](/reference/tailer#server) block in its config, the tailer also serves its newest 2,000 lines and then the new ones. The dashboard's [Tailer page](/dashboard/tailer) shows them in the browser, with filters, and says when [lines are missing](/dashboard/tailer#when-lines-are-missing).
 
 The gate, the checker and the issuer write to the terminal by default. Set their [`LOG_FILE`](/reference/gate#log_file) to give the tailer something to follow.
 
