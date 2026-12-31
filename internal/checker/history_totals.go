@@ -1,6 +1,9 @@
 package checker
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 const (
 	maxOutages = 1000
@@ -32,7 +35,11 @@ type historyTotals struct {
 }
 
 func newHistoryTotals(targets int) *historyTotals {
-	return &historyTotals{targets: make([]targetTotals, targets)}
+	totals := &historyTotals{targets: make([]targetTotals, targets)}
+	for i := range totals.targets {
+		totals.targets[i].completeFrom = math.MinInt64
+	}
+	return totals
 }
 
 func (t *historyTotals) clone() *historyTotals {
