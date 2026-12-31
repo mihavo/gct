@@ -9,6 +9,8 @@ const (
 	JWKSPath      = "/jwks"
 )
 
+const requestIDHeader = "X-Request-Id"
+
 const (
 	redisKeyPrefix      = "limiter:"
 	tokensField         = "tokens"

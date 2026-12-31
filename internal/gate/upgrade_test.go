@@ -157,8 +157,11 @@ func checkSwitchRefused(t *testing.T, got upgradeAnswer, method string) {
 	if ct := got.header.Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", ct)
 	}
+	if ids := got.header.Values("X-Request-Id"); len(ids) != 1 || ids[0] == "" {
+		t.Errorf("X-Request-Id = %q, want exactly one", ids)
+	}
 	for name := range got.header {
-		if !slices.Contains([]string{"Content-Type", "Content-Length", "Date"}, name) {
+		if !slices.Contains([]string{"Content-Type", "Content-Length", "Date", "X-Request-Id"}, name) {
 			t.Errorf("the 502 has the header %s: %q", name, got.header[name])
 		}
 	}

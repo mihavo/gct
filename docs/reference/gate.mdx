@@ -173,7 +173,21 @@ The gate's own errors have a JSON body with one `error` field:
 
 Both `503` answers have a `Retry-After` header, in whole seconds, rounded up. From the breaker it's the [open duration](#routes-proxy_breaker_open_duration), and for an unhealthy target it's the [poll interval](#health_poll_interval). A `429` has none.
 
-Every other answer comes from the upstream and is passed on as it is, including its own `503`.
+Every other answer comes from the upstream, including its own `503`. The gate passes it on with its status and body unchanged.
+
+### The request ID
+
+Every answer in the table and every answer from an upstream has an `X-Request-Id` header with the request's ID:
+
+```
+X-Request-Id: 019b7029-5c1e-7a43-9d0e-3f6b8c2a71d4
+```
+
+To find out what happened to a request, search the gate's log for this ID. It's the `RequestID` of the request's [`Request Details:`](#log-lines) line, and of the line that explains a `500`, `502` or `504`. The upstream [receives the same ID](#headers-the-upstream-receives).
+
+The ID is always the gate's own, and IDs sort by the time of the request. If a client sends an `X-Request-Id`, the gate ignores it. If an upstream sends one, the gate replaces it, and removes it from the trailers after the body.
+
+A few requests are answered before the gate gives them an ID, so their answers have no header and the log has no line for them. Examples are a request that isn't valid HTTP (`400`), one with too large headers (`431`), one with an `Expect` header other than `100-continue` (`417`), and `OPTIONS *`.
 
 ## Status
 
@@ -245,7 +259,7 @@ The answer has no upstream addresses and no addresses of callers.
 | Header | Value |
 | --- | --- |
 | `X-Client-Id` | Name of the [client](/learn/tokens) |
-| `X-Request-Id` | The request ID from the gate's log |
+| `X-Request-Id` | The [request ID](#the-request-id) from the gate's log |
 | `X-Forwarded-Prefix` | The prefix the gate removed |
 | `X-Forwarded-For` | Address of the caller |
 | `X-Forwarded-Host` | Host the caller asked for |
