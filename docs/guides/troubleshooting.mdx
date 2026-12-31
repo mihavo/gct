@@ -88,7 +88,7 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | `cannot unmarshal`, `was used where` | A value has the wrong type. `[5:11]` in the message means line 5, column 11. Durations need a unit, such as `2s`. The message doesn't quote the file, because a line near the mistake could hold a password. |
 | `not shown, because it can hold a password` | The faulty word can hold a URL's password, so the message leaves it out. If the message has a position such as `[5:11]`, look there for a stray character such as `*` or `>`. If it says `invalid duration`, look for a duration with a URL, an `@` or a `:` in it. |
 | `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
-| `mapping key` with `already defined` | The config file has the same setting or block twice. The message has the lines of both. Keep one. |
+| `mapping key` with `already defined` | The config file has the same setting or block twice. The message has the lines of both. Move what you need into one of them and remove the other. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
 | `address already in use` | Another program uses the port. Stop it, or change `server.port`. If the message has `status server` in it, change the gate's [`status_server.port`](/reference/gate#status_server-port) instead. |
 
