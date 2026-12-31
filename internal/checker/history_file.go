@@ -455,7 +455,7 @@ func eachRow(rows *sql.Rows, err error, read func() error) error {
 }
 
 func startOfDay(at int64) int64 {
-	return at - at%millisecondsPerDay
+	return at - (at%millisecondsPerDay+millisecondsPerDay)%millisecondsPerDay
 }
 
 func (f *historyFile) write(s stretch, repeat int64, ids map[int]int64) error {
