@@ -609,13 +609,26 @@ func TestSleepingAgainAndAgainWhileNothingCanBeSavedKeepsTheRunningTime(t *testi
 	})
 }
 
-func TestALeftoverOfAMissingFileStays(t *testing.T) {
-	for _, suffix := range []string{"-journal", "-wal"} {
-		t.Run(suffix, func(t *testing.T) {
+func TestALeftoverOfAMissingOrEmptyFileStays(t *testing.T) {
+	for name, leftover := range map[string]struct {
+		suffix string
+		empty  bool
+	}{
+		"missing file with a journal":         {suffix: "-journal"},
+		"missing file with a write-ahead log": {suffix: "-wal"},
+		"empty file with a write-ahead log":   {suffix: "-wal", empty: true},
+	} {
+		suffix := leftover.suffix
+		t.Run(name, func(t *testing.T) {
 			log := recordLog(t, nil)
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				if err := os.WriteFile(s.path+suffix, []byte("the only copy of something"), 0o600); err != nil {
 					t.Fatal(err)
+				}
+				if leftover.empty {
+					if err := os.WriteFile(s.path, nil, 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
 				before := treeOf(t, filepath.Dir(s.path))
 				s.start(1, "a").report(OutcomeOK, "a")

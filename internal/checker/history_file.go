@@ -89,6 +89,8 @@ func openHistoryFile(settings config.HistoryConfig, targets []config.TargetConfi
 		if err := checkWithoutTouching(path); err != nil {
 			return nil, err
 		}
+	case slices.Contains(unfinishedWrites(path), "-wal"):
+		return nil, fmt.Errorf("the file is empty, but %s is still there", path+"-wal")
 	}
 
 	db, conn, err := connect(path, url.Values{"_pragma": {

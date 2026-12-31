@@ -115,7 +115,7 @@ Problems with the file never stop the checker, and never change the table or a t
 | Problem | What happens |
 | --- | --- |
 | The file can't be opened, read or written at the start | The checker logs `opening the history failed` and runs without a history until the next start |
-| The file is missing, but one with the same name and `-journal` or `-wal` at the end is still there | The same. The checker leaves that file as it is. |
+| The file is missing, but one with the same name and `-journal` or `-wal` at the end is still there, or the file is empty and has a `-wal` file | The same. The checker leaves that file as it is. |
 | The file is damaged, or isn't a history of the checker | The same. The checker leaves the file as it is. |
 | A later write fails, for example because the disk is full | The checker logs `storing the history failed` once and keeps trying. It holds up to 10,000 changes of health in memory. What doesn't fit has no data. The same goes for how often the machine slept: after 1,000 times, the oldest sleeps have no data too. |
 

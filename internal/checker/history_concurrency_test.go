@@ -154,8 +154,15 @@ func TestAReaderThatNeverReadsTheHistoryHoldsUpNothing(t *testing.T) {
 
 func TestARequestBeforeTheStartWaitsForTheHistory(t *testing.T) {
 	c := newHealthChecker(t, 1, Target{Name: "a", URL: "http://localhost"})
+	now, asked := c.now, make(chan struct{})
+	signal := sync.OnceFunc(func() { close(asked) })
+	c.now = func() time.Time {
+		signal()
+		return now()
+	}
 	answered := make(chan string, 1)
 	go func() { answered <- request(c, http.MethodGet, "/history").Body.String() }()
+	awaitProbe(t, asked)
 	startGatherer(t, c)
 	select {
 	case body := <-answered:
