@@ -386,8 +386,12 @@ func TestChangesThatDoNotFitInMemoryAreNoData(t *testing.T) {
 			if i%50 == 0 {
 				s.report(OutcomeOK, "quiet")
 			}
+			if i%2000 == 1999 {
+				time.Sleep(700 * time.Millisecond)
+			}
 		}
 		s.report(OutcomeOK, "quiet")
+		time.Sleep(700 * time.Millisecond)
 		check := func(when string, now ...string) {
 			t.Helper()
 			s.requireTimeline(when, "quiet", append([]string{"0s healthy"}, now...)...)
