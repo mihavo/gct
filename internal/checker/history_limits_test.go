@@ -15,7 +15,7 @@ import (
 
 const (
 	cycleLength = 15 * time.Second
-	manyCycles  = 1050
+	manyCycles  = 1020
 )
 
 func dayTotals(target historyTarget) string {
@@ -96,6 +96,7 @@ func TestMoreThanAThousandEntriesKeepTheTotalsExact(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				s.start(1, "busy", "quiet")
+				unlock := lockHistory(t, s.path, "IMMEDIATE")
 				for i := range manyCycles {
 					from := time.Duration(i) * cycleLength
 					s.at(from).report(tt.first, "busy").report(OutcomeOK, "quiet")
@@ -107,7 +108,7 @@ func TestMoreThanAThousandEntriesKeepTheTotalsExact(t *testing.T) {
 				}
 				s.at(length).report(OutcomeOK, "busy", "quiet")
 
-				for _, when := range []string{"while running", "after a restart", "after a second restart"} {
+				for _, when := range []string{"before the save", "after the save", "after a restart", "after a second restart"} {
 					answer := s.read()
 					busy, quiet := answer.target(t, "busy"), answer.target(t, "quiet")
 					if len(busy.Outages) != tt.outages || len(busy.NoData) != tt.noData {
@@ -131,7 +132,13 @@ func TestMoreThanAThousandEntriesKeepTheTotalsExact(t *testing.T) {
 						t.Fatalf("%s: the other target is complete from %s, want %s", when, quiet.CompleteFrom, answer.KeptFrom)
 					}
 					requireTimelineOf(t, when, answer, "quiet", "0s healthy", length.String()+" now")
-					s.restart(length, 1, "busy", "quiet")
+					if when == "before the save" {
+						unlock()
+						time.Sleep(2 * time.Second)
+						synctest.Wait()
+					} else {
+						s.restart(length, 1, "busy", "quiet")
+					}
 				}
 			})
 		})
@@ -141,6 +148,7 @@ func TestMoreThanAThousandEntriesKeepTheTotalsExact(t *testing.T) {
 func TestExactlyAThousandEntriesAreComplete(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		s.start(1, "a")
+		unlock := lockHistory(t, s.path, "IMMEDIATE")
 		for i := range 1000 {
 			s.at(time.Duration(2*i)*time.Second).report(OutcomeFail, "a")
 			s.at(time.Duration(2*i+1)*time.Second).report(OutcomeOK, "a")
@@ -149,6 +157,8 @@ func TestExactlyAThousandEntriesAreComplete(t *testing.T) {
 		if a := answer.target(t, "a"); len(a.Outages) != 1000 || !a.CompleteFrom.Equal(answer.KeptFrom) {
 			t.Fatalf("%d outages, complete from %s, want 1000 from %s", len(a.Outages), a.CompleteFrom, answer.KeptFrom)
 		}
+		unlock()
+		time.Sleep(2 * time.Second)
 		s.at(2000*time.Second).report(OutcomeFail, "a")
 		answer = s.read()
 		if a := answer.target(t, "a"); len(a.Outages) != 1000 || !a.CompleteFrom.Equal(historyBase.Add(time.Second)) || a.Outages[999].To != nil {

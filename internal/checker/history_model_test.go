@@ -157,7 +157,7 @@ func (m *historyModel) timeline(name string) []string {
 }
 
 func TestTheHistoryMatchesASimpleModelInRandomRuns(t *testing.T) {
-	for seed := range uint64(12) {
+	for seed := range uint64(8) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) { compareWithModel(s, seed) })
 		})

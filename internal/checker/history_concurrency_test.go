@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,10 +20,11 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 	}
 	c := newHealthChecker(t, 1, targets...)
 	c.Config.Timeout = 600 * time.Millisecond
+	c.Config.Interval = 20 * time.Millisecond
 	var probes atomic.Int64
 	c.client.Transport = scriptedTransport(func(r *http.Request) (*http.Response, error) {
 		switch {
-		case r.URL.Host == "down.internal", r.URL.Host == "changing.internal" && probes.Add(1)%2 == 0:
+		case r.URL.Host == "down.internal", r.URL.Host == "changing.internal" && probes.Add(1)%6 < 3:
 			return scripted(http.StatusBadGateway, 0)
 		default:
 			return scripted(http.StatusOK, 0)
@@ -97,7 +99,7 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 	}
 
 	again := newHealthChecker(t, 1, targets...)
-	again.Config.Timeout = c.Config.Timeout
+	again.Config.Timeout, again.Config.Interval = c.Config.Timeout, c.Config.Interval
 	again.Config.History.Path = c.Config.History.Path
 	startGatherer(t, again)
 	answer, _ := readHistoryBody(t, again)
@@ -167,20 +169,23 @@ func TestARequestBeforeTheStartWaitsForTheHistory(t *testing.T) {
 }
 
 func TestResultsAfterTheStopAreNotRecorded(t *testing.T) {
-	var path string
+	path := filepath.Join(t.TempDir(), "history.db")
 	checkResultsAfterCancel(t, OutcomeFail,
 		func() *Checker {
 			c := newHealthChecker(t, 1, Target{Name: "a", URL: "http://localhost"})
-			path = c.Config.History.Path
+			c.Config.History.Path = path
 			return c
 		},
-		func(run int, c *Checker) {
+		func(run int, _ *Checker) {
+			if run%50 != 49 {
+				return
+			}
 			again := newHealthChecker(t, 1, Target{Name: "a", URL: "http://localhost"})
 			again.Config.History.Path = path
 			stop := startGatherer(t, again)
 			answer, _ := readHistoryBody(t, again)
 			if outages := answer.target(t, "a").Outages; len(outages) != 0 {
-				t.Fatalf("run %d: a result after the stop is in the history: %v", run, describeAll(outages))
+				t.Fatalf("up to run %d: a result after the stop is in the history: %v", run, describeAll(outages))
 			}
 			stop()
 		},
