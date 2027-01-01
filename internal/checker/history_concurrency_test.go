@@ -36,6 +36,11 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 	stopped := make(chan struct{})
 	bodies := make([][][]byte, readers)
 	var reading sync.WaitGroup
+	stopReading := sync.OnceFunc(func() {
+		close(stopped)
+		reading.Wait()
+	})
+	t.Cleanup(stopReading)
 	for i := range readers {
 		reading.Go(func() {
 			for {
@@ -69,8 +74,7 @@ func TestAnswersStaySoundWhileResultsSavesAndTheStopGoOn(t *testing.T) {
 	}
 	stop()
 	last, _ := readHistoryBody(t, c)
-	close(stopped)
-	reading.Wait()
+	stopReading()
 
 	for i := range bodies {
 		if len(bodies[i]) == 0 {
