@@ -212,7 +212,7 @@ The health checker: workers, scheduling, results and output.
 | 0264 | [The checker keeps its history in a SQLite file](0264-the-checker-keeps-its-history-in-a-sqlite-file.md) | Accepted | 2026-12-30 |
 | 0265 | [The checker always records its history](0265-the-checker-always-records-its-history.md) | Accepted | 2026-12-30 |
 | 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
-| 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted | 2026-12-30 |
+| 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted (amended) | 2026-12-30 |
 | 0268 | [History belongs to a target's name](0268-history-belongs-to-a-targets-name.md) | Accepted | 2026-12-30 |
 | 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Superseded | 2026-12-30 |
 | 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted (amended) | 2026-12-30 |
@@ -231,6 +231,7 @@ The health checker: workers, scheduling, results and output.
 | 0294 | [A clock that is set back a little makes the history wait](0294-a-clock-that-is-set-back-a-little-makes-the-history-wait.md) | Accepted | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
+| 0298 | [Old history is deleted only after an hour of undisturbed running](0298-old-history-is-deleted-only-after-an-hour-of-undisturbed-running.md) | Accepted | 2027-01-01 |
 
 ## tailer
 
