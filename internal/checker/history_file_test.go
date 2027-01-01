@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -574,17 +575,19 @@ func TestSleepingAgainAndAgainWhileNothingCanBeSavedKeepsTheRunningTime(t *testi
 			s.at(at+2*time.Second).report(OutcomeOK, "a")
 		}
 		s.at(sleeps * cycle)
+		s.read()
+		time.Sleep(700 * time.Millisecond)
 
 		s.c.history.mu.Lock()
 		runs := 0
-		for _, unsaved := range s.c.history.pending {
+		for _, unsaved := range slices.Concat(s.c.history.writing, s.c.history.pending) {
 			if unsaved.target == runningChecker {
 				runs++
 			}
 		}
 		s.c.history.mu.Unlock()
-		if runs > maxUnsavedRuns {
-			t.Errorf("%d running times in memory after %d sleeps, want %d at most", runs, sleeps, maxUnsavedRuns)
+		if runs != maxUnsavedRuns {
+			t.Fatalf("%d running times in memory after %d sleeps and a failed save, want %d", runs, sleeps, maxUnsavedRuns)
 		}
 
 		for _, when := range []string{"before the save", "after the save", "after a restart"} {
