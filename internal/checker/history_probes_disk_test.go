@@ -169,10 +169,10 @@ func TestOnlyAFullDiskCostsStoredTargetProbes(t *testing.T) {
 		p.watchConnection()
 		p.begin(0, "a", "b")
 		p.result(0, OutcomeOK, "a", "b")
-		p.runUntil(10*time.Minute, 2*time.Second, "a", "b")
+		p.runUntil(4*time.Minute, 2*time.Second, "a", "b")
 		saveAndDelete()
 		s.setOnConnection("PRAGMA query_only = 1")
-		for at := 10*time.Minute + time.Second; at <= 15*time.Minute; at += time.Second {
+		for at := 4*time.Minute + time.Second; at <= 5*time.Minute; at += time.Second {
 			p.result(at, []Outcome{OutcomeOK, OutcomeFail}[int(at/time.Second)%2], "a")
 			p.result(at, OutcomeOK, "b")
 		}

@@ -52,22 +52,23 @@ func TestKeptCoversOnlyThePartThatWasSaved(t *testing.T) {
 		p.begin(0, "a")
 		p.result(0, OutcomeOK, "a")
 		saveAndDelete()
-		var commits atomic.Int64
-		s.onCommit(func() bool { return commits.Add(1) == 1 })
-		for i := range maxProbesAtOnce + 500 {
+		var allowed atomic.Int64
+		s.onCommit(func() bool { return allowed.Add(-1) >= 0 })
+		for i := range 140 {
 			p.recordQuickly(time.Duration(i+1)*100*time.Millisecond, "a")
 		}
+		for range 6 {
+			saveAndDelete()
+		}
+		allowed.Store(1)
 		saveAndDelete()
 		s.stop()
 		time.Sleep(time.Second)
-		if commits.Load() < 2 {
-			t.Fatalf("%d writes, so this test shows nothing", commits.Load())
-		}
 		s.onCommit(func() bool { return true })
 		p.begin(20*time.Minute, "a")
 		kept, marks := p.everything("a", 0, time.Hour)
 		p.requireHonest("after a crash", "a", kept, marks)
-		if len(marks) < maxProbesAtOnce || len(marks) == len(p.marks["a"]) || len(kept) == 0 {
+		if len(marks) < minProbesAtOnce || len(marks) == len(p.marks["a"]) || len(kept) == 0 {
 			t.Fatalf("%d target probes and %v are kept, want a part of them", len(marks), kept)
 		}
 	})

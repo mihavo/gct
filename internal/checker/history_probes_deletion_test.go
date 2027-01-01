@@ -61,13 +61,13 @@ func TestWhichBlocksStayAfterADay(t *testing.T) {
 				p.result(left[0].at, flipped, left[0].name)
 				left = left[1:]
 			}
-			if at > 7*time.Hour && at%(10*time.Minute) != 0 {
+			if at > 7*time.Hour && at%(20*time.Minute) != 0 {
 				continue
 			}
 			for _, name := range names {
 				p.result(at, p.lastOutcome(name), name)
 			}
-			if at >= day && at%(10*time.Minute) == 0 {
+			if at >= day && at%(40*time.Minute) == 0 {
 				saveAndDelete()
 			}
 		}

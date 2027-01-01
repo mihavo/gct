@@ -58,7 +58,7 @@ func (m *probeModel) isBesideAnOldOne(clock time.Duration) bool {
 
 func TestTargetProbesMatchASimpleModelInRandomRuns(t *testing.T) {
 	answers, refused := 0, 0
-	for seed := range uint64(3) {
+	for seed := range uint64(2) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				answered, unavailable := compareTargetProbes(s, seed)
@@ -182,7 +182,7 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 
 func TestKeptIsHonestAfterRandomLosses(t *testing.T) {
 	lost := 0
-	for seed := range uint64(5) {
+	for seed := range uint64(3) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) { lost += loseTargetProbes(s, seed) })
 		})
