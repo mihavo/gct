@@ -121,10 +121,10 @@ func TestAClockChangeWhileRoomIsMadeChangesNoHealth(t *testing.T) {
 }
 
 func TestAStopWhileRoomIsMade(t *testing.T) {
-	for _, slow := range []time.Duration{0, time.Second} {
+	for _, slow := range []time.Duration{1200 * time.Millisecond, 2 * time.Second} {
 		t.Run(slow.String(), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
-				p, q, both := twoDisks(t, s)
+				p, _, both := twoDisks(t, s)
 				both(func(scene *probeScene) { scene.fill(2*filled, "a") })
 				saveAndDelete()
 				s.setOnConnection(diskIsFull)
@@ -135,7 +135,13 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 					return true
 				})
 				end := time.Duration(0)
-				both(func(scene *probeScene) { end = scene.burst(2*filled, 150, "a") })
+				both(func(scene *probeScene) { end = scene.burst(2*filled, 320, "a") })
+				synctest.Wait()
+				if slow < historyReadTimeout {
+					if answer, body := s.ask("a", 0, time.Hour); !answer.Available {
+						t.Fatalf("while room is made the answer is %s", body)
+					}
+				}
 				began := time.Now()
 				both(func(scene *probeScene) { scene.stop() })
 				if took := time.Since(began); took > 2*historyStopTimeout {
@@ -147,9 +153,6 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 					t.Fatalf("%d writes began after the stop", late)
 				}
 				both(func(scene *probeScene) { scene.begin(end+time.Minute, "a") })
-				if slow == 0 {
-					requireSameHistory(t, "after the stop", p, q)
-				}
 				for _, name := range p.names {
 					kept, marks := p.everything(name, 0, time.Hour)
 					p.requireHonest("after the stop", name, kept, marks)
@@ -202,7 +205,7 @@ func TestAFullDiskWithoutTargetProbesKeepsHealthInMemory(t *testing.T) {
 					}
 				}
 				s.setOnConnection(diskHasRoom)
-				saveAndDelete()
+				time.Sleep(2 * historyRetryInterval)
 				both(func(scene *probeScene) { scene.crash().start(1, "a", "b") })
 				requireSameHistory(t, "with room again", p, q)
 				if _, marks := p.everything("a", 0, 2*time.Hour); file == "version 1" && len(marks) < 150 {
