@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
@@ -37,6 +38,7 @@ func newChecker(t *testing.T, port int, targets ...config.TargetConfig) *checker
 	t.Helper()
 	c, err := checker.NewChecker(config.CheckerConfig{
 		Server:   config.ServerConfig{ListenAddress: "127.0.0.1", Port: port},
+		History:  config.HistoryConfig{Path: filepath.Join(t.TempDir(), "history.db")},
 		Interval: 10 * time.Millisecond,
 		Timeout:  30 * time.Second,
 		Workers:  len(targets),

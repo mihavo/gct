@@ -28,6 +28,8 @@ go run ./cmd/checker
 
 You see a [table](/reference/checker#results) with a row for each target.
 
+The checker also creates `checker-history.db` in the directory you started it in. It holds the [history](/learn/checking#history) of your targets. To put it somewhere else, set [`history.path`](/reference/checker#history-path).
+
 ## Serve the health of your targets
 
 With a port set, other programs can ask for each target's [health](/learn/checking#health). The `configs/checker.yml` in the repository already has one:

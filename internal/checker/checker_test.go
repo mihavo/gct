@@ -19,6 +19,7 @@ import (
 func newTestChecker(t *testing.T, workers int, timeout time.Duration, targets ...Target) *Checker {
 	t.Helper()
 	c, err := NewChecker(config.CheckerConfig{
+		History:  config.HistoryConfig{Path: filepath.Join(t.TempDir(), "history.db")},
 		Interval: 20 * time.Millisecond,
 		Timeout:  timeout,
 		Workers:  workers,

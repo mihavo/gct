@@ -26,6 +26,7 @@ type Checker struct {
 	busy    chan string
 	health  atomic.Pointer[healthSnapshot]
 	gaveUp  atomic.Bool
+	history *history
 	now     func() time.Time
 }
 
@@ -79,6 +80,18 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		config.FailureThreshold = defaultFailureThreshold
 	}
 
+	if config.History.RetentionDays < 0 {
+		return nil, errors.New("history.retention_days must not be negative")
+	}
+
+	if config.History.RetentionDays == 0 {
+		config.History.RetentionDays = defaultRetentionDays
+	}
+
+	if config.History.Path == "" {
+		config.History.Path = defaultHistoryPath
+	}
+
 	names := make(map[string]struct{}, len(config.Targets))
 	for i, target := range config.Targets {
 		if target.Name == "" {
@@ -111,6 +124,7 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		results: make(chan Result),
 		busy:    make(chan string),
 		now:     time.Now,
+		history: newHistory(),
 	}
 	c.health.Store(newHealthSnapshot(config, nil, nil, nil, c.now()))
 

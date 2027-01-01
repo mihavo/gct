@@ -12,6 +12,7 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 	failures := make(map[string]int, len(c.Config.Targets))
 	states := make(map[string]healthState, len(c.Config.Targets))
 	table := newTableWriter(c.Out)
+	c.startHistory(ctx)
 	present := func() {
 		rows := make([]Result, 0, len(c.Config.Targets))
 		for _, target := range c.Config.Targets {
@@ -33,6 +34,7 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 
 	ticker := time.NewTicker(c.Config.Interval)
 	defer ticker.Stop()
+	defer c.history.wait()
 	defer func() {
 		if c.gaveUp.Load() {
 			return
@@ -41,6 +43,7 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 		present()
 	}()
 	defer close(c.busy)
+	defer func() { c.history.stop(c.now()) }()
 
 	for {
 		select {
@@ -53,17 +56,22 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 				return
 			}
 			if ctx.Err() == nil {
-				results[result.targetName] = result
-				if result.outcome == OutcomeOK {
-					failures[result.targetName] = 0
-					states[result.targetName] = healthHealthy
-				} else {
-					failures[result.targetName]++
-					if failures[result.targetName] >= c.Config.FailureThreshold {
-						states[result.targetName] = healthUnhealthy
+				failed, state := 0, healthHealthy
+				if result.outcome != OutcomeOK {
+					failed, state = failures[result.targetName]+1, states[result.targetName]
+					if failed >= c.Config.FailureThreshold {
+						state = healthUnhealthy
 					}
 				}
-				c.health.Store(newHealthSnapshot(c.Config, states, results, failures, c.now()))
+				now := c.now()
+				if c.history.record(now, result.targetName, state, result.outcome) {
+					results[result.targetName] = result
+					failures[result.targetName] = failed
+					if state != "" {
+						states[result.targetName] = state
+					}
+					c.health.Store(newHealthSnapshot(c.Config, states, results, failures, now))
+				}
 			}
 			select {
 			case c.busy <- result.targetName:

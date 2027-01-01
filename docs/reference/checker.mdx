@@ -40,6 +40,16 @@ Whole number above 0. Required. How many target probes can run [at the same time
 
 Whole number, 0 or more. Default `2`. How many target probes in a row must fail before a target is [unhealthy](/learn/checking#health). `0` means the default. It changes only the [endpoints](#endpoints), not the table.
 
+### `history.path`
+
+Path of the file that holds the [history](#history-file). Default `./checker-history.db`, in the directory the checker starts in. The checker creates the file, but not its directory. Two checkers need different files.
+
+### `history.retention_days`
+
+Whole number of days, 0 or more. Default `90`. How long the [history](/learn/checking#history) is kept. `0` means the default, and a negative number stops the checker at the start. Days are UTC days and are deleted as a whole, so nothing younger than this is deleted.
+
+The checker deletes old days only when it has been running for an hour without a stop, a sleep or a clock that was [set back by more than the limit](/learn/checking#history). So a machine that starts with a wrong clock and corrects it soon loses nothing. Until then the old days stay in the file, but [`GET /history`](#get-%2Fhistory) doesn't show them.
+
 ### `targets`
 
 List. At least one [target](/learn/checking) is required.
@@ -58,7 +68,7 @@ Whole number, such as `200`. The status code that counts as `OK`. Without it, no
 
 ### `server.port`
 
-Whole number, 1 to 65535. Turns on the [endpoints](#endpoints) on this port, which serve each target's [health](/learn/checking#health) and latest probe result. Without it, or with `0`, the checker serves nothing.
+Whole number, 1 to 65535. Turns on the [endpoints](#endpoints) on this port, which serve each target's [health](/learn/checking#health), latest probe result and [history](/learn/checking#history). Without it, or with `0`, the checker serves nothing.
 
 ### `server.listen_address`
 
@@ -95,6 +105,23 @@ users    200     200       OK           812µs
 Each target has one line in the table. A control character in an error, such as a line break, shows as a space. Bytes that aren't valid UTF-8 show as the replacement character `�`.
 
 The table and the log hide the password in a target's `url`. Everything from the first `:` after `http://` up to the last `@` becomes `***`, as in `http://user:***@localhost:8081`. This also hides a port in a URL that has an `@` later in its path or query, unless you write the `@` as `%40`. If the port isn't a number, or if it's empty and more text follows, everything after the `:` is hidden as well, because it can be the start of a password that YAML cut off: `http://localhost:808O/api` and `http://localhost:/api` become `http://localhost:***`. If the cause of an error could show a part of the hidden text, the row leaves it out and says `reason not shown`. [Percent-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) special characters in a password, such as `%2F` for `/`.
+
+## History file
+
+The checker always records the [history](/learn/checking#history) of its targets, also without [`server.port`](#server-port). It keeps it in a SQLite file at [`history.path`](#history-path).
+
+It saves a change of health at once, and the times of the latest results every 10 seconds. If the checker is killed, up to 10 seconds are lost. While it writes, SQLite keeps a second file next to the first one, with `-journal` at the end of its name. In a container, put the whole directory on a volume. Without one, the history is lost when the container is replaced.
+
+Problems with the file never stop the checker, and never change the table or a target's health:
+
+| Problem | What happens |
+| --- | --- |
+| The file can't be opened, read or written at the start | The checker logs `opening the history failed` and runs without a history until the next start |
+| The file is missing, but one with the same name and `-journal` or `-wal` at the end is still there, or the file is empty and has a `-wal` file | The same. The checker leaves that file as it is. |
+| The file is damaged, or isn't a history of the checker | The same. The checker leaves the file as it is. |
+| A later write fails, for example because the disk is full | The checker logs `storing the history failed` once and keeps trying. It holds up to 10,000 changes of health in memory. What doesn't fit has no data. The same goes for how often the machine slept: after 1,000 times, the oldest sleeps have no data too. |
+
+To start over with an empty history, stop the checker and move the file away. If there is a file with the same name and `-journal` or `-wal` at the end, move it along: it can hold what is needed to repair the history.
 
 ## Endpoints
 
@@ -150,6 +177,49 @@ The answer is always `200`. When results stop, it keeps the last ones and `stale
 
 The answer has no target URLs and no error texts. The exact error is only in the [table](#results).
 
+### `GET /history`
+
+Returns the [history](/learn/checking#history) of every target in the config, in the order of the config file. It covers the last 90 days in UTC, today included:
+
+```json
+{
+  "now": "2026-12-28T14:02:09Z",
+  "available": true,
+  "kept_from": "2026-09-30T00:00:00Z",
+  "running": [{ "from": "2026-12-28T07:52:00Z", "to": "2026-12-28T14:02:09Z" }],
+  "targets": [{
+    "name": "orders",
+    "complete_from": "2026-09-30T00:00:00Z",
+    "days": [{ "day": "2026-12-28", "healthy_ms": 21307000, "unhealthy_ms": 901000 }],
+    "outages": [{ "from": "2026-12-28T13:47:08Z", "result": "UNREACHABLE" }],
+    "no_data": [{ "from": "2026-12-28T07:52:00Z", "to": "2026-12-28T07:52:01Z" }]
+  }]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `now` | The checker's time when it answered. The history goes up to here. If the machine's clock was [set back a little](/learn/checking#history), it stays at the latest recorded time until the clock has caught up. |
+| `available` | `false` when the [file](#history-file) can't be used. Then only `now` is sent with it. |
+| `kept_from` | Start of the first day in this answer that [`history.retention_days`](#history-retention_days) still covers. What is older isn't shown, and the checker deletes it from its file. |
+| `running` | When the checker was running. At all other times from `kept_from` on, it wasn't. |
+| `name` | Name of the target |
+| `complete_from` | From this time on, `outages` and `no_data` have everything. It is later than `kept_from` when a target has more than 1,000 of one of them. |
+| `days` | How long the target was healthy and unhealthy on each day in UTC, in milliseconds. A day without either is left out. These numbers count all outages, also those that aren't in `outages`. |
+| `outages` | The newest 1,000 outages |
+| `outages.from` | When the target became unhealthy. This can be before the first day. |
+| `outages.to` | When the target's health changed, or was last known. Left out while the outage goes on. |
+| `outages.result` | The [result](#results) that made the target unhealthy |
+| `no_data` | The newest 1,000 times when the checker was running, but the target's health wasn't known |
+
+All lists go from old to new, and an empty one is `[]`. Times are in UTC, in whole milliseconds. For every day from `complete_from` on, `healthy_ms`, `unhealthy_ms`, the time in `no_data` and the time outside `running` add up to the whole day, or to the part of today that has passed.
+
+A change of health is in the answer as soon as it is in `GET /health`, also before it's saved to the file.
+
+The answer is always `200`. If the checker is still reading its file, the request waits up to 2 seconds and then gets `"available": false`. A later request can then be answered. After an error at the start, it stays `false` until the next start.
+
+Like the other two, this answer needs no login and has no target URLs and no error texts.
+
 <Warning>
   The endpoints have no authentication and show the names of your targets. Don't expose them outside your private network.
 </Warning>
@@ -157,5 +227,7 @@ The answer has no target URLs and no error texts. The exact error is only in the
 ## Stopping
 
 The checker stops on `Ctrl+C` or `SIGTERM`. It cuts off the running target probes and prints one [last table](#results). If its output is blocked, for example because it goes to a pipe that nobody reads, the checker waits up to 2 seconds. Then it stops and logs `giving up on the last table, the output is blocked`, unless the log is blocked too. The last table can then be missing or cut off.
+
+At the same time it saves the rest of the [history](#history-file). This can take up to 1.5 seconds. After that the checker logs `storing the history failed` and stops without it.
 
 With [`server.port`](#server-port) set, requests to the [endpoints](#endpoints) that are still running get up to 8 seconds to finish.

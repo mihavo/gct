@@ -57,9 +57,12 @@ func newHealthSnapshot(cfg config.CheckerConfig, states map[string]healthState, 
 	return &healthSnapshot{response: healthResponse{Targets: targets}, targets: statuses, resultAt: resultAt}
 }
 
+func (c *Checker) maxResultAge() time.Duration {
+	return c.Config.Timeout + maxMissedIntervals*c.Config.Interval
+}
+
 func (c *Checker) isStale(snapshot *healthSnapshot, now time.Time) bool {
-	maxAge := c.Config.Timeout + maxMissedIntervals*c.Config.Interval
-	return now.Sub(snapshot.resultAt) > maxAge
+	return now.Sub(snapshot.resultAt) > c.maxResultAge()
 }
 
 func (c *Checker) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +78,7 @@ func (c *Checker) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", c.handleHealth)
 	mux.HandleFunc("GET /targets", c.handleTargets)
+	mux.HandleFunc("GET /history", c.handleHistory)
 	return &http.Server{
 		Addr:         net.JoinHostPort(c.Config.Server.ListenAddress, strconv.Itoa(c.Config.Server.Port)),
 		Handler:      mux,

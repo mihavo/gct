@@ -43,10 +43,16 @@ func (c *Checker) Schedule(ctx context.Context) {
 }
 
 func logGivingUp() {
+	logWithGracePeriod(func() {
+		slog.Warn("giving up on the last table, the output is blocked", "waited", outputTimeout)
+	})
+}
+
+func logWithGracePeriod(log func()) {
 	logged := make(chan struct{})
 	go func() {
 		defer close(logged)
-		slog.Warn("giving up on the last table, the output is blocked", "waited", outputTimeout)
+		log()
 	}()
 
 	select {

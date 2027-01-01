@@ -47,6 +47,7 @@ services:
       LOG_FILE: /logs/checker.log
     volumes:
       - ./checker.yml:/etc/gct/checker.yml:ro
+      - checker-history:/var/lib/gct/history
       - logs:/logs
     tty: true
     stop_grace_period: 10s
@@ -172,3 +173,4 @@ services:
 volumes:
   logs:
   issuer-keys:
+  checker-history:
