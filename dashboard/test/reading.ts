@@ -179,7 +179,8 @@ function readToolbar(summary: string, rows: PageRow[]) {
 }
 
 function hasText(name: string, searched: string) {
-  return name.toLowerCase().includes(searched.toLowerCase())
+  const fold = (text: string) => text.toLowerCase().toUpperCase()
+  return fold(name).includes(fold(searched))
 }
 
 type Toolbar = NonNullable<ReturnType<typeof readToolbar>>
@@ -206,6 +207,18 @@ function expectHeaderToFit(
   }
 }
 
+function describeNoMatch(filter: string, searched: string, old: boolean) {
+  if (!searched) {
+    return old ? `No targets were ${filter}` : `No ${filter} targets`
+  }
+  if (filter === "All") {
+    return `No targets match "${searched}"`
+  }
+  return old
+    ? `No targets matching "${searched}" were ${filter}`
+    : `No ${filter} targets match "${searched}"`
+}
+
 function readNoMatch(rows: PageRow[], toolbar?: Toolbar) {
   const button = screen.queryByRole("button", { name: "Show all targets" })
   const list = screen.queryByRole("region", { name: "Targets" })
@@ -220,13 +233,7 @@ function readNoMatch(rows: PageRow[], toolbar?: Toolbar) {
   const { filter, searched, squares } = toolbar
   const old = squares[0].health.startsWith("was ")
   expect(list!.contains(button)).toBe(true)
-  expect(texts).toEqual([
-    searched
-      ? `No targets match "${searched}"`
-      : old
-        ? `No targets were ${filter}`
-        : `No ${filter} targets`,
-  ])
+  expect(texts).toEqual([describeNoMatch(filter, searched, old)])
   return button
 }
 

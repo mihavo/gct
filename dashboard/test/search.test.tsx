@@ -69,9 +69,8 @@ describe("the search", () => {
     }
     searchFor("   ")
     expect(names()).toHaveLength(3)
-    fireEvent.change(searchField()!, { target: { value: "STRASSE" } })
-    expect(screen.getAllByRole("listitem")).toHaveLength(1)
-    expect(row("Straße")).toBeDefined()
+    searchFor("STRASSE")
+    expect(names()).toEqual(["Straße"])
   })
 
   test("lets targets enter and leave with an answer", async () => {
@@ -142,13 +141,32 @@ describe("without a match", () => {
     filterBy("healthy")
     searchFor(" ledger ")
     expect(readPage()).toMatchObject({ rows: [], selected: "auth" })
-    screen.getByText(/^No targets match/)
     act(() => showAll().focus())
     fireEvent.click(showAll())
     expect(searchField()!.value).toBe("")
     expect(readPage().filter).toBe("All")
     expect(names()).toHaveLength(mixed.length)
     expect(focused()).toBe("auth")
+  })
+
+  test("the text names the filter too, and is in the past for old results", async () => {
+    const page = await openTargets(mixed)
+    const text = () => showAll().previousElementSibling!.textContent
+    searchFor("ledger")
+    expect(text()).toBe('No targets match "ledger"')
+    filterBy("unhealthy")
+    searchFor(" stock ")
+    expect(text()).toBe('No unhealthy targets match "stock"')
+    for (const how of ["stale", "unreachable", "hidden"]) {
+      await page.makeOld(how)
+      expect(text()).toBe('No targets matching "stock" were unhealthy')
+      await page.makeCurrent()
+      expect(text()).toBe('No unhealthy targets match "stock"')
+    }
+    filterBy("All")
+    searchFor("ledger")
+    await page.makeOld("stale")
+    expect(text()).toBe('No targets match "ledger"')
   })
 
   test("only spaces leave the words of the filter", async () => {
