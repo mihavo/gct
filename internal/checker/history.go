@@ -450,6 +450,7 @@ func (h *history) saved(batch historyBatch, nothingLater bool) {
 	for _, written := range batch.open {
 		h.markSaved(written)
 	}
+	h.noteStoredEnds(batch.probes)
 	h.forgetSavedLogs(batch.epoch)
 	h.nothingIsBeingSaved()
 	h.dropWhatDoesNotFit()
@@ -715,7 +716,12 @@ func (h *history) makeRoomForHealth(file *historyFile) bool {
 	if stopped, stoppedAt := h.isStopped(); stopped && time.Since(stoppedAt) >= historyStopTimeout {
 		return false
 	}
-	if removed, err := file.removeOldestProbes(); err != nil || !removed {
+	removed := false
+	err := h.deleteStored(file, func() (err error) {
+		removed, err = file.removeOldestProbes()
+		return err
+	})
+	if err != nil || !removed {
 		return false
 	}
 	select {

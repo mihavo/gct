@@ -145,6 +145,13 @@ func (f *historyFile) oldestProbes(id int64) (sql.NullInt64, error) {
 	return at, err
 }
 
+func (f *historyFile) probesAt(at int64) (int64, error) {
+	if !f.hasProbes() {
+		return 0, nil
+	}
+	return number(f.conn, "SELECT COALESCE(SUM((SELECT COUNT(*) FROM probes WHERE target = targets.id AND at = ?)), 0) FROM targets", at)
+}
+
 func (f *historyFile) firstProbe(id int64) (sql.NullInt64, error) {
 	var at sql.NullInt64
 	err := f.conn.QueryRowContext(context.Background(), "SELECT MIN(at) FROM probes WHERE target = ?", id).Scan(&at)

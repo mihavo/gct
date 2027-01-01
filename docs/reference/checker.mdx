@@ -127,7 +127,7 @@ Single target probes never cost health. If a write with them fails, for example 
 
 For six targets probed every 2 seconds, the target probes of 24 hours take about 7 MB. The file doesn't get smaller when they are deleted, but the checker uses the space again. For that, the disk needs some free space too, because every write needs a second file for a moment. With almost none, changes of health can still wait in memory, even after target probes were deleted. They are lost if the checker stops before there is space again.
 
-A file from a checker that didn't keep target probes yet goes on with its history. The first write that has target probes changes its layout. From then on, an older checker can't use the file: it logs `opening the history failed`, leaves the file as it is and runs without a history.
+A file from a checker that didn't keep target probes yet goes on with its history. The first save changes its layout, usually right after the start and before the first target probe ends. From then on, an older checker can't use the file: it logs `opening the history failed`, leaves the file as it is and runs without a history.
 
 To start over with an empty history, stop the checker and move the file away. If there is a file with the same name and `-journal` or `-wal` at the end, move it along: it can hold what is needed to repair the history.
 

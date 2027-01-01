@@ -27,8 +27,9 @@ type probe struct {
 
 type probeLog struct {
 	span
-	epoch  epoch
-	probes []probe
+	epoch     epoch
+	probes    []probe
+	storedEnd sql.NullInt64
 }
 
 type probePart struct {
@@ -186,6 +187,45 @@ func (h *history) putBackProbes(parts []probePart) {
 	h.dropProbesThatDoNotFit()
 }
 
+func (h *history) noteStoredEnds(parts []probePart) {
+	for _, part := range parts {
+		if n := len(part.probes); n > 0 && part.probes[n-1].at == part.to {
+			part.log.storedEnd = sql.NullInt64{Int64: part.to, Valid: true}
+		}
+	}
+}
+
+func (h *history) deleteStored(file *historyFile, remove func() error) error {
+	stored := make(map[*probeLog]int64)
+	h.mu.Lock()
+	for _, log := range h.logs {
+		if log.storedEnd.Valid && log.storedEnd.Int64 == log.from {
+			stored[log] = log.from
+		}
+	}
+	h.mu.Unlock()
+	before := make(map[int64]int64)
+	for _, at := range stored {
+		count, err := file.probesAt(at)
+		if err != nil {
+			return err
+		}
+		before[at] = count
+	}
+	if err := remove(); err != nil {
+		return err
+	}
+	for log, at := range stored {
+		left, err := file.probesAt(at)
+		if err != nil || left < before[at] {
+			h.mu.Lock()
+			log.from = max(log.from, at+1)
+			h.mu.Unlock()
+		}
+	}
+	return nil
+}
+
 func (h *history) forgetSavedLogs(saved epoch) {
 	open := h.openLog()
 	h.dropLogs(func(log *probeLog) bool {
@@ -205,7 +245,12 @@ func (h *history) deleteOldProbes(file *historyFile) (bool, error) {
 	if !allowed {
 		return false, nil
 	}
-	return file.deleteOldProbes(now)
+	more := false
+	err := h.deleteStored(file, func() (err error) {
+		more, err = file.deleteOldProbes(now)
+		return err
+	})
+	return more, err
 }
 
 func (h *history) answerRead(file *historyFile, request probesRequest) {
