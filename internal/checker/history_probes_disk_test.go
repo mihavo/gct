@@ -86,11 +86,11 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 			outcome := []Outcome{OutcomeOK, OutcomeTimeout}[int(at/time.Second)%2]
 			p.result(at, outcome, "a")
 			reference.at(at).report(outcome, "a")
+			synctest.Wait()
 			changes++
-			if changes%240 != 0 {
+			if changes%230 != 0 {
 				continue
 			}
-			synctest.Wait()
 			_, got := readHistoryBody(t, s.c)
 			if _, want := readHistoryBody(t, reference.c); got != want {
 				t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
