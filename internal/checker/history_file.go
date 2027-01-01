@@ -21,7 +21,8 @@ import (
 
 const (
 	historyApplicationID = 0x67637468
-	historyVersion       = 1
+	historyVersion       = 2
+	versionWithoutProbes = 1
 	historyBusyTimeout   = 500 * time.Millisecond
 	sqliteBusy           = 5
 	millisecondsPerDay   = int64(24 * time.Hour / time.Millisecond)
@@ -68,6 +69,10 @@ type historyFile struct {
 	nothingLater  bool
 	replacedTo    int64
 	repeat        int64
+	version       int64
+	thinned       map[int64]int64
+	thinnedTo     int64
+	deletions     batchSize
 }
 
 func openHistoryFile(settings config.HistoryConfig, targets []config.TargetConfig) (*historyFile, error) {
@@ -105,6 +110,8 @@ func openHistoryFile(settings config.HistoryConfig, targets []config.TargetConfi
 		targets:       targets,
 		ids:           make(map[int]int64, len(targets)),
 		retentionDays: int64(min(settings.RetentionDays, maxRetentionDays)),
+		thinned:       make(map[int64]int64),
+		thinnedTo:     math.MinInt64,
 	}
 	if err := f.prepare(); err != nil {
 		f.close()
@@ -199,6 +206,15 @@ func checkContents(conn *sql.Conn) error {
 	if damage != "ok" {
 		return fmt.Errorf("the file is damaged: %s", oneLine(damage))
 	}
+	version, err := number(conn, "PRAGMA user_version")
+	if err != nil {
+		return err
+	}
+	if version != versionWithoutProbes {
+		if _, err := number(conn, "SELECT EXISTS (SELECT 1 FROM probes) + EXISTS (SELECT 1 FROM kept)"); err != nil {
+			return err
+		}
+	}
 	return checkRows(conn)
 }
 
@@ -252,7 +268,7 @@ func checkIdentity(conn *sql.Conn) error {
 	if err != nil {
 		return err
 	}
-	if version != historyVersion {
+	if version != historyVersion && version != versionWithoutProbes {
 		return fmt.Errorf("the history has version %d, this checker needs version %d", version, historyVersion)
 	}
 	return nil
@@ -270,13 +286,17 @@ func (f *historyFile) prepare() error {
 		return err
 	}
 	if pages == 0 {
+		f.version = historyVersion
 		return f.inTransaction(func() error {
-			return f.run(historySchema + fmt.Sprintf(
+			return f.run(historySchema + probesSchema + fmt.Sprintf(
 				"PRAGMA application_id = %d; PRAGMA user_version = %d;", historyApplicationID, historyVersion))
 		})
 	}
 
 	if err := checkIdentity(f.conn); err != nil {
+		return err
+	}
+	if f.version, err = number(f.conn, "PRAGMA user_version"); err != nil {
 		return err
 	}
 	return f.checkWritable()
@@ -285,13 +305,18 @@ func (f *historyFile) prepare() error {
 func (f *historyFile) checkWritable() error {
 	err := f.run("BEGIN IMMEDIATE")
 	if err == nil {
-		err = f.run(fmt.Sprintf("PRAGMA user_version = %d", historyVersion))
+		err = f.run(fmt.Sprintf("PRAGMA user_version = %d", f.version))
 		_ = f.run("ROLLBACK")
 	}
-	if failure, ok := errors.AsType[*sqlite.Error](err); ok && failure.Code()&0xff == sqliteBusy {
+	if isBusy(err) {
 		return nil
 	}
 	return err
+}
+
+func isBusy(err error) bool {
+	failure, ok := errors.AsType[*sqlite.Error](err)
+	return ok && failure.Code()&0xff == sqliteBusy
 }
 
 func (f *historyFile) close() {
@@ -319,10 +344,11 @@ func (f *historyFile) inTransaction(work func() error) error {
 }
 
 func (f *historyFile) save(batch historyBatch) (bool, error) {
-	if len(batch.closed)+len(batch.open) == 0 {
+	onlyProbes := len(batch.closed)+len(batch.open) == 0
+	if onlyProbes && (len(batch.probes) == 0 || batch.epoch != f.epoch) {
 		return f.nothingLater, nil
 	}
-	nothingLater, replacedTo, repeat, keptFrom := f.nothingLater, f.replacedTo, f.repeat, f.keptFrom
+	nothingLater, replacedTo, repeat, keptFrom, version := f.nothingLater, f.replacedTo, f.repeat, f.keptFrom, f.version
 	ids := make(map[int]int64)
 	latest := batch.epoch.from
 	for _, stretches := range [][]stretch{batch.closed, batch.open} {
@@ -330,11 +356,26 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 			latest = max(latest, s.to)
 		}
 	}
+	idOf := func(target int) (int64, error) { return f.idOf(target, ids) }
 	if batch.deletesOld {
 		keptFrom = startOfDay(latest) - f.retentionDays*millisecondsPerDay
 	}
 
 	err := f.inTransaction(func() error {
+		if batch.freesSpace && f.hasProbes() {
+			if err := f.removeOldestProbes(); err != nil {
+				return err
+			}
+		}
+		if len(batch.probes) > 0 && !f.hasProbes() {
+			version = historyVersion
+			if err := f.run(probesSchema + fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
+				return err
+			}
+		}
+		if onlyProbes {
+			return f.writeProbes(batch.probes, idOf)
+		}
 		if batch.epoch != f.epoch {
 			var err error
 			if nothingLater, err = f.hasNothingAfter(batch.epoch.from); err != nil {
@@ -358,7 +399,7 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 		}
 		for _, stretches := range [][]stretch{batch.closed, batch.open} {
 			for _, s := range stretches {
-				if err := f.write(s, repeat, ids); err != nil {
+				if err := f.write(s, repeat, idOf); err != nil {
 					return err
 				}
 			}
@@ -367,13 +408,23 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 			return err
 		}
 		if keptFrom != f.keptFrom {
-			return f.deleteBefore(keptFrom)
+			if err := f.deleteBefore(keptFrom); err != nil {
+				return err
+			}
 		}
-		return nil
+		return f.writeProbes(batch.probes, idOf)
 	})
 	if err != nil {
 		return false, err
 	}
+
+	if batch.epoch != f.epoch {
+		f.thinAgainFrom(math.MinInt64)
+	}
+	for _, part := range batch.probes {
+		f.thinAgainFrom(part.from)
+	}
+	f.version = version
 
 	f.epoch, f.nothingLater, f.replacedTo, f.repeat, f.keptFrom = batch.epoch, nothingLater, replacedTo, repeat, keptFrom
 	for target, id := range ids {
@@ -459,28 +510,40 @@ func eachRow(rows *sql.Rows, err error, read func() error) error {
 }
 
 func startOfDay(at int64) int64 {
-	return at - (at%millisecondsPerDay+millisecondsPerDay)%millisecondsPerDay
+	return startOf(at, millisecondsPerDay)
 }
 
-func (f *historyFile) write(s stretch, repeat int64, ids map[int]int64) error {
+func startOf(at, length int64) int64 {
+	return at - (at%length+length)%length
+}
+
+func (f *historyFile) idOf(target int, added map[int]int64) (int64, error) {
+	id, ok := f.ids[target]
+	if !ok {
+		id, ok = added[target]
+	}
+	if ok {
+		return id, nil
+	}
+	name := f.targets[target].Name
+	if err := f.run("INSERT INTO targets (name) VALUES (?) ON CONFLICT (name) DO NOTHING", name); err != nil {
+		return 0, err
+	}
+	id, err := number(f.conn, "SELECT id FROM targets WHERE name = ?", name)
+	if err == nil {
+		added[target] = id
+	}
+	return id, err
+}
+
+func (f *historyFile) write(s stretch, repeat int64, idOf func(target int) (int64, error)) error {
 	if s.target == runningChecker {
 		return f.run(`INSERT INTO runs (started, ended) VALUES (?, ?)
 			ON CONFLICT (started) DO UPDATE SET ended = excluded.ended`, s.from, s.to)
 	}
-	id, ok := f.ids[s.target]
-	if !ok {
-		id, ok = ids[s.target]
-	}
-	if !ok {
-		name := f.targets[s.target].Name
-		if err := f.run("INSERT INTO targets (name) VALUES (?) ON CONFLICT (name) DO NOTHING", name); err != nil {
-			return err
-		}
-		var err error
-		if id, err = number(f.conn, "SELECT id FROM targets WHERE name = ?", name); err != nil {
-			return err
-		}
-		ids[s.target] = id
+	id, err := idOf(s.target)
+	if err != nil {
+		return err
 	}
 	return f.run(`INSERT INTO stretches (target, started, repeat, ended, health, result) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (target, started, repeat) DO UPDATE SET ended = excluded.ended, health = excluded.health, result = excluded.result`,
@@ -503,6 +566,9 @@ func (f *historyFile) makeRoom(replaced span) error {
 		if err := f.run(statement, sql.Named("from", replaced.from), sql.Named("to", replaced.to)); err != nil {
 			return err
 		}
+	}
+	if f.hasProbes() {
+		return f.removeAllProbes(replaced)
 	}
 	return nil
 }

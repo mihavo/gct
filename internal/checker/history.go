@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"math"
@@ -57,35 +58,41 @@ type history struct {
 	wake     chan struct{}
 	stopping chan struct{}
 	done     chan struct{}
+	reads    chan probesRequest
 
 	targets       []config.TargetConfig
 	retentionDays int
 	indexes       map[string]int
 	maxAge        time.Duration
 
-	mu           sync.Mutex
-	stopped      bool
-	stoppedAt    time.Time
-	unavailable  bool
-	failing      bool
-	clock        int64
-	running      bool
-	run          stretch
-	current      []currentStretch
-	epoch        epoch
-	nothingLater bool
-	pending      []stretch
-	writing      []stretch
-	totals       *historyTotals
-	ready        chan struct{}
+	mu            sync.Mutex
+	stopped       bool
+	stoppedAt     time.Time
+	unavailable   bool
+	failing       bool
+	clock         int64
+	running       bool
+	run           stretch
+	current       []currentStretch
+	epoch         epoch
+	nothingLater  bool
+	pending       []stretch
+	writing       []stretch
+	logs          []*probeLog
+	probesPerSave batchSize
+	unsavedProbes int
+	totals        *historyTotals
+	ready         chan struct{}
 }
 
 type historyBatch struct {
 	epoch      epoch
 	closed     []stretch
 	open       []stretch
+	probes     []probePart
 	hasTotals  bool
 	deletesOld bool
+	freesSpace bool
 }
 
 func newHistory() *history {
@@ -94,6 +101,7 @@ func newHistory() *history {
 		stopping: make(chan struct{}),
 		done:     make(chan struct{}),
 		ready:    make(chan struct{}),
+		reads:    make(chan probesRequest),
 	}
 }
 
@@ -139,17 +147,18 @@ func (h *history) mark(at time.Time) {
 	}
 }
 
-func (h *history) record(at time.Time, name string, health healthState, outcome Outcome) bool {
+func (h *history) record(at time.Time, result Result, health healthState, failed int) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.stopped {
 		return false
 	}
 	h.observe(at)
-	i, ok := h.indexes[name]
+	i, ok := h.indexes[result.targetName]
 	if !ok {
 		return true
 	}
+	h.recordProbe(i, result, failed)
 
 	current := &h.current[i]
 	if current.known {
@@ -182,7 +191,7 @@ func (h *history) record(at time.Time, name string, health healthState, outcome 
 		fileTo: notInFile,
 	}
 	if health == healthUnhealthy {
-		current.result = outcome.String()
+		current.result = result.outcome.String()
 	}
 	h.saveSoon()
 	return true
@@ -274,9 +283,11 @@ func (h *history) beginRun(now int64, newEpoch bool) {
 		target: runningChecker,
 		fileTo: notInFile,
 	}
+	h.beginLog()
 }
 
 func (h *history) endRun() {
+	h.endLog()
 	for i := range h.current {
 		if h.current[i].known {
 			h.keep(h.current[i].stretch)
@@ -351,6 +362,11 @@ func (h *history) joinOldestRuns(runs []int) bool {
 				h.pending[j].epoch = first.epoch
 			}
 		}
+		for _, log := range h.logs {
+			if log.epoch == next.epoch {
+				log.epoch = first.epoch
+			}
+		}
 		h.pending = slices.Delete(h.pending, second, second+1)
 		return true
 	}
@@ -361,25 +377,32 @@ func (h *history) dropOldestEpoch() bool {
 	for _, s := range h.pending {
 		if s.epoch != h.epoch && (len(h.writing) == 0 || s.epoch != h.writing[0].epoch) {
 			h.pending = slices.DeleteFunc(h.pending, func(other stretch) bool { return other.epoch == s.epoch })
+			h.dropLogs(func(log *probeLog) bool { return log.epoch == s.epoch })
 			return true
 		}
 	}
 	return false
 }
 
-func (h *history) take() (historyBatch, bool) {
+func (h *history) take(withProbes bool) (historyBatch, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.stopped && h.unsavedProbes > maxProbesAtOnce {
+		h.dropLogs(func(log *probeLog) bool { return log.epoch != h.epoch })
+	}
 	batch := historyBatch{epoch: h.epoch}
 	if len(h.pending) > 0 {
 		batch.epoch = h.pending[0].epoch
+	}
+	if withProbes && len(h.logs) > 0 && h.logs[0].epoch.number < batch.epoch.number {
+		batch.epoch = h.logs[0].epoch
 	}
 	end := slices.IndexFunc(h.pending, func(s stretch) bool { return s.epoch != batch.epoch })
 	if end < 0 {
 		end = len(h.pending)
 	}
 	batch.hasTotals = batch.epoch != h.epoch || h.totals != nil
-	batch.deletesOld = batch.epoch == h.epoch && h.run.to-h.run.from >= minRunBeforeDeleting.Milliseconds()
+	batch.deletesOld = batch.epoch == h.epoch && h.hasRunAnHour()
 	batch.closed = h.pending[:end:end]
 	h.pending = slices.Clone(h.pending[end:])
 	h.writing = batch.closed
@@ -396,15 +419,21 @@ func (h *history) take() (historyBatch, bool) {
 		h.run.beingSaved = true
 	}
 	more := batch.epoch != h.epoch
+	if withProbes {
+		var left bool
+		batch.probes, left = h.takeProbes(batch.epoch)
+		more = more || left
+	}
 	return batch, more
 }
 
-func (h *history) putBack() {
+func (h *history) putBack(batch historyBatch) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.nothingIsBeingSaved()
 	h.pending = append(h.writing, h.pending...)
 	h.writing = nil
+	h.putBackProbes(batch.probes)
 	h.dropWhatDoesNotFit()
 }
 
@@ -422,6 +451,7 @@ func (h *history) saved(batch historyBatch, nothingLater bool) {
 	for _, written := range batch.open {
 		h.markSaved(written)
 	}
+	h.forgetSavedLogs(batch.epoch)
 	h.nothingIsBeingSaved()
 	h.dropWhatDoesNotFit()
 }
@@ -458,6 +488,7 @@ func (h *history) giveUp() {
 	defer h.mu.Unlock()
 	h.unavailable = true
 	h.pending = nil
+	h.logs = nil
 	if h.totals == nil {
 		close(h.ready)
 	}
@@ -511,6 +542,15 @@ func (h *history) continueAfter(latest int64) {
 			continue
 		}
 		replaced[s.target] = true
+	}
+	for _, log := range h.logs {
+		if continues(log.epoch) {
+			log.epoch = epoch{number: first, from: latest, continues: true}
+			log.from, log.to = max(log.from, latest), max(log.to, latest)
+			for i := range log.probes {
+				log.probes[i].at = max(log.probes[i].at, latest)
+			}
+		}
 	}
 	move(&h.run)
 	if continues(h.epoch) {
@@ -571,47 +611,98 @@ func (h *history) keepSaving(settings config.HistoryConfig) {
 	defer ticker.Stop()
 	for {
 		stopped, stoppedAt := h.isStopped()
-		err := h.save(file)
-		h.reportSave(err)
+		stored, saveErr := h.save(file)
 		if stopped {
-			if err == nil || time.Since(stoppedAt) >= historyStopTimeout {
+			h.reportSave(saveErr)
+			if stored || time.Since(stoppedAt) >= historyStopTimeout {
 				return
 			}
 			time.Sleep(historyStopRetryDelay)
 			continue
 		}
 
+		var deleteMore <-chan time.Time
+		deleteOld := func() error {
+			deleteMore = nil
+			more, err := h.deleteOldProbes(file)
+			if more {
+				deleteMore = time.After(historyDeletePause)
+			}
+			return err
+		}
+		err := saveErr
+		if stored {
+			err = cmp.Or(saveErr, deleteOld())
+		}
+		h.reportSave(err)
 		var retry <-chan time.Time
 		if err != nil {
 			retry = time.After(historyRetryInterval)
 		}
+
 		select {
-		case <-h.wake:
-		case <-ticker.C:
-		case <-retry:
-		case <-h.stopping:
+		case request := <-h.reads:
+			request.answer <- h.readProbes(file, request)
+		default:
+		}
+		for waiting := true; waiting; {
+			select {
+			case <-h.wake:
+				waiting = false
+			case <-ticker.C:
+				waiting = false
+			case <-retry:
+				waiting = false
+			case <-h.stopping:
+				waiting = false
+			case <-deleteMore:
+				if err := deleteOld(); err != nil {
+					h.reportSave(err)
+					retry = time.After(historyRetryInterval)
+				}
+			case request := <-h.reads:
+				request.answer <- h.readProbes(file, request)
+				select {
+				case <-h.wake:
+					waiting = false
+				default:
+				}
+			}
 		}
 	}
 }
 
-func (h *history) save(file *historyFile) error {
+func (h *history) save(file *historyFile) (stored bool, err error) {
+	var probesErr error
 	for {
-		batch, more := h.take()
+		batch, more := h.take(probesErr == nil)
 		if !batch.hasTotals {
-			h.putBack()
+			h.putBack(batch)
 			if err := h.load(file); err != nil {
-				return err
+				return false, err
 			}
 			continue
 		}
 		nothingLater, err := file.save(batch)
+		if len(batch.probes) > 0 {
+			h.probesPerSave.adapt(err)
+		}
+		if err != nil && !isBusy(err) {
+			if len(batch.probes) > 0 {
+				probesErr = err
+				h.putBack(batch)
+				continue
+			}
+			batch.freesSpace = true
+			nothingLater, err = file.save(batch)
+		}
 		if err != nil {
-			h.putBack()
-			return err
+			h.putBack(batch)
+			return false, err
 		}
 		h.saved(batch, nothingLater)
 		if !more {
-			return nil
+			return true, probesErr
 		}
 	}
 }

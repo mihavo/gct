@@ -79,6 +79,7 @@ func (c *Checker) newServer() *http.Server {
 	mux.HandleFunc("GET /health", c.handleHealth)
 	mux.HandleFunc("GET /targets", c.handleTargets)
 	mux.HandleFunc("GET /history", c.handleHistory)
+	mux.HandleFunc("GET /history/probes", c.handleHistoryProbes)
 	return &http.Server{
 		Addr:         net.JoinHostPort(c.Config.Server.ListenAddress, strconv.Itoa(c.Config.Server.Port)),
 		Handler:      mux,

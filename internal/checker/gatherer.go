@@ -64,7 +64,7 @@ func (c *Checker) GatherAndPresent(ctx context.Context) {
 					}
 				}
 				now := c.now()
-				if c.history.record(now, result.targetName, state, result.outcome) {
+				if c.history.record(now, result, state, failed) {
 					results[result.targetName] = result
 					failures[result.targetName] = failed
 					if state != "" {
