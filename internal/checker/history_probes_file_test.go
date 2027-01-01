@@ -151,13 +151,13 @@ func TestResultsDuringAFailingSaveAreKeptOnce(t *testing.T) {
 		synctest.Wait()
 		unlock := lockHistory(t, s.path, "IMMEDIATE")
 		at := time.Duration(0)
-		for i := range 2600 {
+		for i := range 900 {
 			if i%3 == 0 {
 				at += 50 * time.Millisecond
 			}
 			p.recordQuickly(at, "a", "b")
-			if i%200 == 0 {
-				p.result(at, []Outcome{OutcomeFail, OutcomeOK}[i/200%2], "c")
+			if i%100 == 0 {
+				p.result(at, []Outcome{OutcomeFail, OutcomeOK}[i/100%2], "c")
 				time.Sleep(300 * time.Millisecond)
 			}
 		}

@@ -2,6 +2,7 @@ package checker
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,8 +75,8 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 	log := recordLog(t, nil)
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		const (
-			second = 20 * time.Minute
-			full   = 30 * time.Minute
+			second = 10 * time.Minute
+			full   = 12 * time.Minute
 		)
 		p, q := recordProbes(s), recordProbes(newHistoryScene(t))
 		q.settle = synctest.Wait
@@ -113,10 +114,10 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 		}
 		at := full
 		for len(log.with("ERROR "+storingFailed)) == 0 {
-			if at += 20 * time.Second; at > full+10*time.Minute {
+			if at += 5 * time.Second; at > full+10*time.Minute {
 				t.Fatal("the disk was never too full for target probes")
 			}
-			steadily(at-19*time.Second, at, "a", "b")
+			steadily(at-4*time.Second, at, "a", "b")
 		}
 		if first := firstKept("with a steady health", "b"); first != 0 {
 			t.Fatalf("a steady health on a full disk cost target probes up to %s", first)
@@ -141,20 +142,21 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 		if other := firstKept("on a full disk", "a"); other != second {
 			t.Fatalf("kept of the other target begins at %s, want %s", other, second)
 		}
-		_, got := readHistoryBody(t, s.c)
-		if _, want := readHistoryBody(t, q.c); got != want {
-			t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
-		}
-
-		s.crash().start(1, "a", "b")
-		stored, wanted := s.read().target(t, "a").Outages, q.read().target(t, "a").Outages
-		if len(stored) != len(wanted) || len(stored) < 10 {
-			t.Fatalf("%d outages after a crash, want %d", len(stored), len(wanted))
-		}
-		for i := range stored {
-			if !stored[i].From.Equal(wanted[i].From) || *stored[i].Result != *wanted[i].Result {
-				t.Fatalf("outage %d after a crash is %s, want %s", i, describeSpan(stored[i]), describeSpan(wanted[i]))
+		requireSameHealth := func(when string) {
+			t.Helper()
+			for _, path := range []string{"/history", "/health", "/targets"} {
+				got, want := request(s.c, http.MethodGet, path).Body.String(), request(q.c, http.MethodGet, path).Body.String()
+				if got != want {
+					t.Fatalf("%s GET %s is\n%.2000s\nwant\n%.2000s", when, path, got, want)
+				}
 			}
+		}
+		requireSameHealth("on a full disk")
+		saveAndDelete()
+		both(func(scene *probeScene) { scene.crash().start(1, "a", "b") })
+		requireSameHealth("after a crash")
+		if outages := s.read().target(t, "a").Outages; len(outages) < 10 {
+			t.Fatalf("%d outages after a crash, so this test shows nothing", len(outages))
 		}
 		if after := firstKept("after a crash", "b"); after != first {
 			t.Fatalf("after a crash kept begins at %s, want %s", after, first)
