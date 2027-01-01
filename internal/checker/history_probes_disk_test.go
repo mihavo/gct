@@ -54,86 +54,81 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 		p.watchConnection()
 		p.begin(0, names...)
 		p.result(0, OutcomeOK, names...)
-		p.runUntil(25*time.Minute, 3*time.Second, names...)
-		saveAndDelete()
-		s.setOnConnection(diskIsFull)
-
-		p.runUntil(28*time.Minute, 3*time.Second, names...)
-		for range 4 {
+		q := recordProbes(newHistoryScene(t))
+		q.settle = synctest.Wait
+		q.begin(0, names...)
+		q.result(0, OutcomeOK, names...)
+		steadily := func(from, to time.Duration) {
+			for at := from + 2*time.Second; at <= to; at += 2 * time.Second {
+				p.recordQuickly(at, names...)
+				q.recordQuickly(at, names...)
+			}
 			saveAndDelete()
 		}
-		firstLost := 25 * time.Minute
-		for _, name := range names {
-			kept, marks := p.everything(name, 0, time.Hour)
-			p.requireHonest("with a full disk and a steady health", name, kept, marks)
-			if len(kept) == 0 || kept[0].from != 0 || kept[0].to < firstLost {
-				t.Fatalf("a steady health on a full disk cost stored target probes of %q: kept %v", name, kept)
+		const full = 20 * time.Minute
+		steadily(0, full)
+		s.setOnConnection(diskIsFull)
+
+		firstKept := func(when string) (earliest, latest time.Duration) {
+			t.Helper()
+			earliest = time.Hour
+			for _, name := range names {
+				kept, marks := p.everything(name, 0, time.Hour)
+				p.requireHonest(when, name, kept, marks)
+				if len(kept) == 0 {
+					t.Fatalf("%s: nothing of %q is kept", when, name)
+				}
+				earliest, latest = min(earliest, kept[0].from), max(latest, kept[0].from)
 			}
+			return earliest, latest
+		}
+		steadily(full, full+2*time.Minute)
+		change := func(at time.Duration) {
+			t.Helper()
+			for _, scene := range []*probeScene{p, q} {
+				scene.result(at, []Outcome{OutcomeOK, OutcomeTimeout}[int(at/time.Second)%2], "a")
+			}
+			synctest.Wait()
+		}
+		at := full + 2*time.Minute + time.Second
+		change(at)
+		if _, latest := firstKept("after a change that fits"); latest != 0 {
+			t.Fatalf("a steady health and a change that fits cost target probes up to %s", latest)
 		}
 		if len(log.with("ERROR "+storingFailed)) != 1 {
 			t.Fatalf("the log has %v, want one error", log.with("ERROR"))
 		}
-
-		reference := newHistoryScene(t)
-		reference.settle = synctest.Wait
-		reference.start(1, names...)
-		for _, mark := range p.marks["a"] {
-			reference.at(mark.at).report(OutcomeOK, names...)
-		}
-		changes := 0
-		oldest := time.Duration(0)
-		for at := 28*time.Minute + time.Second; at < 36*time.Minute; at += time.Second {
-			outcome := []Outcome{OutcomeOK, OutcomeTimeout}[int(at/time.Second)%2]
-			p.result(at, outcome, "a")
-			reference.at(at).report(outcome, "a")
-			synctest.Wait()
-			changes++
-			if changes%230 != 0 {
-				continue
+		latest := time.Duration(0)
+		for changes := 1; latest == 0; changes++ {
+			if changes > 400 {
+				t.Fatal("no target probe was deleted, so the disk was never too full for health")
 			}
-			_, got := readHistoryBody(t, s.c)
-			if _, want := readHistoryBody(t, reference.c); got != want {
-				t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
-			}
-			later := time.Hour
-			for _, name := range names {
-				kept, marks := p.everything(name, 0, time.Hour)
-				p.requireHonest("on a full disk", name, kept, marks)
-				if len(kept) == 0 {
-					t.Fatalf("nothing of %q is kept after %d changes", name, changes)
+			at += time.Second
+			change(at)
+			if changes%20 == 0 {
+				_, got := readHistoryBody(t, s.c)
+				if _, want := readHistoryBody(t, q.c); got != want {
+					t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
 				}
-				later = min(later, kept[0].from)
+				var earliest time.Duration
+				if earliest, latest = firstKept("on a full disk"); latest-earliest > freedForHealth*2*time.Second {
+					t.Fatalf("kept begins at %s and %s, so not the oldest were deleted first", earliest, latest)
+				}
 			}
-			if later < oldest {
-				t.Fatalf("kept begins at %s, and before it began at %s", later, oldest)
+		}
+		s.crash()
+		s.start(1, names...)
+		got, wanted := s.read().target(t, "a").Outages, q.read().target(t, "a").Outages
+		if len(got) != len(wanted) || len(got) < 10 {
+			t.Fatalf("%d outages after a crash, want %d", len(got), len(wanted))
+		}
+		for i := range got {
+			if !got[i].From.Equal(wanted[i].From) || *got[i].Result != *wanted[i].Result {
+				t.Fatalf("outage %d after a crash is %s, want %s", i, describeSpan(got[i]), describeSpan(wanted[i]))
 			}
-			oldest = later
 		}
-		if oldest == 0 {
-			t.Fatal("no target probe was deleted, so the disk was never too full for health")
-		}
-		keptA, _ := p.everything("a", 0, time.Hour)
-		keptB, _ := p.everything("b", 0, time.Hour)
-		if apart := (keptA[0].from - keptB[0].from).Abs(); apart > freedForHealth*3*time.Second {
-			t.Fatalf("kept begins at %s and %s, so not the oldest were deleted first", keptA[0].from, keptB[0].from)
-		}
-
-		s.stop()
-		reference.stop()
-		_, want := readHistoryBody(t, reference.c)
-		for _, when := range []string{"after the stop", "after a restart"} {
-			if _, got := readHistoryBody(t, s.c); got != want {
-				t.Fatalf("%s the history is\n%.2000s\nwant\n%.2000s", when, got, want)
-			}
-			s.start(1, names...)
-			defer s.stop()
-		}
-		for _, name := range names {
-			kept, marks := p.everything(name, 0, time.Hour)
-			p.requireHonest("after a restart", name, kept, marks)
-			if kept[0].from < oldest {
-				t.Fatalf("after a restart kept begins at %s, before %s", kept[0].from, oldest)
-			}
+		if _, after := firstKept("after a crash"); after < latest {
+			t.Fatalf("after a crash kept begins at %s, before %s", after, latest)
 		}
 	})
 }
