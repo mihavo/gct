@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -13,29 +14,52 @@ import (
 
 var watchedHistories sync.Map
 
+type watchedHistory struct {
+	conn   atomic.Value
+	commit atomic.Pointer[func() bool]
+}
+
 func init() {
 	sqlite.RegisterConnectionHook(func(conn sqlite.ExecQuerierContext, dsn string) error {
-		path, _, _ := strings.Cut(strings.TrimPrefix(dsn, "file:"), "?")
-		if _, watched := watchedHistories.Load(path); watched {
-			watchedHistories.Store(path, conn)
+		name, isFile := strings.CutPrefix(dsn, "file:")
+		path, _, _ := strings.Cut(name, "?")
+		found, watched := watchedHistories.Load(path)
+		if !isFile || !watched {
+			return nil
 		}
+		history := found.(*watchedHistory)
+		history.conn.Store(conn)
+		conn.(interface {
+			RegisterCommitHook(sqlite.CommitHookFn)
+		}).RegisterCommitHook(func() int32 {
+			if commit := history.commit.Load(); commit != nil && !(*commit)() {
+				return 1
+			}
+			return 0
+		})
 		return nil
 	})
 }
 
 func (s *historyScene) watchConnection() {
-	watchedHistories.Store(s.path, nil)
+	watchedHistories.Store(s.path, &watchedHistory{})
 	s.t.Cleanup(func() { watchedHistories.Delete(s.path) })
+}
+
+func (s *historyScene) onCommit(commit func() bool) {
+	found, _ := watchedHistories.Load(s.path)
+	found.(*watchedHistory).commit.Store(&commit)
 }
 
 func (s *historyScene) setOnConnection(pragma string) {
 	s.t.Helper()
 	synctest.Wait()
-	conn, _ := watchedHistories.Load(s.path)
-	if conn == nil {
+	found, _ := watchedHistories.Load(s.path)
+	conn, opened := found.(*watchedHistory).conn.Load().(sqlite.ExecQuerierContext)
+	if !opened {
 		s.t.Fatal("the checker hasn't opened its history through the driver")
 	}
-	if _, err := conn.(sqlite.ExecQuerierContext).ExecContext(context.Background(), pragma, nil); err != nil {
+	if _, err := conn.ExecContext(context.Background(), pragma, nil); err != nil {
 		s.t.Fatalf("%s: %v", pragma, err)
 	}
 	readHistoryBody(s.t, s.c)
@@ -49,86 +73,91 @@ const (
 func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 	log := recordLog(t, nil)
 	inBubble(t, func(t *testing.T, s *historyScene) {
-		names := []string{"a", "b"}
-		p := recordProbes(s)
-		p.watchConnection()
-		p.begin(0, names...)
-		p.result(0, OutcomeOK, names...)
-		q := recordProbes(newHistoryScene(t))
+		const (
+			second = 20 * time.Minute
+			full   = 30 * time.Minute
+		)
+		p, q := recordProbes(s), recordProbes(newHistoryScene(t))
 		q.settle = synctest.Wait
-		q.begin(0, names...)
-		q.result(0, OutcomeOK, names...)
-		steadily := func(from, to time.Duration) {
-			for at := from + 2*time.Second; at <= to; at += 2 * time.Second {
-				p.recordQuickly(at, names...)
-				q.recordQuickly(at, names...)
-			}
+		p.watchConnection()
+		both := func(do func(scene *probeScene)) {
+			do(p)
+			do(q)
+		}
+		steadily := func(from, to time.Duration, names ...string) {
+			both(func(scene *probeScene) {
+				scene.result(from, OutcomeOK, names...)
+				for at := from + time.Second; at <= to; at += time.Second {
+					scene.recordQuickly(at, names...)
+				}
+			})
 			saveAndDelete()
 		}
-		const full = 20 * time.Minute
-		steadily(0, full)
+		both(func(scene *probeScene) { scene.begin(0, "b") })
+		steadily(0, second-time.Second, "b")
+		both(func(scene *probeScene) {
+			scene.stop()
+			scene.begin(second, "a", "b")
+		})
+		steadily(second, full, "a", "b")
 		s.setOnConnection(diskIsFull)
 
-		firstKept := func(when string) (earliest, latest time.Duration) {
+		firstKept := func(when, name string) time.Duration {
 			t.Helper()
-			earliest = time.Hour
-			for _, name := range names {
-				kept, marks := p.everything(name, 0, time.Hour)
-				p.requireHonest(when, name, kept, marks)
-				if len(kept) == 0 {
-					t.Fatalf("%s: nothing of %q is kept", when, name)
-				}
-				earliest, latest = min(earliest, kept[0].from), max(latest, kept[0].from)
+			kept, marks := p.everything(name, 0, time.Hour)
+			p.requireHonest(when, name, kept, marks)
+			if len(kept) == 0 {
+				t.Fatalf("%s: nothing of %q is kept", when, name)
 			}
-			return earliest, latest
+			return kept[0].from
 		}
-		steadily(full, full+2*time.Minute)
-		change := func(at time.Duration) {
-			t.Helper()
-			for _, scene := range []*probeScene{p, q} {
-				scene.result(at, []Outcome{OutcomeOK, OutcomeTimeout}[int(at/time.Second)%2], "a")
+		at := full
+		for len(log.with("ERROR "+storingFailed)) == 0 {
+			if at += 20 * time.Second; at > full+10*time.Minute {
+				t.Fatal("the disk was never too full for target probes")
 			}
-			synctest.Wait()
+			steadily(at-19*time.Second, at, "a", "b")
 		}
-		at := full + 2*time.Minute + time.Second
-		change(at)
-		if _, latest := firstKept("after a change that fits"); latest != 0 {
-			t.Fatalf("a steady health and a change that fits cost target probes up to %s", latest)
+		if first := firstKept("with a steady health", "b"); first != 0 {
+			t.Fatalf("a steady health on a full disk cost target probes up to %s", first)
 		}
-		if len(log.with("ERROR "+storingFailed)) != 1 {
-			t.Fatalf("the log has %v, want one error", log.with("ERROR"))
-		}
-		latest := time.Duration(0)
-		for changes := 1; latest == 0; changes++ {
-			if changes > 400 {
+		first := time.Duration(0)
+		for changes := 1; first == 0; changes++ {
+			if changes > 600 {
 				t.Fatal("no target probe was deleted, so the disk was never too full for health")
 			}
 			at += time.Second
-			change(at)
+			both(func(scene *probeScene) {
+				scene.result(at, []Outcome{OutcomeOK, OutcomeTimeout}[changes%2], "a")
+			})
+			synctest.Wait()
 			if changes%20 == 0 {
-				_, got := readHistoryBody(t, s.c)
-				if _, want := readHistoryBody(t, q.c); got != want {
-					t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
-				}
-				var earliest time.Duration
-				if earliest, latest = firstKept("on a full disk"); latest-earliest > freedForHealth*2*time.Second {
-					t.Fatalf("kept begins at %s and %s, so not the oldest were deleted first", earliest, latest)
-				}
+				first = firstKept("on a full disk", "b")
 			}
 		}
-		s.crash()
-		s.start(1, names...)
-		got, wanted := s.read().target(t, "a").Outages, q.read().target(t, "a").Outages
-		if len(got) != len(wanted) || len(got) < 10 {
-			t.Fatalf("%d outages after a crash, want %d", len(got), len(wanted))
+		if first != freedForHealth*time.Second {
+			t.Fatalf("kept of the oldest target begins at %s, want %d target probes deleted", first, freedForHealth)
 		}
-		for i := range got {
-			if !got[i].From.Equal(wanted[i].From) || *got[i].Result != *wanted[i].Result {
-				t.Fatalf("outage %d after a crash is %s, want %s", i, describeSpan(got[i]), describeSpan(wanted[i]))
+		if other := firstKept("on a full disk", "a"); other != second {
+			t.Fatalf("kept of the other target begins at %s, want %s", other, second)
+		}
+		_, got := readHistoryBody(t, s.c)
+		if _, want := readHistoryBody(t, q.c); got != want {
+			t.Fatalf("on a full disk the history is\n%.2000s\nwant\n%.2000s", got, want)
+		}
+
+		s.crash().start(1, "a", "b")
+		stored, wanted := s.read().target(t, "a").Outages, q.read().target(t, "a").Outages
+		if len(stored) != len(wanted) || len(stored) < 10 {
+			t.Fatalf("%d outages after a crash, want %d", len(stored), len(wanted))
+		}
+		for i := range stored {
+			if !stored[i].From.Equal(wanted[i].From) || *stored[i].Result != *wanted[i].Result {
+				t.Fatalf("outage %d after a crash is %s, want %s", i, describeSpan(stored[i]), describeSpan(wanted[i]))
 			}
 		}
-		if _, after := firstKept("after a crash"); after < latest {
-			t.Fatalf("after a crash kept begins at %s, before %s", after, latest)
+		if after := firstKept("after a crash", "b"); after != first {
+			t.Fatalf("after a crash kept begins at %s, want %s", after, first)
 		}
 	})
 }

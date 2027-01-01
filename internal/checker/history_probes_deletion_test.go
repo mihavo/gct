@@ -121,6 +121,30 @@ func TestABlockIsDeletedWhenItsLastMillisecondIsADayOld(t *testing.T) {
 	})
 }
 
+func TestManyBlocksDeletedAtOnceAreTheSame(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.timeout = 30 * time.Minute
+		names := []string{"first minute", "second minute", "steady"}
+		p := recordProbes(s)
+		p.begin(0, names...)
+		for at := time.Duration(0); at < 30*time.Hour; at += 10 * time.Minute {
+			p.result(at, p.lastOutcome(names[0]), names[0])
+			p.result(at, p.lastOutcome(names[1]), names[1])
+			p.result(at, OutcomeOK, "steady")
+			switch at {
+			case 2 * time.Hour:
+				p.result(at+time.Minute-time.Millisecond, OutcomeFail, names[0])
+				p.result(at+time.Minute, OutcomeFail, names[1])
+			}
+		}
+		saveAndDelete()
+		p.requireOldOnesDeleted("after one save")
+		if kept, _ := p.everything("second minute", 0, 5*time.Hour); !slices.Equal(kept, []timeSpan{{0, 10 * time.Minute}, {120 * time.Minute, 130 * time.Minute}}) {
+			t.Fatalf("kept around a change at 60 s is %v", kept)
+		}
+	})
+}
+
 func TestTargetProbesAreDeletedOnlyAfterAnHourOfRunning(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		s.timeout = 30 * time.Minute
