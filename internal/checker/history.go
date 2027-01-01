@@ -21,6 +21,7 @@ const (
 	historyStopRetryDelay = 50 * time.Millisecond
 	maxUnsavedStretches   = 10_000
 	maxUnsavedRuns        = 1_000
+	minRunBeforeDeleting  = time.Hour
 
 	runningChecker = -1
 	notInFile      = math.MinInt64
@@ -80,10 +81,11 @@ type history struct {
 }
 
 type historyBatch struct {
-	epoch     epoch
-	closed    []stretch
-	open      []stretch
-	hasTotals bool
+	epoch      epoch
+	closed     []stretch
+	open       []stretch
+	hasTotals  bool
+	deletesOld bool
 }
 
 func newHistory() *history {
@@ -377,6 +379,7 @@ func (h *history) take() (historyBatch, bool) {
 		end = len(h.pending)
 	}
 	batch.hasTotals = batch.epoch != h.epoch || h.totals != nil
+	batch.deletesOld = batch.epoch == h.epoch && h.run.to-h.run.from >= minRunBeforeDeleting.Milliseconds()
 	batch.closed = h.pending[:end:end]
 	h.pending = slices.Clone(h.pending[end:])
 	h.writing = batch.closed

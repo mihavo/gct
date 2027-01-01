@@ -279,15 +279,15 @@ func periodsSince(spans []historySpan, from time.Time) (lines []string) {
 
 func TestOldHistoryIsDeleted(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
-		s.days = 2
+		s.timeout, s.days = time.Hour, 2
 		s.start(1, "a").report(OutcomeFail, "a")
 		s.at(10*time.Second).report(OutcomeFail, "a")
 		s.restart(10*day, 1, "a").report(OutcomeOK, "a")
-		s.at(10*day+5*time.Second).report(OutcomeOK, "a")
+		s.at(10*day+time.Hour).report(OutcomeOK, "a")
 		s.stop()
 		s.days = 90
-		s.at(10*day+6*time.Second).start(1, "a")
-		s.requireTimeline("with a longer time again", "a", "240h0m0s healthy", "240h0m5s not running", "240h0m6s now")
+		s.at(10*day+time.Hour+time.Second).start(1, "a")
+		s.requireTimeline("with a longer time again", "a", "240h0m0s healthy", "241h0m0s not running", "241h0m1s now")
 	})
 }
 

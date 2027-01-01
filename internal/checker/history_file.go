@@ -322,7 +322,7 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 	if len(batch.closed)+len(batch.open) == 0 {
 		return f.nothingLater, nil
 	}
-	nothingLater, replacedTo, repeat := f.nothingLater, f.replacedTo, f.repeat
+	nothingLater, replacedTo, repeat, keptFrom := f.nothingLater, f.replacedTo, f.repeat, f.keptFrom
 	ids := make(map[int]int64)
 	latest := batch.epoch.from
 	for _, stretches := range [][]stretch{batch.closed, batch.open} {
@@ -330,7 +330,9 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 			latest = max(latest, s.to)
 		}
 	}
-	keptFrom := startOfDay(latest) - f.retentionDays*millisecondsPerDay
+	if batch.deletesOld {
+		keptFrom = startOfDay(latest) - f.retentionDays*millisecondsPerDay
+	}
 
 	err := f.inTransaction(func() error {
 		if batch.epoch != f.epoch {

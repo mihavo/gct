@@ -48,6 +48,8 @@ Path of the file that holds the [history](#history-file). Default `./checker-his
 
 Whole number of days, 0 or more. Default `90`. How long the [history](/learn/checking#history) is kept. `0` means the default, and a negative number stops the checker at the start. Days are UTC days and are deleted as a whole, so nothing younger than this is deleted.
 
+The checker deletes old days only when it has been running for an hour without a stop, a sleep or a clock that was [set back by more than the limit](/learn/checking#history). So a machine that starts with a wrong clock and corrects it soon loses nothing. Until then the old days stay in the file, but [`GET /history`](#get-%2Fhistory) doesn't show them.
+
 ### `targets`
 
 List. At least one [target](/learn/checking) is required.
@@ -199,7 +201,7 @@ Returns the [history](/learn/checking#history) of every target in the config, in
 | --- | --- |
 | `now` | The checker's time when it answered. The history goes up to here. If the machine's clock was [set back a little](/learn/checking#history), it stays at the latest recorded time until the clock has caught up. |
 | `available` | `false` when the [file](#history-file) can't be used. Then only `now` is sent with it. |
-| `kept_from` | Start of the first day in this answer that [`history.retention_days`](#history-retention_days) still covers. The checker deletes what is older, so nothing is known about the days before. |
+| `kept_from` | Start of the first day in this answer that [`history.retention_days`](#history-retention_days) still covers. What is older isn't shown, and the checker deletes it from its file. |
 | `running` | When the checker was running. At all other times from `kept_from` on, it wasn't. |
 | `name` | Name of the target |
 | `complete_from` | From this time on, `outages` and `no_data` have everything. It is later than `kept_from` when a target has more than 1,000 of one of them. |
