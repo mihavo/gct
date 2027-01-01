@@ -125,17 +125,18 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 		t.Run(slow.String(), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				p, _, both := twoDisks(t, s)
-				both(func(scene *probeScene) { scene.fill(2*filled, "a") })
+				both(func(scene *probeScene) { scene.fill(5*filled, "a") })
 				saveAndDelete()
 				s.setOnConnection(diskIsFull)
-				var commits atomic.Int64
+				var commits, delay atomic.Int64
+				delay.Store(int64(slow))
 				s.onCommit(func() bool {
 					commits.Add(1)
-					time.Sleep(slow)
+					time.Sleep(time.Duration(delay.Load()))
 					return true
 				})
 				end := time.Duration(0)
-				both(func(scene *probeScene) { end = scene.burst(2*filled, 320, "a") })
+				both(func(scene *probeScene) { end = scene.burst(5*filled, 1200, "a") })
 				synctest.Wait()
 				if slow < historyReadTimeout {
 					if answer, body := s.ask("a", 0, time.Hour); !answer.Available {
@@ -152,12 +153,13 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 				if late := commits.Load() - before; late > 1 {
 					t.Fatalf("%d writes began after the stop", late)
 				}
+				delay.Store(0)
 				both(func(scene *probeScene) { scene.begin(end+time.Minute, "a") })
 				for _, name := range p.names {
 					kept, marks := p.everything(name, 0, time.Hour)
 					p.requireHonest("after the stop", name, kept, marks)
-					if len(kept) == 0 || kept[0].from == 0 {
-						t.Fatalf("kept of %q is %v, so this test shows nothing", name, kept)
+					if before == 0 || len(marks) == 0 || len(marks) == len(p.marks[name]) {
+						t.Fatalf("%d of %d target probes are left after %d writes, so this test shows nothing", len(marks), len(p.marks[name]), before)
 					}
 				}
 			})
