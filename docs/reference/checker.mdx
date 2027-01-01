@@ -123,9 +123,9 @@ Problems with the file never stop the checker, and never change the table or a t
 | The file is damaged, or isn't a history of the checker | The same. The checker leaves the file as it is. |
 | A later write fails, for example because the disk is full | The checker logs `storing the history failed` once and keeps trying. It holds up to 10,000 changes of health in memory. What doesn't fit has no data. The same goes for how often the machine slept: after 1,000 times, the oldest sleeps have no data too. |
 
-Single target probes never cost health. If a write with them fails, for example because the disk is full, the checker writes the health without them. If there is no room for that either, it deletes the oldest target probes to make some. It holds up to 50,000 target probes in memory and then drops the oldest. [`GET /history/probes`](#get-%2Fhistory%2Fprobes) doesn't list that time as kept.
+Single target probes never cost health. If a write with them fails, for example because the disk is full, the checker writes the health without them. If the disk is too full for that too, it deletes the oldest target probes to make room, without waiting for 24 hours or an hour of running. It holds up to 50,000 target probes in memory and then drops the oldest. [`GET /history/probes`](#get-%2Fhistory%2Fprobes) doesn't list that time as kept.
 
-For six targets probed every 2 seconds, the target probes of 24 hours take about 7 MB. The file doesn't get smaller when they are deleted, but the checker uses the space again.
+For six targets probed every 2 seconds, the target probes of 24 hours take about 7 MB. The file doesn't get smaller when they are deleted, but the checker uses the space again. For that, the disk needs some free space too, because every write needs a second file for a moment.
 
 A file from a checker that didn't keep target probes yet goes on with its history. The first write that has target probes changes its layout. From then on, an older checker can't use the file: it logs `opening the history failed`, leaves the file as it is and runs without a history.
 

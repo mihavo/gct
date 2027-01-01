@@ -25,6 +25,7 @@ const (
 	versionWithoutProbes = 1
 	historyBusyTimeout   = 500 * time.Millisecond
 	sqliteBusy           = 5
+	sqliteFull           = 13
 	millisecondsPerDay   = int64(24 * time.Hour / time.Millisecond)
 	maxRetentionDays     = 1_000_000
 )
@@ -315,8 +316,12 @@ func (f *historyFile) checkWritable() error {
 }
 
 func isBusy(err error) bool {
+	return failedWith(err, sqliteBusy)
+}
+
+func failedWith(err error, code int) bool {
 	failure, ok := errors.AsType[*sqlite.Error](err)
-	return ok && failure.Code()&0xff == sqliteBusy
+	return ok && failure.Code()&0xff == code
 }
 
 func (f *historyFile) close() {

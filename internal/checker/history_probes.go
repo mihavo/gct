@@ -3,6 +3,7 @@ package checker
 import (
 	"context"
 	"database/sql"
+	"runtime"
 	"slices"
 	"time"
 )
@@ -205,6 +206,11 @@ func (h *history) deleteOldProbes(file *historyFile) (bool, error) {
 		return false, nil
 	}
 	return file.deleteOldProbes(now)
+}
+
+func (h *history) answerRead(file *historyFile, request probesRequest) {
+	request.answer <- h.readProbes(file, request)
+	runtime.Gosched()
 }
 
 func (h *history) readProbes(file *historyFile, request probesRequest) probesAnswer {

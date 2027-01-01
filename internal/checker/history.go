@@ -642,7 +642,7 @@ func (h *history) keepSaving(settings config.HistoryConfig) {
 
 		select {
 		case request := <-h.reads:
-			request.answer <- h.readProbes(file, request)
+			h.answerRead(file, request)
 		default:
 		}
 		for waiting := true; waiting; {
@@ -661,7 +661,7 @@ func (h *history) keepSaving(settings config.HistoryConfig) {
 					retry = time.After(historyRetryInterval)
 				}
 			case request := <-h.reads:
-				request.answer <- h.readProbes(file, request)
+				h.answerRead(file, request)
 				select {
 				case <-h.wake:
 					waiting = false
@@ -693,8 +693,10 @@ func (h *history) save(file *historyFile) (stored bool, err error) {
 				h.putBack(batch)
 				continue
 			}
-			batch.freesSpace = true
-			nothingLater, err = file.save(batch)
+			if failedWith(err, sqliteFull) {
+				batch.freesSpace = true
+				nothingLater, err = file.save(batch)
+			}
 		}
 		if err != nil {
 			h.putBack(batch)
