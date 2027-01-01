@@ -113,6 +113,12 @@ export function squareButtons() {
   )
 }
 
+export function fullSquares() {
+  return squareButtons()
+    .filter(({ className }) => !/\bopacity-/.test(className))
+    .map((button) => readSquare(button).name)
+}
+
 function readSquare({ title }: HTMLButtonElement) {
   expect(title).toMatch(squareTitle)
   const [, name, health] = squareTitle.exec(title)!
@@ -174,6 +180,7 @@ function readToolbar(summary: string, rows: PageRow[]) {
     ({ name }) => hasText(name, searched)
   )
   expect(rows.map(say).toSorted()).toEqual(shown.map(say).toSorted())
+  expect(fullSquares()).toEqual(shown.map(({ name }) => name))
   expectHeaderToFit(summary, counts)
   return { filter, searched, counts, squares }
 }

@@ -4,11 +4,11 @@ import { followLink, openDashboardAt, openPage } from "./dashboard"
 import {
   expectCurrent,
   expectOld,
+  fullSquares,
   readPage,
   reply,
   searchField,
   setTimeZone,
-  squareButtons,
 } from "./reading"
 import {
   clickWithMouse,
@@ -28,12 +28,6 @@ beforeEach(() => setTimeZone("UTC"))
 
 function searchFor(text: string) {
   fireEvent.change(searchField()!, { target: { value: text } })
-}
-
-function fullSquares() {
-  return squareButtons()
-    .filter(({ className }) => !className.includes("opacity"))
-    .map(({ title }) => title.split(",")[0])
 }
 
 describe("the search", () => {
