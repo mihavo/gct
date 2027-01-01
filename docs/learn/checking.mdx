@@ -64,7 +64,7 @@ These are many more entries than changes of health, so the checker keeps them fo
 
 The first known health after a start, a sleep or a time without data counts as a change too.
 
-Like old days, target probes are deleted only when the checker has been running for an hour without a stop, a sleep or a clock that was set back by more than the limit. Deleting or losing them never changes health, outages or the time a target was healthy.
+Like old days, target probes are deleted only when the checker has been running for an hour without a stop, a sleep or a clock that was set back by more than the limit. Only a full disk can cost the oldest ones earlier, when a change of health doesn't fit any more. Deleting or losing them never changes health, outages or the time a target was healthy.
 
 ## Health in the gate
 

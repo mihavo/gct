@@ -145,28 +145,58 @@ func (f *historyFile) oldestProbes(id int64) (sql.NullInt64, error) {
 	return at, err
 }
 
-func (f *historyFile) removeOldestProbes() error {
-	ids, err := f.targetIDs()
-	if err != nil {
-		return err
+func (f *historyFile) firstProbe(id int64) (sql.NullInt64, error) {
+	var at sql.NullInt64
+	err := f.conn.QueryRowContext(context.Background(), "SELECT MIN(at) FROM probes WHERE target = ?", id).Scan(&at)
+	return at, err
+}
+
+func (f *historyFile) removeOldestProbes() (removed bool, err error) {
+	if !f.hasProbes() {
+		return false, nil
 	}
-	var id, from int64
-	from = math.MaxInt64
-	for _, other := range ids {
-		oldest, err := f.oldestProbes(other)
+	err = f.inTransaction(func() error {
+		ids, err := f.targetIDs()
 		if err != nil {
 			return err
 		}
-		if oldest.Valid && oldest.Int64 < from {
-			id, from = other, oldest.Int64
+		first := make(map[int64]int64)
+		for _, id := range ids {
+			at, err := f.firstProbe(id)
+			if err != nil {
+				return err
+			}
+			if at.Valid {
+				first[id] = at.Int64
+			}
 		}
-	}
-	if from == math.MaxInt64 {
+		for room := freedForHealth; room > 0 && len(first) > 0; room -= costOfADeletionStep {
+			var oldest int64
+			at := int64(math.MaxInt64)
+			for id, other := range first {
+				if other < at {
+					oldest, at = id, other
+				}
+			}
+			from, err := f.oldestProbes(oldest)
+			if err != nil {
+				return err
+			}
+			if _, err := f.removeSome(oldest, span{from: from.Int64, to: startOf(at, probeBlock) + probeBlock}, &room); err != nil {
+				return err
+			}
+			removed = true
+			next, err := f.firstProbe(oldest)
+			if err != nil {
+				return err
+			}
+			if first[oldest] = next.Int64; !next.Valid {
+				delete(first, oldest)
+			}
+		}
 		return nil
-	}
-	room := freedForHealth
-	_, err = f.removeSome(id, span{from: from, to: math.MaxInt64}, &room)
-	return err
+	})
+	return removed && err == nil, err
 }
 
 func (f *historyFile) thinAgainFrom(from int64) {

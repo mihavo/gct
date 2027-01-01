@@ -53,10 +53,14 @@ func (c *Checker) handleHistoryProbes(w http.ResponseWriter, r *http.Request) {
 		appjson.Write(w, http.StatusOK, unavailableHistoryResponse{Now: moment(c.now().UnixMilli())})
 		return
 	}
+	var kept []span
+	for _, s := range answer.kept {
+		kept = appendSpan(kept, s.within(span{from: s.from, to: to.UnixMilli()}))
+	}
 	response := probesResponse{
 		Now:       moment(answer.now),
 		Available: true,
-		Kept:      periods(answer.kept),
+		Kept:      periods(kept),
 		Probes:    make([]probeResponse, 0, len(answer.probes)),
 	}
 	for _, p := range answer.probes {

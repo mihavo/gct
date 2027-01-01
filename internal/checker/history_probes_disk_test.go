@@ -277,3 +277,84 @@ func TestTargetProbesThatAreStoredADayLateAreDeletedToo(t *testing.T) {
 		p.requireOldOnesDeleted("with room again")
 	})
 }
+
+func TestHealthIsStoredOnAFullDiskWhateverIsOldest(t *testing.T) {
+	for name, test := range map[string]struct {
+		removedTarget bool
+		each          bool
+	}{
+		"changes one by one":                            {each: true},
+		"a removed target has the oldest target probes": {removedTarget: true, each: true},
+		"many changes wait for the same write":          {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inBubble(t, func(t *testing.T, s *historyScene) {
+				const changes = 1200
+				p := recordProbes(s)
+				p.watchConnection()
+				if test.removedTarget {
+					p.begin(0, "removed", "a")
+					for i := range 10 {
+						p.result(time.Duration(i)*time.Second, OutcomeOK, "removed", "a")
+					}
+					s.stop()
+				}
+				p.begin(time.Minute, "a")
+				p.runUntil(time.Hour, time.Second, "a")
+				saveAndDelete()
+				s.setOnConnection(diskIsFull)
+				for i := range changes {
+					p.result(time.Hour+time.Duration(i+1)*time.Second, []Outcome{OutcomeFail, OutcomeOK}[i%2], "a")
+					if test.each {
+						synctest.Wait()
+					}
+				}
+				for range 3 {
+					saveAndDelete()
+				}
+				_, stored := p.everything("a", 0, time.Hour)
+				s.crash().start(1, "a")
+				if got := len(s.read().target(t, "a").Outages); got != changes/2 {
+					t.Fatalf("%d of %d outages are stored, and %d target probes of the first hour are kept", got, changes/2, len(stored))
+				}
+				if len(stored) == 0 {
+					t.Fatal("every target probe of the first hour was deleted, more than health needed")
+				}
+				kept, marks := p.everything("a", 0, 2*time.Hour)
+				p.requireHonest("after a crash", "a", kept, marks)
+			})
+		})
+	}
+}
+
+func TestACrashWhileRoomIsMadeForHealthLeavesKeptHonest(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		p := recordProbes(s)
+		p.watchConnection()
+		p.begin(0, "a", "b")
+		p.result(0, OutcomeOK, "a", "b")
+		p.runUntil(time.Hour, 2*time.Second, "a", "b")
+		saveAndDelete()
+		s.setOnConnection(diskIsFull)
+		var allowed atomic.Int64
+		s.onCommit(func() bool { return allowed.Add(-1) >= 0 })
+		for i := range 1200 {
+			p.result(time.Hour+time.Duration(i+1)*time.Second, []Outcome{OutcomeFail, OutcomeOK}[i%2], "a")
+		}
+		synctest.Wait()
+		allowed.Store(3)
+		saveAndDelete()
+		if allowed.Load() >= 0 {
+			t.Fatal("no deletion was cut off, so this test shows nothing")
+		}
+		s.crash()
+		p.begin(2*time.Hour, "a", "b")
+		for _, name := range p.names {
+			kept, marks := p.everything(name, 0, time.Hour)
+			p.requireHonest("after a crash", name, kept, marks)
+			if len(marks) == 0 || len(marks) >= 1800 {
+				t.Fatalf("%d target probes of %q are left, want a part of them", len(marks), name)
+			}
+		}
+	})
+}

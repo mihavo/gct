@@ -367,11 +367,6 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 	}
 
 	err := f.inTransaction(func() error {
-		if batch.freesSpace && f.hasProbes() {
-			if err := f.removeOldestProbes(); err != nil {
-				return err
-			}
-		}
 		if len(batch.probes) > 0 && !f.hasProbes() {
 			version = historyVersion
 			if err := f.run(probesSchema + fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
@@ -383,7 +378,7 @@ func (f *historyFile) save(batch historyBatch) (bool, error) {
 		}
 		if batch.epoch != f.epoch {
 			var err error
-			if nothingLater, err = f.hasNothingAfter(batch.epoch.from); err != nil {
+			if nothingLater, err = f.hasNothingAfter(batch.epoch); err != nil {
 				return err
 			}
 			replacedTo, repeat = batch.epoch.from, 0
@@ -445,8 +440,17 @@ func (f *historyFile) latest() (sql.NullInt64, error) {
 	return at, err
 }
 
-func (f *historyFile) hasNothingAfter(at int64) (bool, error) {
-	later, err := number(f.conn, "SELECT EXISTS (SELECT 1 FROM runs WHERE ended > ?)", at)
+func (f *historyFile) hasNothingAfter(current epoch) (bool, error) {
+	from := current.from
+	if current.continues {
+		from++
+	}
+	query := `SELECT EXISTS (SELECT 1 FROM runs WHERE ended > :epoch)
+		OR EXISTS (SELECT 1 FROM targets WHERE EXISTS (SELECT 1 FROM stretches WHERE target = targets.id AND started >= :from))`
+	if f.hasProbes() {
+		query += " OR EXISTS (SELECT 1 FROM targets WHERE EXISTS (SELECT 1 FROM probes WHERE target = targets.id AND at >= :from))"
+	}
+	later, err := number(f.conn, query, sql.Named("epoch", current.from), sql.Named("from", from))
 	return later == 0, err
 }
 

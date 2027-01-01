@@ -240,3 +240,11 @@ func TestKeptTellsAWatchedTimeFromAnUnwatchedOne(t *testing.T) {
 		}
 	})
 }
+
+func TestKeptEndsAtTheAskedEnd(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a").report(OutcomeOK, "a")
+		s.at(10 * time.Second)
+		s.ask("a", 0, 5*time.Second+time.Nanosecond)
+	})
+}

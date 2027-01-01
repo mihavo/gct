@@ -92,7 +92,6 @@ type historyBatch struct {
 	probes     []probePart
 	hasTotals  bool
 	deletesOld bool
-	freesSpace bool
 }
 
 func newHistory() *history {
@@ -546,7 +545,7 @@ func (h *history) continueAfter(latest int64) {
 	for _, log := range h.logs {
 		if continues(log.epoch) {
 			log.epoch = epoch{number: first, from: latest, continues: true}
-			log.from, log.to = max(log.from, latest), max(log.to, latest)
+			log.from, log.to = max(log.from, latest+1), max(log.to, latest+1)
 			for i := range log.probes {
 				log.probes[i].at = max(log.probes[i].at, latest)
 			}
@@ -568,7 +567,7 @@ func (h *history) load(file *historyFile) error {
 	if err != nil {
 		return err
 	}
-	nothingLater, err := file.hasNothingAfter(current.from)
+	nothingLater, err := file.hasNothingAfter(current)
 	if err != nil {
 		return err
 	}
@@ -694,8 +693,11 @@ func (h *history) save(file *historyFile) (stored bool, err error) {
 				continue
 			}
 			if failedWith(err, sqliteFull) {
-				batch.freesSpace = true
-				nothingLater, err = file.save(batch)
+				h.putBack(batch)
+				if !h.makeRoomForHealth(file) {
+					return false, err
+				}
+				continue
 			}
 		}
 		if err != nil {
@@ -707,6 +709,21 @@ func (h *history) save(file *historyFile) (stored bool, err error) {
 			return true, probesErr
 		}
 	}
+}
+
+func (h *history) makeRoomForHealth(file *historyFile) bool {
+	if stopped, stoppedAt := h.isStopped(); stopped && time.Since(stoppedAt) >= historyStopTimeout {
+		return false
+	}
+	if removed, err := file.removeOldestProbes(); err != nil || !removed {
+		return false
+	}
+	select {
+	case request := <-h.reads:
+		h.answerRead(file, request)
+	default:
+	}
+	return true
 }
 
 func (h *history) reportSave(err error) {

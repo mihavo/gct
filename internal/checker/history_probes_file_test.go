@@ -304,3 +304,63 @@ func TestTargetProbesOfTooManySleepsAreNotKept(t *testing.T) {
 		}
 	})
 }
+
+func TestReplacedTargetProbesAreGoneAfterARestart(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a")
+		for at := time.Duration(0); at <= time.Minute; at += 2 * time.Second {
+			s.at(at).report(OutcomeFail, "a")
+		}
+		saveAndDelete()
+		for _, at := range []time.Duration{40 * time.Second, 50 * time.Second, time.Minute - time.Millisecond} {
+			s.at(at).report(OutcomeOK, "a")
+		}
+		saveAndDelete()
+		s.restart(time.Minute-time.Millisecond, 1, "a")
+		s.at(70*time.Second).report(OutcomeOK, "a")
+		saveAndDelete()
+		_, marks := s.everything("a", 50*time.Second, time.Hour)
+		requireMarks(t, "after a restart", marks, []probeMark{
+			{50 * time.Second, "OK 0"}, {time.Minute - time.Millisecond, "OK 0"}, {70 * time.Second, "OK 0"},
+		})
+	})
+}
+
+func TestReplacedHealthIsGoneAfterARestart(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a", "b")
+		for at := time.Duration(0); at < time.Minute; at += 10 * time.Second {
+			s.at(at).report(OutcomeOK, "a", "b")
+		}
+		s.at(time.Minute).report(OutcomeFail, "a")
+		saveAndDelete()
+		for _, at := range []time.Duration{40 * time.Second, 50 * time.Second, time.Minute - time.Millisecond} {
+			s.at(at).report(OutcomeOK, "b")
+		}
+		saveAndDelete()
+		s.restart(time.Minute-time.Millisecond, 1, "a", "b")
+		s.at(70*time.Second).report(OutcomeOK, "b")
+		saveAndDelete()
+		s.restart(71*time.Second, 1, "a", "b")
+		if outages := s.read().target(t, "a").Outages; len(outages) != 0 {
+			t.Fatalf("a replaced outage is back: %s", describeAll(outages))
+		}
+	})
+}
+
+func TestKeptHasNoLostMomentAfterACrashWhileWaiting(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.start(1, "a").report(OutcomeOK, "a")
+		s.at(20*time.Second).report(OutcomeOK, "a")
+		saveAndDelete()
+		s.at(10*time.Second).report(OutcomeOK, "a")
+		s.at(12*time.Second).report(OutcomeOK, "a")
+		_, before := s.everything("a", 20*time.Second, time.Hour)
+		s.crash().at(15*time.Second).start(1, "a")
+		s.at(30 * time.Second)
+		kept, after := s.everything("a", 20*time.Second, time.Hour)
+		if len(after) != len(before) && len(kept) > 0 && kept[0].from == 20*time.Second {
+			t.Fatalf("kept is %v, but only %d of the %d target probes at 20 s are there", kept, len(after), len(before))
+		}
+	})
+}
