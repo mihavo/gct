@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"database/sql"
 	"os"
 	"slices"
 	"sync/atomic"
@@ -224,7 +225,7 @@ func TestTheOldestBlockGoesForEveryTarget(t *testing.T) {
 		p.watchConnection()
 		names := []string{"a", "b", "silent", "late"}
 		p.begin(0, names...)
-		for at := time.Duration(0); at < 40*time.Minute; at += 3 * time.Second {
+		for at := 5 * time.Second; at < 40*time.Minute; at += 3 * time.Second {
 			p.result(at, OutcomeOK, "a", "b")
 			if at >= 25*time.Minute {
 				p.result(at, OutcomeOK, "late")
@@ -324,6 +325,41 @@ func TestReplacedHealthWithoutTargetProbesIsGoneAfterARestart(t *testing.T) {
 		s.restart(71*time.Second, 1, "a", "b")
 		if outages := s.read().target(t, "a").Outages; len(outages) != 0 {
 			t.Fatalf("a replaced outage is back: %s", describeAll(outages))
+		}
+	})
+}
+
+func TestOldHealthIsReplacedWhenItsTargetProbesAreGone(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		p, q := recordProbes(s), recordProbes(newHistoryScene(t))
+		for _, scene := range []*probeScene{p, q} {
+			scene.settle = synctest.Wait
+			scene.fill(time.Hour, "a")
+			saveAndDelete()
+			scene.stop()
+		}
+		db, err := sql.Open("sqlite", p.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("DELETE FROM probes; DELETE FROM kept"); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		for _, scene := range []*probeScene{p, q} {
+			scene.at(30*time.Minute).start(1, "a")
+			scene.at(30*time.Minute+time.Second).report(OutcomeFail, "a")
+			scene.at(30*time.Minute+2*time.Second).report(OutcomeFail, "a")
+			saveAndDelete()
+			scene.restart(30*time.Minute+3*time.Second, 1, "a")
+		}
+		requireSameHistory(t, "after the clock was set back", p, q)
+		for _, day := range p.read().target(t, "a").Days {
+			if day.HealthyMS != nil && *day.HealthyMS > (30 * time.Minute).Milliseconds() {
+				t.Fatalf("%d ms are healthy, but only 30 minutes were", *day.HealthyMS)
+			}
 		}
 	})
 }
