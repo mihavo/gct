@@ -17,20 +17,28 @@ type probeModel struct {
 	unsure []time.Duration
 }
 
-func (m *probeModel) withUnsure(spans []timeSpan) (joined []timeSpan) {
-	all := slices.Clone(spans)
-	for _, at := range m.unsure {
-		all = append(all, timeSpan{at, at + time.Millisecond})
+func (m *probeModel) explains(kept, running []timeSpan) bool {
+	claims := func(at timeSpan) bool {
+		return slices.ContainsFunc(running, func(run timeSpan) bool { return at.from >= run.from && at.to <= run.to })
 	}
-	slices.SortFunc(all, func(a, b timeSpan) int { return int(a.from - b.from) })
-	for _, span := range all {
-		if n := len(joined); n > 0 && span.from <= joined[n-1].to {
-			joined[n-1].to = max(joined[n-1].to, span.to)
-			continue
+	for _, span := range kept {
+		if span.from >= span.to || !claims(span) {
+			return false
 		}
-		joined = append(joined, span)
 	}
-	return joined
+	for _, run := range running {
+		at := run.from
+		for _, span := range append(slices.Clone(kept), timeSpan{run.to, run.to}) {
+			if span.to < at || span.from > run.to {
+				continue
+			}
+			if missing := span.from - at; missing > time.Millisecond || missing > 0 && !slices.Contains(m.unsure, at) {
+				return false
+			}
+			at = max(at, span.to)
+		}
+	}
+	return true
 }
 
 func marksFrom(marks []probeMark, from, to time.Duration) (inside []probeMark) {
@@ -61,18 +69,6 @@ func (m *probeModel) move(to time.Duration, restarted bool, names []string) {
 	}
 }
 
-func (m *probeModel) isBesideAnOldOne(clock time.Duration) bool {
-	for name, marks := range m.behind {
-		if clock > m.now && len(marksFrom(marks, clock, clock+2*time.Millisecond)) > 0 {
-			return true
-		}
-		if clock < m.now && len(marksFrom(m.marks[name], clock+time.Millisecond, clock+2*time.Millisecond)) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 func TestTargetProbesMatchASimpleModelInRandomRuns(t *testing.T) {
 	answers, refused := 0, 0
 	for seed := range uint64(2) {
@@ -93,6 +89,7 @@ func TestTargetProbesMatchASimpleModelInRandomRuns(t *testing.T) {
 func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 	random := rand.New(rand.NewPCG(seed, 153))
 	names := []string{"a", "b"}
+	grid := []time.Duration{time.Millisecond, time.Second}[seed%2]
 	m := &probeModel{marks: map[string][]probeMark{}, behind: map[string][]probeMark{}}
 	failed := map[string]int{}
 	var steps []string
@@ -117,16 +114,13 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 			if !slices.Equal(marks, m.marks[name]) {
 				s.t.Fatalf("after\n  %s\nthe target probes of %q are\n%v\nwant\n%v", strings.Join(steps, "\n  "), name, marks, m.marks[name])
 			}
-			if !slices.Equal(m.withUnsure(kept), m.withUnsure(running)) {
+			if !m.explains(kept, running) {
 				s.t.Fatalf("after\n  %s\nkept of %q is\n%v\nbut the checker was running\n%v", strings.Join(steps, "\n  "), name, kept, running)
 			}
 		}
 	}
 	restart := func(how string, at time.Duration) {
 		clock = max(at, 0)
-		for m.isBesideAnOldOne(clock) {
-			clock += time.Millisecond
-		}
 		if clock <= m.now && clock >= m.now-historyLimit {
 			m.unsure = append(m.unsure, m.now)
 		}
@@ -151,16 +145,16 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 			steps = append(steps, "unlock")
 		case step == 6 && unlock == nil:
 			s.stop()
-			restart("stop", m.now+time.Duration(random.IntN(30_000)-15_000)*time.Millisecond)
+			restart("stop", m.now+(time.Duration(random.IntN(30_000)-15_000)*time.Millisecond).Truncate(grid))
 		case step == 7 && unlock == nil:
 			saveAndDelete()
 			s.crash()
-			restart("crash after a save", m.now+time.Duration(random.IntN(30_000)+1)*time.Millisecond)
+			restart("crash after a save", m.now+max(grid, (time.Duration(random.IntN(30_000))*time.Millisecond).Truncate(grid)))
 		case step == 8 && unlock == nil:
 			s.stop()
 			restart("stop", m.now)
 		default:
-			clock += time.Duration(random.IntN(3000)) * time.Millisecond
+			clock += (time.Duration(random.IntN(4000)) * time.Millisecond).Truncate(grid)
 			switch random.IntN(12) {
 			case 0:
 				clock = m.now + historyLimit
@@ -176,9 +170,6 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 				clock = m.now + time.Duration(random.IntN(60))*time.Second
 			}
 			clock = max(clock, 0)
-			for m.isBesideAnOldOne(clock) {
-				clock += time.Millisecond
-			}
 			s.at(clock)
 			m.move(clock, false, names)
 			for range random.IntN(3) {
@@ -220,7 +211,29 @@ func loseTargetProbes(s *historyScene, seed uint64) int {
 	p.begin(0, names...)
 	unlock := func() {}
 	locked := false
-	at := time.Duration(0)
+	at, recorded, lost := time.Duration(0), time.Duration(0), 0
+	check := func(when string) {
+		s.t.Helper()
+		for _, name := range names {
+			kept, marks := p.everything(name, 0, time.Hour)
+			p.requireHonest(when, name, kept, marks)
+		}
+	}
+	restart := func() {
+		locked = false
+		at = max(recorded+time.Duration(random.IntN(32_000)-12_000)*time.Millisecond, 0)
+		for slices.ContainsFunc(names, func(name string) bool { return len(marksFrom(p.marks[name], at, at+time.Millisecond)) > 0 }) {
+			at += time.Millisecond
+		}
+		p.begin(at, names...)
+		answer, _ := s.ask("a", 0, time.Hour)
+		recorded = answer.Now.Sub(s.clock.base)
+		for _, name := range names {
+			before := len(p.marks[name])
+			p.marks[name] = marksFrom(p.marks[name], 0, recorded+time.Millisecond)
+			lost += before - len(p.marks[name])
+		}
+	}
 	for range 90 {
 		switch step := random.IntN(20); {
 		case step == 0 && !locked:
@@ -232,36 +245,37 @@ func loseTargetProbes(s *historyScene, seed uint64) int {
 			time.Sleep(time.Duration(random.IntN(3)) * time.Second)
 		case step == 2:
 			s.crash()
-			locked = false
-			at += time.Duration(random.IntN(20_000)+1) * time.Millisecond
-			p.begin(at, names...)
+			restart()
 		case step == 3:
 			s.stop()
 			time.Sleep(time.Second)
 			unlock()
-			locked = false
-			at += time.Duration(random.IntN(20_000)+1) * time.Millisecond
-			p.begin(at, names...)
+			restart()
 		case step < 7:
 			time.Sleep(time.Duration(random.IntN(12_000)) * time.Millisecond)
 		default:
 			at += time.Duration(random.IntN(4)) * 700 * time.Millisecond
-			if random.IntN(15) == 0 {
+			switch random.IntN(15) {
+			case 0:
 				at += historyLimit
+			case 1:
+				at = max(at-time.Duration(random.IntN(6_000))*time.Millisecond, recorded-historyLimit, 0)
 			}
-			p.result(at, []Outcome{OutcomeOK, OutcomeOK, OutcomeFail}[random.IntN(3)], names[random.IntN(2)])
+			recorded = max(recorded, at)
+			p.at(at)
+			for range 1 + random.IntN(2) {
+				name := names[random.IntN(2)]
+				s.report(OutcomeOK, name)
+				p.marks[name] = append(p.marks[name], probeMark{recorded, "OK 0"})
+			}
 		}
 		if random.IntN(3) == 0 {
-			for _, name := range names {
-				kept, marks := p.everything(name, 0, time.Hour)
-				p.requireHonest("in the middle", name, kept, marks)
-			}
+			check("in the middle")
 		}
 	}
-	lost := 0
+	check("at the end")
 	for _, name := range names {
-		kept, marks := p.everything(name, 0, time.Hour)
-		p.requireHonest("at the end", name, kept, marks)
+		_, marks := p.everything(name, 0, time.Hour)
 		lost += len(p.marks[name]) - len(marks)
 	}
 	return lost
