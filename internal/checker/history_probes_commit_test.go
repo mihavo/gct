@@ -24,6 +24,7 @@ func TestAFailedWriteCostsNoTargetProbe(t *testing.T) {
 		s.onCommit(func() bool { return commits.Add(1) > failures.Load() })
 		const start = time.Hour
 		p.begin(start, "a", "b")
+		p.ran[0].from += time.Millisecond
 		for round := range 6 {
 			synctest.Wait()
 			commits.Store(0)

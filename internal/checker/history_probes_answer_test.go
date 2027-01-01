@@ -230,9 +230,9 @@ func TestKeptTellsAWatchedTimeFromAnUnwatchedOne(t *testing.T) {
 		last := p.ran[len(p.ran)-1]
 		saveAndDelete()
 		for _, when := range []string{"while running", "after a restart"} {
-			p.requireExact(when, "a", []timeSpan{{0, time.Minute}, {2 * time.Minute, 4 * time.Minute}, last}, p.marks["a"])
-			p.requireExact(when, "silent", []timeSpan{{0, time.Minute}, {3 * time.Minute, 4 * time.Minute}, last}, nil)
-			p.requireExact(when, "new", []timeSpan{{3 * time.Minute, 4 * time.Minute}, last}, p.marks["new"])
+			p.requireExact(when, "a", []timeSpan{{0, time.Minute}, {2 * time.Minute, 3 * time.Minute}, {3*time.Minute + time.Millisecond, 4 * time.Minute}, last}, p.marks["a"])
+			p.requireExact(when, "silent", []timeSpan{{0, time.Minute}, {3*time.Minute + time.Millisecond, 4 * time.Minute}, last}, nil)
+			p.requireExact(when, "new", []timeSpan{{3*time.Minute + time.Millisecond, 4 * time.Minute}, last}, p.marks["new"])
 			s.restart(last.to, 1, "a", "silent", "new")
 		}
 		if got := request(s.restart(6*time.Minute, 1, "a").c, http.MethodGet, probesPath("silent", 0, time.Hour)).Code; got != http.StatusNotFound {

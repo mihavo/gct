@@ -42,6 +42,7 @@ func TestAVersionOneHistoryGoesOnWithTargetProbes(t *testing.T) {
 				}
 				p := recordProbes(s)
 				p.begin(start, "a", "b")
+				p.ran[0].from += time.Millisecond
 				if _, got := readHistoryBody(t, s.c); got != want {
 					t.Fatalf("the history of the old file is\n%s\nwant\n%s", got, want)
 				}

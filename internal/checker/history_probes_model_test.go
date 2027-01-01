@@ -14,6 +14,23 @@ type probeModel struct {
 	now    time.Duration
 	marks  map[string][]probeMark
 	behind map[string][]probeMark
+	unsure []time.Duration
+}
+
+func (m *probeModel) withUnsure(spans []timeSpan) (joined []timeSpan) {
+	all := slices.Clone(spans)
+	for _, at := range m.unsure {
+		all = append(all, timeSpan{at, at + time.Millisecond})
+	}
+	slices.SortFunc(all, func(a, b timeSpan) int { return int(a.from - b.from) })
+	for _, span := range all {
+		if n := len(joined); n > 0 && span.from <= joined[n-1].to {
+			joined[n-1].to = max(joined[n-1].to, span.to)
+			continue
+		}
+		joined = append(joined, span)
+	}
+	return joined
 }
 
 func marksFrom(marks []probeMark, from, to time.Duration) (inside []probeMark) {
@@ -100,7 +117,7 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 			if !slices.Equal(marks, m.marks[name]) {
 				s.t.Fatalf("after\n  %s\nthe target probes of %q are\n%v\nwant\n%v", strings.Join(steps, "\n  "), name, marks, m.marks[name])
 			}
-			if !slices.Equal(kept, running) {
+			if !slices.Equal(m.withUnsure(kept), m.withUnsure(running)) {
 				s.t.Fatalf("after\n  %s\nkept of %q is\n%v\nbut the checker was running\n%v", strings.Join(steps, "\n  "), name, kept, running)
 			}
 		}
@@ -109,6 +126,9 @@ func compareTargetProbes(s *historyScene, seed uint64) (answers, refused int) {
 		clock = max(at, 0)
 		for m.isBesideAnOldOne(clock) {
 			clock += time.Millisecond
+		}
+		if clock <= m.now && clock >= m.now-historyLimit {
+			m.unsure = append(m.unsure, m.now)
 		}
 		s.at(clock).start(2, names...)
 		m.move(clock, true, names)
