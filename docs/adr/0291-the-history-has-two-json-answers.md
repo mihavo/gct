@@ -1,6 +1,6 @@
 # ADR-0291: The history has two JSON answers, one for all targets and one for single probes
 
-- Status: Accepted, amended by [ADR-0295](0295-the-history-answer-says-from-when-on-history-is-kept.md) (the answer has `kept_from`)
+- Status: Accepted, amended by [ADR-0295](0295-the-history-answer-says-from-when-on-history-is-kept.md) (the answer has `kept_from`), and by [ADR-0301](0301-the-end-of-a-period-of-target-probes-isnt-part-of-it.md) (the end of a period, and which error wins)
 - Date: 2026-12-30
 - Component: checker, dashboard
 - Related: [ADR-0130](0130-the-checker-health-endpoint-has-no-auth.md), [ADR-0151](0151-the-checker-serves-the-latest-probe-results-on-their-own-endpoint.md), [ADR-0152](0152-the-targets-answer-has-result-names-and-no-error-texts.md), [ADR-0175](0175-the-targets-answer-extends-the-shape-of-the-health-answer.md), [ADR-0283](0283-single-probes-are-kept-for-24-hours-and-longer-around-a-change-of-health.md), [ADR-0284](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md), [ADR-0285](0285-the-page-works-out-uptime-bars-and-incidents.md), [ADR-0286](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md)

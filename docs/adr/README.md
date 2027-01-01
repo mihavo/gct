@@ -223,7 +223,7 @@ The health checker: workers, scheduling, results and output.
 | 0277 | [The checker saves the time of the latest results every ten seconds](0277-the-checker-saves-the-time-of-the-latest-results-every-ten-seconds.md) | Accepted (amended) | 2026-12-30 |
 | 0281 | [The History view zooms from 90 days to single probes](0281-the-history-view-zooms-from-90-days-to-single-probes.md) | Accepted | 2026-12-30 |
 | 0282 | [The History view lists outages with their result, grouped into incidents](0282-the-history-view-lists-outages-with-their-result-grouped-into-incidents.md) | Accepted | 2026-12-30 |
-| 0283 | [Single probes are kept for 24 hours, and longer around a change of health](0283-single-probes-are-kept-for-24-hours-and-longer-around-a-change-of-health.md) | Accepted | 2026-12-30 |
+| 0283 | [Single probes are kept for 24 hours, and longer around a change of health](0283-single-probes-are-kept-for-24-hours-and-longer-around-a-change-of-health.md) | Accepted (amended) | 2026-12-30 |
 | 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted (amended) | 2026-12-30 |
 | 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
 | 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted (amended) | 2026-12-30 |
@@ -231,7 +231,10 @@ The health checker: workers, scheduling, results and output.
 | 0294 | [A clock that is set back a little makes the history wait](0294-a-clock-that-is-set-back-a-little-makes-the-history-wait.md) | Accepted | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
-| 0298 | [Old history is deleted only after an hour of undisturbed running](0298-old-history-is-deleted-only-after-an-hour-of-undisturbed-running.md) | Accepted | 2027-01-01 |
+| 0298 | [Old history is deleted only after an hour of undisturbed running](0298-old-history-is-deleted-only-after-an-hour-of-undisturbed-running.md) | Accepted (amended) | 2027-01-01 |
+| 0299 | [On a full disk, stored target probes make room for health](0299-on-a-full-disk-stored-target-probes-make-room-for-health.md) | Accepted | 2027-01-01 |
+| 0300 | [The first known health counts as a change when target probes are kept](0300-the-first-known-health-counts-as-a-change-when-target-probes-are-kept.md) | Accepted | 2027-01-01 |
+| 0301 | [The end of a period of target probes isn't part of it](0301-the-end-of-a-period-of-target-probes-isnt-part-of-it.md) | Accepted | 2027-01-01 |
 
 ## tailer
 

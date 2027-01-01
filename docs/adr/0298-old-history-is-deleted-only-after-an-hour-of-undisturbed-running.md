@@ -1,6 +1,6 @@
 # ADR-0298: Old history is deleted only after an hour of undisturbed running
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0299](0299-on-a-full-disk-stored-target-probes-make-room-for-health.md) (target probes on a full disk)
 - Date: 2027-01-01
 - Component: checker
 - Related: [ADR-0284](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md), [ADR-0294](0294-a-clock-that-is-set-back-a-little-makes-the-history-wait.md), [ADR-0295](0295-the-history-answer-says-from-when-on-history-is-kept.md)
