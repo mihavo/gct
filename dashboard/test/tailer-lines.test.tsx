@@ -311,7 +311,10 @@ describe("the list", () => {
     let available = 220
     const isHidden = () => element.closest("[style*='display: none']") !== null
     const height = () =>
-      isHidden() ? 0 : available - (readState().alerts.length ? bannerHeight : 0)
+      isHidden()
+        ? 0
+        : available -
+          (document.querySelector("[role=alert]") ? bannerHeight : 0)
     const end = () => Math.max(0, element.scrollHeight - element.clientHeight)
     Object.defineProperties(element, {
       clientHeight: { get: height },
@@ -420,7 +423,7 @@ describe("the list", () => {
 
     element.scrollTop = 300
     await say(streams[0], manyLines(2021, 2030))
-    expect(rows()).toEqual(numbers(31, 2030))
+    expect(rows()).toEqual(numbers(21, 2020))
     expect(element.scrollTop).toBe(300)
   })
 

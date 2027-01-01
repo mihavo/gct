@@ -21,7 +21,7 @@ import { formatAge, formatDateAndTime, formatTime, useNow } from "@/times"
 import { useAnswers } from "@/useAnswers"
 import { useSelection } from "@/useSelection"
 
-export function GatePage({ opened }: PageProps) {
+export function GatePage({ opened, setUp }: PageProps) {
   const state = pageState(useAnswers(fetchRoutes, afterHiding))
   const [filter, setFilter] = useState<HandlingFilter>()
   const now = useNow(state.name === "current")
@@ -84,6 +84,7 @@ export function GatePage({ opened }: PageProps) {
                 rateLimit={rows.received.answer.rate_limit}
                 old={rows.old}
                 timeLeft={timeLeftNow(selected)}
+                setUp={setUp}
               />
             )}
           </div>

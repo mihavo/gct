@@ -13,6 +13,20 @@ export function LostIcon() {
   )
 }
 
+export function DownIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-3.5 shrink-0 fill-none stroke-current stroke-[1.6]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 3v10M4 9l4 4 4-4" />
+    </svg>
+  )
+}
+
 export function OpenIcon({ isOpen }: { isOpen: boolean }) {
   return (
     <svg

@@ -1,6 +1,6 @@
 # ADR-0267: History is kept for 90 days unless a setting says otherwise
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0298](0298-old-history-is-deleted-only-after-an-hour-of-undisturbed-running.md) (when old history is deleted)
 - Date: 2026-12-30
 - Component: checker
 - Related: [ADR-0264](0264-the-checker-keeps-its-history-in-a-sqlite-file.md), [ADR-0269](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md)

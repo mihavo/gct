@@ -17,7 +17,7 @@ import { formatAge, formatDateAndTime, formatTime, useNow } from "@/times"
 import { useAnswers } from "@/useAnswers"
 import { useSelection } from "@/useSelection"
 
-export function CheckerPage({ opened }: PageProps) {
+export function CheckerPage({ opened, setUp }: PageProps) {
   const state = pageState(useAnswers(fetchTargets, afterHiding))
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
@@ -81,6 +81,7 @@ export function CheckerPage({ opened }: PageProps) {
                 threshold={rows.received.answer.failure_threshold}
                 old={rows.old}
                 when={when}
+                setUp={setUp}
               />
             )}
           </div>

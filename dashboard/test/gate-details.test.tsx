@@ -740,13 +740,13 @@ describe("the details show", () => {
     }
   })
 
-  test("no button to another page and no claim about the rate limit", async () => {
+  test("no claim about the rate limit", async () => {
     const { next } = await openGate([])
     for (const kind of kindNames) {
       await next([kinds[kind]("orders")])
       expectCurrent()
       expect(document.body.textContent).not.toMatch(
-        /Show in|\bapplied\b|limited|caller has|tokens? left/i
+        /\bapplied\b|limited|caller has|tokens? left/i
       )
       expect(stepElements()[0].state.textContent).toBe("depends on the caller")
     }

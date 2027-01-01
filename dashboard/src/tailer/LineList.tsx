@@ -7,7 +7,9 @@ import {
   useCallback,
   useState,
 } from "react"
-import { OpenIcon } from "@/tailer/icons"
+import { formatCount } from "@/tailer/FilterPane"
+import { decideFollowing } from "@/tailer/following"
+import { DownIcon, OpenIcon } from "@/tailer/icons"
 import { toggle, type ShownRound, type ShownRow } from "@/tailer/filters"
 import { isGap, isRound, type Gap } from "@/tailer/pageState"
 import type { Field, Level } from "@/tailer/parts"
@@ -15,50 +17,95 @@ import { resultCell, splitTarget } from "@/tailer/rounds"
 import type { Line } from "@/tailer/stream"
 import "@/tailer/lines.css"
 
-const endPx = 4
-
 type Props = {
   rows: ShownRow[]
   sources: string[]
+  newLines: number
   hasLines: boolean
   isTinted: boolean
+  onFollow: (isFollowing: boolean) => void
 }
+
+type Before = { wasShown: boolean; hadFocus: boolean }
 
 export class LineList extends Component<Props> {
   list = createRef<HTMLElement>()
+  button = createRef<HTMLButtonElement>()
   following = true
   position = 0
+  listTop = 0
+  hasLines = false
+  hasJumped = false
 
   componentDidMount() {
+    this.hasLines = this.props.hasLines
     window.addEventListener("resize", this.followAfterResize)
+    this.holdPlace(false)
     this.follow()
   }
 
-  getSnapshotBeforeUpdate() {
+  getSnapshotBeforeUpdate(): Before {
     this.notePosition()
-    return null
+    const { activeElement } = document
+    return {
+      wasShown: this.measure() !== undefined,
+      hadFocus: activeElement !== null && activeElement === this.button.current,
+    }
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(_props: Props, _state: unknown, before: Before) {
+    this.hasLines = this.props.hasLines
+    this.holdPlace(before.wasShown)
     this.follow()
+    if ((this.hasJumped || before.hadFocus) && !this.button.current) {
+      this.hasJumped = false
+      this.list.current?.focus({ preventScroll: true })
+    }
   }
 
   componentWillUnmount() {
     window.removeEventListener("resize", this.followAfterResize)
   }
 
-  notePosition = () => {
+  measure() {
     const list = this.list.current
-    if (!list || list.clientHeight === 0) {
+    return list && this.hasLines && list.clientHeight > 0 ? list : undefined
+  }
+
+  notePosition = () => {
+    const list = this.measure()
+    if (!list) {
       return
     }
-    const isSame = list.scrollTop === this.position
-    if (isSame && list.scrollHeight > list.clientHeight) {
+    const { scrollTop, clientHeight, scrollHeight } = list
+    const isFollowing = decideFollowing(this.following, this.position, {
+      top: scrollTop,
+      height: clientHeight,
+      length: scrollHeight,
+    })
+    this.position = scrollTop
+    this.listTop = list.getBoundingClientRect().top
+    this.setFollowing(isFollowing)
+  }
+
+  setFollowing(isFollowing: boolean) {
+    if (isFollowing !== this.following) {
+      this.following = isFollowing
+      this.props.onFollow(isFollowing)
+    }
+  }
+
+  holdPlace(wasShown: boolean) {
+    const list = this.measure()
+    if (this.following || !list) {
       return
     }
-    this.position = list.scrollTop
-    this.following =
-      list.scrollHeight - list.scrollTop - list.clientHeight <= endPx
+    const shift = list.getBoundingClientRect().top - this.listTop
+    if (shift !== 0 || !wasShown) {
+      this.position += shift
+      list.scrollTop = this.position
+    }
+    this.notePosition()
   }
 
   follow() {
@@ -74,23 +121,42 @@ export class LineList extends Component<Props> {
     this.follow()
   }
 
+  jump = () => {
+    this.notePosition()
+    this.hasJumped = true
+    this.setFollowing(true)
+  }
+
   render() {
-    const { rows, sources, hasLines, isTinted } = this.props
+    const { rows, sources, newLines, hasLines, isTinted } = this.props
     return (
-      <section
-        ref={this.list}
-        aria-label="Lines"
-        tabIndex={0}
-        hidden={rows.length === 0}
-        className={cn("@container min-h-0 overflow-auto", hasLines && "flex-1")}
-        onScroll={this.notePosition}
-      >
-        <Rows
-          rows={rows}
-          sourceLength={Math.max(0, ...sources.map(({ length }) => length))}
-          isTinted={isTinted}
-        />
-      </section>
+      <>
+        {newLines > 0 && (
+          <button
+            ref={this.button}
+            type="button"
+            onClick={this.jump}
+            className="absolute right-[22px] bottom-3 z-10 flex h-8 items-center gap-2 rounded-full bg-primary px-3.5 font-semibold text-primary-foreground shadow-md outline-offset-2"
+          >
+            <DownIcon />
+            {formatCount(newLines)} new {newLines === 1 ? "line" : "lines"}
+          </button>
+        )}
+        <section
+          ref={this.list}
+          aria-label="Lines"
+          tabIndex={0}
+          hidden={rows.length === 0}
+          className={cn("@container min-h-0 overflow-auto", hasLines && "flex-1")}
+          onScroll={this.notePosition}
+        >
+          <Rows
+            rows={rows}
+            sourceLength={Math.max(0, ...sources.map(({ length }) => length))}
+            isTinted={isTinted}
+          />
+        </section>
+      </>
     )
   }
 }

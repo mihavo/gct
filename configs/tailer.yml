@@ -1,3 +1,7 @@
+server:
+  listen_address: 'localhost'
+  port: 9093
+
 sources:
   - name: "gate"
     path: "./logs/gate.log"

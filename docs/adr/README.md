@@ -20,7 +20,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0011 | [JSON error responses via `internal/core/json`](0011-json-error-responses-via-internal-core-json.md) | Accepted | 2026-10-14 |
 | 0012 | [Strip the route prefix, and send it in `X-Forwarded-Prefix`](0012-strip-the-route-prefix-and-send-it-in-x-forwarded-prefix.md) | Accepted | 2026-10-16 |
 | 0013 | [One `httputil.ReverseProxy` per route, built at startup, using `Rewrite`](0013-one-httputil-reverseproxy-per-route-built-at-startup-using.md) | Accepted | 2026-10-16 |
-| 0014 | [Request ID is a stdlib `uuid.New()` (v7), carried in the request context](0014-request-id-is-a-stdlib-uuid-new-v7-carried-in-the-request.md) | Accepted | 2026-10-17 |
+| 0014 | [Request ID is a stdlib `uuid.New()` (v7), carried in the request context](0014-request-id-is-a-stdlib-uuid-new-v7-carried-in-the-request.md) | Accepted (amended) | 2026-10-17 |
 | 0015 | [Logging outermost, recovery directly inside it](0015-logging-outermost-recovery-directly-inside-it.md) | Accepted | 2026-10-18 |
 | 0016 | [Graceful shutdown in `main` with an 8 s limit](0016-graceful-shutdown-in-main-with-an-8-s-limit.md) | Accepted | 2026-10-18 |
 | 0017 | [Middleware as an exported interface with `Process`, applied by `Chain`](0017-middleware-as-an-exported-interface-with-process-applied-by.md) | Accepted | 2026-10-18 |
@@ -89,6 +89,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0280 | [The gate logs one line when it is up](0280-the-gate-logs-one-line-when-it-is-up.md) | Accepted | 2026-12-30 |
 | 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
 | 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
+| 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
 
 ## limiter
 
@@ -211,7 +212,7 @@ The health checker: workers, scheduling, results and output.
 | 0264 | [The checker keeps its history in a SQLite file](0264-the-checker-keeps-its-history-in-a-sqlite-file.md) | Accepted | 2026-12-30 |
 | 0265 | [The checker always records its history](0265-the-checker-always-records-its-history.md) | Accepted | 2026-12-30 |
 | 0266 | [The checker keeps probing when its history can't be stored](0266-the-checker-keeps-probing-when-its-history-cant-be-stored.md) | Accepted | 2026-12-30 |
-| 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted | 2026-12-30 |
+| 0267 | [History is kept for 90 days unless a setting says otherwise](0267-history-is-kept-for-90-days-unless-a-setting-says-otherwise.md) | Accepted (amended) | 2026-12-30 |
 | 0268 | [History belongs to a target's name](0268-history-belongs-to-a-targets-name.md) | Accepted | 2026-12-30 |
 | 0269 | [The dashboard shows a target's last 24 hours and last 90 days](0269-the-dashboard-shows-a-targets-last-24-hours-and-last-90-days.md) | Superseded | 2026-12-30 |
 | 0270 | [The days of the history are UTC days](0270-the-days-of-the-history-are-utc-days.md) | Accepted (amended) | 2026-12-30 |
@@ -230,6 +231,7 @@ The health checker: workers, scheduling, results and output.
 | 0294 | [A clock that is set back a little makes the history wait](0294-a-clock-that-is-set-back-a-little-makes-the-history-wait.md) | Accepted | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
+| 0298 | [Old history is deleted only after an hour of undisturbed running](0298-old-history-is-deleted-only-after-an-hour-of-undisturbed-running.md) | Accepted | 2027-01-01 |
 
 ## tailer
 

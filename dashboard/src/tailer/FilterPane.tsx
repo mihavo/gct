@@ -65,7 +65,7 @@ export function FilterPane({
         </Choices>
       </div>
       <p className="shrink-0 px-2 pt-3 text-xs text-balance text-muted-foreground">
-        {hidesSomething(filters, known.sources) && `${formatCount(shown)} of `}
+        {hidesSomething(filters, known.rowSources) && `${formatCount(shown)} of `}
         {formatLines(total)}, keeps the latest {formatCount(keptLines)}
       </p>
     </section>
@@ -112,7 +112,7 @@ function Choice({
         aria-describedby={note ? noteId : undefined}
         title={children}
         onClick={onClick}
-        className={`min-w-0 truncate text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring ${isOn ? "font-medium" : "text-muted-foreground"}`}
+        className={`min-w-0 flex-1 truncate text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring ${isOn ? "font-medium" : "text-muted-foreground"}`}
       >
         {children}
       </button>
@@ -154,6 +154,6 @@ export function formatLines(count: number) {
   return `${formatCount(count)} ${count === 1 ? "line" : "lines"}`
 }
 
-function formatCount(count: number) {
+export function formatCount(count: number) {
   return count.toLocaleString("en-US")
 }

@@ -19,18 +19,11 @@ Each page has its own address, so reload, bookmarks and the back button work.
 
 Any other address that isn't a file of the dashboard answers `404`.
 
-A page you can't open from the navigation says why under its name:
+A page you can't open from the navigation says "Not set up" under its name, because the address of its program isn't set. See [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url). If you open the page's address directly, it says "Not set up" too and asks no program.
 
-| You see | Meaning |
-| --- | --- |
-| Soon | The dashboard doesn't have this page yet |
-| Not set up | The address of its program isn't set, see [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url) |
+Only the page you are looking at asks its program for data. When you come back to the Checker page from another one, your selection and filter are as you left them, and its rows are marked as [old](#old-results) until the first answer arrives. If you come back to an address with a name, such as `/checker?target=orders`, that name is selected again. A reload forgets both.
 
-If you open its address directly, the page shows the same words and asks no program.
-
-Only the page you are looking at asks its program for data. When you come back to the Checker page from another one, your selection and filter are as you left them, and its rows are marked as [old](#old-results) until the first answer arrives. A reload forgets both.
-
-`/checker?target=orders` opens the Checker page with the target `orders` selected, also when you had selected another one before. If there is no target with that name, the first one in the list is selected. An empty name counts as none. Selecting another target doesn't change the address.
+`/checker?target=orders` opens the Checker page with the target `orders` selected, also when you had selected another one before. If there is no target with that name, the first one in the list is selected. An empty name counts as none. Selecting another target doesn't change the address. "Show in Checker" on the [Gate page](/dashboard/gate#open-a-route-on-another-page) is such a link.
 
 ## Run it
 
@@ -51,6 +44,8 @@ Then start the server with the checker's address:
 ```bash
 CHECKER_URL=http://localhost:9091 pnpm start
 ```
+
+For the Gate and Tailer pages, also set [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url). With the configs in the repository they are `http://localhost:9092` and `http://localhost:9093`.
 
 Open `http://127.0.0.1:3000`. The Checker page asks for new data every two seconds, and not at all while its tab is hidden.
 
@@ -128,7 +123,7 @@ When the page opens, the first target in the list is selected, unless the [addre
 
 A target stays selected when it moves to another place in the list, also when another one becomes unhealthy. If it's removed from the checker's config, the page selects the first target again.
 
-"Show in Tailer" says "Soon", because it doesn't work yet.
+"Show in Tailer" opens the [Tailer page](/dashboard/tailer#filter-the-lines) with the target's name in its text filter, so you see the lines that contain it. Source and level filters that you set there before stay on. It is a link, so you can also open it in a new tab. The back button brings you back to the Checker page. The link also works while the results are old. If [`TAILER_URL`](#tailer_url) isn't set, it is disabled and says "Not set up".
 
 ## Environment variables
 

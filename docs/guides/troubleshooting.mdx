@@ -88,8 +88,9 @@ The last line it prints has the reason. If [`LOG_FILE`](/reference/gate#log_file
 | `cannot unmarshal`, `was used where` | A value has the wrong type. `[5:11]` in the message means line 5, column 11. Durations need a unit, such as `2s`. The message doesn't quote the file, because a line near the mistake could hold a password. |
 | `not shown, because it can hold a password` | The faulty word can hold a URL's password, so the message leaves it out. If the message has a position such as `[5:11]`, look there for a stray character such as `*` or `>`. If it says `invalid duration`, look for a duration with a URL, an `@` or a `:` in it. |
 | `invalid duration`, `missing unit in duration`, `unknown unit` | Write the duration with a unit, such as `2s`. The message has no line number, so search the file for the value it names. If it says `more than one word`, a key such as `routes:` may be missing after a duration, or a line is indented too far. |
+| `mapping key` with `already defined` | The config file has the same setting or block twice. The message has the lines of both. Move what you need into one of them and remove the other. |
 | `missing env vars` | Set the variables it lists. `REDIS_PASSWORD` must be set even when it's empty. |
-| `address already in use` | Another program uses the port. Stop it, or change `server.port`. |
+| `address already in use` | Another program uses the port. Stop it, or change `server.port`. If the message has `status server` in it, change the gate's [`status_server.port`](/reference/gate#status_server-port) instead. For the dashboard, change [`PORT`](/dashboard#port). |
 
 If a setting seems to have no effect, check its spelling. No program reports a name it doesn't know.
 
@@ -107,6 +108,8 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | `prefix must not be empty` | Add a [`prefix`](/reference/gate#routes-prefix) to the route that the message names. Use `/` for a route that takes every path no other route matches. |
 | `must start with /` | Put a `/` at the start of the route's [`prefix`](/reference/gate#routes-prefix), such as `/users` |
 | `must not contain control characters` | Remove line breaks, tabs and other control characters from the route's [`prefix`](/reference/gate#routes-prefix). The message shows them as codes such as `\n`. A prefix written with `prefix: \|` ends with a line break, so write it on the same line as `prefix:`. |
+| `status_server.port is missing` | Add a [`port`](/reference/gate#status_server-port) to the `status_server` block, or remove the block if nothing reads the gate's status |
+| `server.port and status_server.port are both` | Give the two blocks different ports |
 | `duplicate prefix` | Two routes have the same `prefix`. Remove one. |
 | `duplicate name` | Two routes have the same [`name`](/reference/gate#routes-name). Give each its own. |
 | `name must not be empty` | Add a [`name`](/reference/gate#routes-name) to the route with the prefix in the message |
@@ -143,6 +146,15 @@ If a setting seems to have no effect, check its spelling. No program reports a n
 | --- | --- |
 | `no sources provided in config` | Add at least one [source](/reference/tailer#sources) |
 | `Source ... has invalid path` | The file doesn't exist. Create it with `touch`. |
+| `server.port is missing` | Add a [`port`](/reference/tailer#server-port) to the `server` block, or remove the block if nothing reads the lines |
+
+### Dashboard
+
+| Message | Fix |
+| --- | --- |
+| `CHECKER_URL is not set` | Set [`CHECKER_URL`](/dashboard#checker_url). The dashboard needs it even if you only want to see another page. |
+| `must be the checker's address without a path`, or the same with `gate's` or `tailer's` | Write the variable at the start of the message as `http://` or `https://`, a host and a port, with nothing after it |
+| `HOST must be an IP address` | Set [`HOST`](/dashboard#host) to an address such as `127.0.0.1`, not to a name |
 
 ## The checker shows a target as failed
 
@@ -159,7 +171,9 @@ The [`RESULT` column](/reference/checker#results) says what went wrong.
 
 ## The dashboard shows old results or none
 
-The page goes back to normal by itself, so you don't have to reload it.
+The page goes back to normal by itself, so you don't have to reload it. When one program can't be reached, only its own page says so. If all three pages say it, first check that the dashboard's own server still runs.
+
+### Checker page
 
 | You see | Fix |
 | --- | --- |
@@ -167,8 +181,38 @@ The page goes back to normal by itself, so you don't have to reload it.
 | `Can't reach the checker` | Start the checker, and check that [`CHECKER_URL`](/dashboard#checker_url) has its address and [port](/reference/checker#server-port). If both are right, check that the dashboard's own server still runs. |
 | `No results yet` | Wait for the first target probes. If they never come, the page says so. |
 
+### Gate page
+
+| You see | Fix |
+| --- | --- |
+| `Can't reach the gate` | Start the gate, and check that [`GATE_URL`](/dashboard#gate_url) has its address and the port of its [`status_server`](/reference/gate#status_server-port) block, not the port for clients. Without that block the gate serves no status. |
+| `No recent health from the checker` | The gate works, but has no recent answer from the checker. Start the checker, and check the gate's [`checker_url`](/reference/gate#checker_url). Until then, the gate also forwards requests for upstreams that are down, unless their breaker is open. |
+| `Turned away: unhealthy` | The [checker reports the target as unhealthy](#the-checker-reports-the-target-as-unhealthy) |
+| `Turned away: breaker open` | The [breaker is open](#the-breaker-is-open) |
+| `Ready to test` for a long time | The route waits for the next request with a valid token that is within the rate limit. That request tests whether the upstream works again. On a quiet route it can take long to come. |
+| `Testing` for a long time | On a quiet route, nothing is wrong either. If the route has requests, the breaker probe is still waiting for a slow upstream. |
+
+[Gate page](/dashboard/gate) explains every other text.
+
+### Tailer page
+
+| You see | Fix |
+| --- | --- |
+| `Can't reach the tailer` | Start the tailer, and check that [`TAILER_URL`](/dashboard#tailer_url) has its address and the port of its [`server`](/reference/tailer#server-port) block. Without that block the tailer only prints. |
+| `No lines yet` | The tailer works, but no source has written a line since it started. If one should have, see [The tailer shows no new lines](#the-tailer-shows-no-new-lines). |
+| `No lines match` | A filter hides every line. Click "Clear filters". |
+| `120 lines are missing` | Nothing is wrong. The tailer and the page each keep only the newest 2,000 lines. The missing ones are in the log files. |
+| `The tailer was restarted, lines may be missing` | Lines that were written while the tailer was down are only in the log files. So are lines from before the restart that the page hadn't received yet, for example because its tab was hidden. |
+
+[Tailer page](/dashboard/tailer) explains every other text.
+
+### "Not set up"
+
+The dashboard was started without the address of that page's program. Set [`GATE_URL`](/dashboard#gate_url) or [`TAILER_URL`](/dashboard#tailer_url) and start the dashboard again with it. With Compose, add it under the dashboard's `environment` and run `docker compose up -d dashboard`, because `docker compose restart` keeps the old values. Then reload the page.
+
 ## The tailer shows no new lines
 
 - The tailer shows only lines written after it started.
+- The tailer's output is blocked, for example because someone selects text in its terminal. The Tailer page then gets no new lines either.
 - The log was rotated, and the program still writes to the old file. [Restart the program](/guides/rotate-logs).
 - Something [emptied the file](/learn/log-streams#rotation) instead of renaming it. Restart the tailer.

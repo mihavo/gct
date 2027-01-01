@@ -64,7 +64,9 @@ The demo runs every program in front of six small test services. You need Docker
 
 The `users` service answers with the request it received. It includes `X-Client-Id: billing-service`, which the gate added.
 
-Open `http://127.0.0.1:3000` to see the dashboard: the health of the six services, the gate's routes and the logs. Run `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
+Open `http://127.0.0.1:3000` to see the dashboard: the health of the six services, the gate's routes and the logs. It has no login, so whoever can open it can read the logs. In the demo only your own machine can.
+
+Run `docker compose down` to stop the demo. The [full quick start](https://gct.mintlify.site/quickstart) has more to try, such as hitting the rate limit and stopping a service.
 
 ## Development
 

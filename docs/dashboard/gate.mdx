@@ -68,7 +68,7 @@ On a quiet route, "Testing" and "Ready to test" can stay for hours, because both
 | --- | --- |
 | healthy, unhealthy | What the checker says about the [target](/learn/checking#health-in-the-gate) with the route's name |
 | unknown | The checker doesn't know yet, or the gate has no recent answer from it. The route isn't turned away for its health. |
-| no target | The checker has no target with the route's name. The route isn't turned away for its health. |
+| no target | The checker has no target with the route's name. The route isn't turned away for its health, and ["Show in Checker"](#open-a-route-on-another-page) is disabled. |
 | not used | The gate runs without a checker |
 
 A route can be healthy while its breaker is open. The checker asks the target itself, and the breaker counts the clients' requests that failed.
@@ -94,11 +94,24 @@ The selected route stays selected when it moves to the other group or a filter h
 
 `/gate?route=orders` opens the page with the route `orders` selected, also when you had selected another one before. If there is no route with that name, the first one in the list is selected. An empty name counts as none. Selecting another route doesn't change the address. A name in the address doesn't change the filter, so the filter can hide the row of the selected route.
 
-When you come back from another page, your selection and filter are as you left them. A reload forgets both.
+When you come back from another page, your selection and filter are as you left them. If you come back to an address with a name, such as `/gate?route=orders`, that name is selected again. A reload forgets both.
 
 ## Details of a route
 
 The panel on the right shows the selected route: its name and prefix, what the gate does with the next request, and `503` when that is the gate's answer. It says the same as the route's row in the list.
+
+### Open a route on another page
+
+Two links next to the name open another page of the dashboard for the selected route:
+
+| Link | Opens | Disabled when |
+| --- | --- | --- |
+| Show in Checker | The [Checker page](/dashboard#details-of-a-target) with the target of the same name selected | The checker has no target with the route's name. It then says "No target". |
+| Show in Tailer | The [Tailer page](/dashboard/tailer#filter-the-lines) with the route's name in its text filter | [`TAILER_URL`](/dashboard#tailer_url) isn't set. It then says "Not set up". |
+
+You can also open them in a new tab. The back button brings you back to the Gate page. Both also work while the data is [old](#old-data). If the route had no target, "Show in Checker" stays disabled then and says "Had no target".
+
+If the gate runs without a checker, it can't tell whether there is such a target, so "Show in Checker" always works. If there is none, the Checker page selects its first target.
 
 ### Request path
 

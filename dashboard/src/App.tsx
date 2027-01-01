@@ -7,18 +7,17 @@ import { usePlace } from "@/usePlace"
 export function App() {
   const [setUp] = useState(readSetUpPages)
   const { page, openings } = usePlace()
-  const closed = whyClosed(page, setUp)
+  const closed = whyClosed(page.id, setUp)
   return (
     <div className="flex h-full min-w-[1080px]">
       <Rail current={page} setUp={setUp} />
       {pages.map(({ id, Content }) => {
         const opened = openings[id]
         return (
-          Content &&
           opened &&
           setUp.includes(id) && (
             <Activity key={id} mode={id === page.id ? "visible" : "hidden"}>
-              <Content opened={opened} />
+              <Content opened={opened} setUp={setUp} />
             </Activity>
           )
         )
