@@ -277,6 +277,7 @@ func TestBlocksAroundChangesGoWithTheRestOfTheHistory(t *testing.T) {
 
 func TestTheFileStopsGrowing(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		s.timeout, s.days = 30*time.Minute, 1
 		s.start(1, "a", "b")
 		size := func() int64 {

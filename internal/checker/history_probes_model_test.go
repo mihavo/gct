@@ -61,6 +61,7 @@ func TestTargetProbesMatchASimpleModelInRandomRuns(t *testing.T) {
 	for seed := range uint64(2) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
+				s.withoutDiskWaits()
 				answered, unavailable := compareTargetProbes(s, seed)
 				answers += answered
 				refused += unavailable

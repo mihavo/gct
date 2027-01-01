@@ -11,6 +11,7 @@ import (
 
 func TestTargetProbesAgreeWithTheTargetsAnswer(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		outcomes := []Outcome{OutcomeOK, OutcomeFail, OutcomeTimeout, OutcomeUnreachable, OutcomeInvalid, OutcomeUnknownError, OutcomeFail, OutcomeOK, OutcomeTimeout}
 		durations := []time.Duration{0, 1, time.Millisecond, time.Millisecond + 1, 7*time.Second - 1, 7 * time.Second}
 		at := time.Duration(0)
@@ -57,6 +58,7 @@ func TestTargetProbesAgreeWithTheTargetsAnswer(t *testing.T) {
 
 func TestTheBoundsOfAPeriodOfTargetProbes(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		s.start(1, "a")
 		for i := range 5 {
 			s.at(time.Duration(i)*time.Second).report(OutcomeOK, "a")
@@ -109,6 +111,7 @@ func TestTheBoundsOfAPeriodOfTargetProbes(t *testing.T) {
 
 func TestNonsenseRequestsForTargetProbesAreRefused(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		s.start(1, "a").report(OutcomeOK, "a")
 		const from, to = "2026-05-20T12:00:00Z", "2026-05-20T13:00:00Z"
 		for _, tt := range []struct {
@@ -163,6 +166,7 @@ func TestNonsenseRequestsForTargetProbesAreRefused(t *testing.T) {
 
 func TestTargetProbesBelongToTheExactName(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		names := []string{"a", "A", "a ", "a&to=b", "ü", "u\u0308", "100%", "_", "'; DROP TABLE probes; --", "日本 / ?#", `"quoted"`}
 		for _, when := range []string{"before", "after"} {
 			if when == "before" {
@@ -187,6 +191,7 @@ func TestTargetProbesBelongToTheExactName(t *testing.T) {
 
 func TestTargetProbesHaveNoURLAndNoErrorText(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
 		s.startTargets(1, Target{Name: "a", URL: "http://user:s3cret@hidden.internal/", ExpectedStatus: 200})
 		for i, outcome := range []Outcome{OutcomeFail, OutcomeTimeout, OutcomeUnreachable, OutcomeInvalid, OutcomeUnknownError} {
 			s.at(time.Duration(i) * time.Second)

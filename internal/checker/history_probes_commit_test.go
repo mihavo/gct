@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -109,17 +110,25 @@ func TestASlowDiskHoldsUpNoAnswer(t *testing.T) {
 }
 
 func TestTargetProbesWaitWithTheHistoryAfterARestart(t *testing.T) {
-	for _, mode := range []string{"IMMEDIATE", "EXCLUSIVE"} {
-		t.Run(mode, func(t *testing.T) {
+	for _, when := range []string{"before the file is open", "before anything is saved"} {
+		t.Run(when, func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				p := recordProbes(s)
+				p.watchConnection()
 				p.begin(0, "a")
 				p.result(0, OutcomeOK, "a")
 				p.result(10*time.Second, OutcomeOK, "a")
 				p.result(20*time.Second, OutcomeFail, "a")
 				s.stop()
 				time.Sleep(time.Second)
-				unlock := lockHistory(t, s.path, mode)
+				opened := make(chan struct{})
+				goOn := sync.OnceFunc(func() { close(opened) })
+				defer goOn()
+				if when == "before the file is open" {
+					s.onOpening(func() { <-opened })
+				} else {
+					goOn = lockHistory(t, s.path, "IMMEDIATE")
+				}
 				s.at(15*time.Second).start(1, "a").report(OutcomeTimeout, "a")
 				s.at(17*time.Second).report(OutcomeOK, "a")
 				synctest.Wait()
@@ -129,10 +138,10 @@ func TestTargetProbesWaitWithTheHistoryAfterARestart(t *testing.T) {
 					_, marks := p.everything("a", 0, time.Hour)
 					requireMarks(t, when, marks, want)
 				}
-				if mode == "IMMEDIATE" {
+				if when == "before anything is saved" {
 					check("while nothing can be saved")
 				}
-				unlock()
+				goOn()
 				saveAndDelete()
 				check("after the save")
 				s.at(30*time.Second).report(OutcomeOK, "a")

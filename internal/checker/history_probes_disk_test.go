@@ -3,6 +3,7 @@ package checker
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,22 +14,34 @@ import (
 	"modernc.org/sqlite"
 )
 
-var watchedHistories sync.Map
+var watchedHistories, quickTests sync.Map
 
 type watchedHistory struct {
-	conn   atomic.Value
-	commit atomic.Pointer[func() bool]
+	conn    atomic.Value
+	opening atomic.Pointer[func()]
+	commit  atomic.Pointer[func() bool]
 }
 
 func init() {
 	sqlite.RegisterConnectionHook(func(conn sqlite.ExecQuerierContext, dsn string) error {
 		name, isFile := strings.CutPrefix(dsn, "file:")
 		path, _, _ := strings.Cut(name, "?")
+		if !isFile {
+			return nil
+		}
+		if _, quick := quickTests.Load(testDirectory(path)); quick {
+			if _, err := conn.ExecContext(context.Background(), "PRAGMA busy_timeout = 0; PRAGMA synchronous = OFF", nil); err != nil {
+				return err
+			}
+		}
 		found, watched := watchedHistories.Load(path)
-		if !isFile || !watched {
+		if !watched {
 			return nil
 		}
 		history := found.(*watchedHistory)
+		if opening := history.opening.Load(); opening != nil {
+			(*opening)()
+		}
 		history.conn.Store(conn)
 		conn.(interface {
 			RegisterCommitHook(sqlite.CommitHookFn)
@@ -42,9 +55,28 @@ func init() {
 	})
 }
 
+func testDirectory(path string) string {
+	return filepath.Dir(filepath.Dir(path))
+}
+
+func (s *historyScene) withoutDiskWaits() {
+	dir := testDirectory(s.path)
+	quickTests.Store(dir, nil)
+	s.t.Cleanup(func() { quickTests.Delete(dir) })
+}
+
+func (s *historyScene) withDiskWaits() {
+	quickTests.Delete(testDirectory(s.path))
+}
+
 func (s *historyScene) watchConnection() {
 	watchedHistories.Store(s.path, &watchedHistory{})
 	s.t.Cleanup(func() { watchedHistories.Delete(s.path) })
+}
+
+func (s *historyScene) onOpening(opening func()) {
+	found, _ := watchedHistories.Load(s.path)
+	found.(*watchedHistory).opening.Store(&opening)
 }
 
 func (s *historyScene) onCommit(commit func() bool) {

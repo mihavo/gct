@@ -34,6 +34,7 @@ type probeScene struct {
 }
 
 func recordProbes(s *historyScene) *probeScene {
+	s.withoutDiskWaits()
 	return &probeScene{historyScene: s, marks: map[string][]probeMark{}, changes: map[string][]time.Duration{}}
 }
 

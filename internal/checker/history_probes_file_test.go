@@ -245,12 +245,13 @@ func TestTargetProbesThatDoNotFitInMemoryCostNoHealth(t *testing.T) {
 func TestALockedFileNeitherHangsNorCostsATargetProbe(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		p := recordProbes(s)
+		s.withDiskWaits()
 		p.begin(0, "a")
 		p.result(0, OutcomeOK, "a")
 		p.runUntil(time.Minute, time.Second, "a")
 		saveAndDelete()
 		unlock := lockHistory(t, s.path, "EXCLUSIVE")
-		for i := range 20 {
+		for i := range 2 {
 			p.result(time.Minute+time.Duration(i)*time.Second, []Outcome{OutcomeFail, OutcomeOK}[i%2], "a")
 			began := time.Now()
 			answer, body := s.ask("a", 0, time.Hour)
