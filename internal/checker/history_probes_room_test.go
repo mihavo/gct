@@ -33,8 +33,8 @@ func twoDisks(t *testing.T, s *historyScene) (p, q *probeScene, both func(func(*
 func (p *probeScene) fill(to time.Duration, names ...string) {
 	p.t.Helper()
 	p.begin(0, names...)
-	p.result(0, OutcomeOK, names...)
-	for at := time.Second; at <= to; at += time.Second {
+	p.result(5*time.Second, OutcomeOK, names...)
+	for at := 6 * time.Second; at <= to; at += time.Second {
 		p.recordQuickly(at, names...)
 	}
 }
@@ -48,6 +48,7 @@ func requireSameHistory(t *testing.T, when string, p, q *probeScene) {
 }
 
 func TestADeletionThatFailsCostsNothing(t *testing.T) {
+	log := recordLog(t, nil)
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		p, q, both := twoDisks(t, s)
 		both(func(scene *probeScene) { scene.fill(filled, "a", "b") })
@@ -62,6 +63,9 @@ func TestADeletionThatFailsCostsNothing(t *testing.T) {
 		saveAndDelete()
 		p.requireAllRecorded("while no deletion works")
 		requireSameHistory(t, "while no deletion works", p, q)
+		if errors := log.with("ERROR "); len(errors) != 1 || len(log.with("ERROR "+storingFailed)) != 1 {
+			t.Fatalf("the log has %v, want one error", errors)
+		}
 		if commits.Load() == 0 {
 			t.Fatal("no deletion was tried, so this test shows nothing")
 		}
@@ -83,12 +87,13 @@ func TestAClockChangeWhileRoomIsMadeChangesNoHealth(t *testing.T) {
 				var slow atomic.Int64
 				s.onCommit(func() bool {
 					if slow.Add(1) <= 8 {
-						time.Sleep(time.Second)
+						time.Sleep(1500 * time.Millisecond)
 					}
 					return true
 				})
 				at := filled
 				both(func(scene *probeScene) { at = scene.burst(filled, 120, "a") })
+				synctest.Wait()
 				if answer, body := s.ask("b", 0, time.Hour); !answer.Available || slow.Load() > 2 {
 					t.Fatalf("while room is made, an answer came after %d writes: %.300s", slow.Load(), body)
 				}
@@ -123,7 +128,9 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 				both(func(scene *probeScene) { scene.fill(2*filled, "a") })
 				saveAndDelete()
 				s.setOnConnection(diskIsFull)
+				var commits atomic.Int64
 				s.onCommit(func() bool {
+					commits.Add(1)
 					time.Sleep(slow)
 					return true
 				})
@@ -134,7 +141,11 @@ func TestAStopWhileRoomIsMade(t *testing.T) {
 				if took := time.Since(began); took > 2*historyStopTimeout {
 					t.Fatalf("the stop took %s", took)
 				}
+				before := commits.Load()
 				time.Sleep(time.Minute)
+				if late := commits.Load() - before; late > 1 {
+					t.Fatalf("%d writes began after the stop", late)
+				}
 				both(func(scene *probeScene) { scene.begin(end+time.Minute, "a") })
 				if slow == 0 {
 					requireSameHistory(t, "after the stop", p, q)
@@ -269,6 +280,45 @@ func TestKeptStaysInsideAPeriodWithFractions(t *testing.T) {
 			if !slices.Equal(kept, test.kept) || len(marks) != test.marks {
 				t.Errorf("from %s to %s: kept %v and %v, want %v and %d", test.from, test.to, kept, marks, test.kept, test.marks)
 			}
+		}
+	})
+}
+
+func TestEnoughRoomIsMadeAtOnce(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		p, q, both := twoDisks(t, s)
+		both(func(scene *probeScene) { scene.fill(2*filled, "a") })
+		saveAndDelete()
+		s.setOnConnection(diskIsFull)
+		both(func(scene *probeScene) { scene.burst(2*filled, 320, "a") })
+		both(func(scene *probeScene) { scene.crash().at(time.Hour).start(1, "a") })
+		requireSameHistory(t, "after a crash", p, q)
+	})
+}
+
+func TestReplacedHealthWithoutTargetProbesIsGoneAfterARestart(t *testing.T) {
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		s.withoutDiskWaits()
+		s.watchConnection()
+		s.start(1, "a", "b")
+		for at := time.Duration(0); at < time.Minute; at += 10 * time.Second {
+			s.at(at).report(OutcomeOK, "a", "b")
+		}
+		saveAndDelete()
+		var commits atomic.Int64
+		s.onCommit(func() bool { return commits.Add(1)%2 == 0 })
+		s.at(time.Minute).report(OutcomeFail, "a")
+		synctest.Wait()
+		for _, at := range []time.Duration{40 * time.Second, 50 * time.Second, time.Minute - time.Millisecond} {
+			s.at(at).report(OutcomeOK, "b")
+		}
+		synctest.Wait()
+		s.crash().at(time.Minute-time.Millisecond).start(1, "a", "b")
+		s.at(70*time.Second).report(OutcomeOK, "b")
+		saveAndDelete()
+		s.restart(71*time.Second, 1, "a", "b")
+		if outages := s.read().target(t, "a").Outages; len(outages) != 0 {
+			t.Fatalf("a replaced outage is back: %s", describeAll(outages))
 		}
 	})
 }
