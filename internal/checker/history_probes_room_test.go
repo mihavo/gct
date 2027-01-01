@@ -357,7 +357,7 @@ func TestOldHealthIsReplacedWhenItsTargetProbesAreGone(t *testing.T) {
 		}
 		requireSameHistory(t, "after the clock was set back", p, q)
 		for _, day := range p.read().target(t, "a").Days {
-			if day.HealthyMS != nil && *day.HealthyMS > (30 * time.Minute).Milliseconds() {
+			if day.HealthyMS != nil && *day.HealthyMS > (30*time.Minute).Milliseconds() {
 				t.Fatalf("%d ms are healthy, but only 30 minutes were", *day.HealthyMS)
 			}
 		}

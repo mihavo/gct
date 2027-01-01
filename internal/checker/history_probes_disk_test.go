@@ -163,8 +163,8 @@ func TestAFullDiskCostsTheOldestTargetProbesAndNoHealth(t *testing.T) {
 			both(func(scene *probeScene) {
 				scene.result(at, []Outcome{OutcomeOK, OutcomeTimeout}[changes%2], "a")
 			})
-			synctest.Wait()
 			if changes%20 == 0 {
+				synctest.Wait()
 				first = firstKept("on a full disk", "b")
 			}
 		}
