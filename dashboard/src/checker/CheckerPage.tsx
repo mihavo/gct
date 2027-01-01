@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { groupTargets } from "@/checker/groups"
 import {
   afterHiding,
@@ -7,6 +8,7 @@ import {
 } from "@/checker/pageState"
 import { summarize } from "@/checker/summary"
 import { TargetDetails } from "@/checker/TargetDetails"
+import { noFilter } from "@/checker/targetFilter"
 import { TargetList } from "@/checker/TargetList"
 import { BannerStrip } from "@/components/BannerStrip"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
@@ -19,6 +21,7 @@ import { useSelection } from "@/useSelection"
 
 export function CheckerPage({ opened, setUp }: PageProps) {
   const state = pageState(useAnswers(fetchTargets, afterHiding))
+  const [filter, setFilter] = useState(noFilter)
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
   const targets = rows?.received.answer.targets ?? []
@@ -69,6 +72,8 @@ export function CheckerPage({ opened, setUp }: PageProps) {
           <TargetList
             targets={targets}
             stateName={rows.name}
+            filter={filter}
+            onFilter={setFilter}
             selected={selected}
             onSelect={select}
             old={rows.old}
