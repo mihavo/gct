@@ -50,6 +50,8 @@ Whole number of days, 0 or more. Default `90`. How long the [history](/learn/che
 
 The checker deletes old days only when it has been running for an hour without a stop, a sleep or a clock that was [set back by more than the limit](/learn/checking#history). So a machine that starts with a wrong clock and corrects it soon loses nothing. Until then the old days stay in the file, but [`GET /history`](#get-%2Fhistory) doesn't show them.
 
+Single target probes are kept for 24 hours, and [longer only around a change of health](/learn/checking#single-target-probes). There is no setting for the 24 hours.
+
 ### `targets`
 
 List. At least one [target](/learn/checking) is required.
@@ -110,7 +112,7 @@ The table and the log hide the password in a target's `url`. Everything from the
 
 The checker always records the [history](/learn/checking#history) of its targets, also without [`server.port`](#server-port). It keeps it in a SQLite file at [`history.path`](#history-path).
 
-It saves a change of health at once, and the times of the latest results every 10 seconds. If the checker is killed, up to 10 seconds are lost. While it writes, SQLite keeps a second file next to the first one, with `-journal` at the end of its name. In a container, put the whole directory on a volume. Without one, the history is lost when the container is replaced.
+It saves a change of health at once, and the times of the latest results and the new target probes every 10 seconds. If the checker is killed, up to 10 seconds are lost. While it writes, SQLite keeps a second file next to the first one, with `-journal` at the end of its name. In a container, put the whole directory on a volume. Without one, the history is lost when the container is replaced.
 
 Problems with the file never stop the checker, and never change the table or a target's health:
 
@@ -120,6 +122,12 @@ Problems with the file never stop the checker, and never change the table or a t
 | The file is missing, but one with the same name and `-journal` or `-wal` at the end is still there, or the file is empty and has a `-wal` file | The same. The checker leaves that file as it is. |
 | The file is damaged, or isn't a history of the checker | The same. The checker leaves the file as it is. |
 | A later write fails, for example because the disk is full | The checker logs `storing the history failed` once and keeps trying. It holds up to 10,000 changes of health in memory. What doesn't fit has no data. The same goes for how often the machine slept: after 1,000 times, the oldest sleeps have no data too. |
+
+Single target probes never cost health. If a write with them fails, for example because the disk is full, the checker writes the health without them. If the disk is too full for that too, it deletes the oldest target probes until the health fits or none are left, without waiting for 24 hours or an hour of running. It holds up to 50,000 target probes in memory and then drops the oldest. [`GET /history/probes`](#get-%2Fhistory%2Fprobes) doesn't list that time as kept.
+
+For six targets probed every 2 seconds, the target probes of 24 hours take about 7 MB. The file doesn't get smaller when they are deleted, but the checker uses the space again. For that, the disk needs some free space too, because every write needs a second file for a moment. With almost none, changes of health can still wait in memory, even after target probes were deleted. They are lost if the checker stops before there is space again.
+
+A file from a checker that didn't keep target probes yet goes on with its history. The first save changes its layout, usually right after the start and before the first target probe ends. From then on, an older checker can't use the file: it logs `opening the history failed`, leaves the file as it is and runs without a history.
 
 To start over with an empty history, stop the checker and move the file away. If there is a file with the same name and `-journal` or `-wal` at the end, move it along: it can hold what is needed to repair the history.
 
@@ -219,6 +227,44 @@ A change of health is in the answer as soon as it is in `GET /health`, also befo
 The answer is always `200`. If the checker is still reading its file, the request waits up to 2 seconds and then gets `"available": false`. A later request can then be answered. After an error at the start, it stays `false` until the next start.
 
 Like the other two, this answer needs no login and has no target URLs and no error texts.
+
+### `GET /history/probes`
+
+Returns the single [target probes](/learn/checking#single-target-probes) of one target, for an hour at most. It needs three parameters:
+
+| Parameter | Meaning |
+| --- | --- |
+| `target` | Name of a target in the config |
+| `from` | Start of the period, such as `2026-12-28T13:40:00Z` |
+| `to` | End of the period, at most an hour after `from`. A target probe at exactly this time isn't in the answer. |
+
+For example, `GET /history/probes?target=orders&from=2026-12-28T13:40:00Z&to=2026-12-28T13:50:00Z` returns:
+
+```json
+{
+  "now": "2026-12-28T14:02:09Z",
+  "available": true,
+  "kept": [{ "from": "2026-12-28T13:40:00Z", "to": "2026-12-28T13:50:00Z" }],
+  "probes": [{ "at": "2026-12-28T13:47:08Z", "result": "UNREACHABLE", "duration_ms": 1, "failed_in_a_row": 2 }]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `now` | The checker's time when it answered, as in [`GET /history`](#get-%2Fhistory) |
+| `available` | `false` when the [file](#history-file) can't be used or can't be read now. Then only `now` is sent with it. |
+| `kept` | The parts of the period in which every target probe is in the answer. If such a part has none, the checker was running and no target probe ended. Outside of it, target probes can be missing, or the checker wasn't running. |
+| `at` | When the checker recorded the result. An outage in `GET /history` begins at the `at` of the target probe that started it. |
+| `result` | One of the [results](#results) in the table |
+| `status` | The status code. Left out when the target didn't answer. |
+| `duration_ms` | How long the target probe took, in whole milliseconds, rounded up |
+| `failed_in_a_row` | How many target probes had failed since the last good one, this one included. It keeps counting after the target is unhealthy. |
+
+Both lists go from old to new, and an empty one is `[]`. Times are in UTC, in whole milliseconds. The newest target probes are in the answer before they are saved to the file.
+
+The answer is `404` when no target in the config has this name. It is `400` when `from` or `to` is missing or isn't a time, when `to` is before `from`, or when they are more than an hour apart. Otherwise it is `200`. If the file is locked or its disk hangs, the request gets `"available": false` after 2 seconds at most.
+
+This answer needs no login either, and has no target URLs and no error texts.
 
 <Warning>
   The endpoints have no authentication and show the names of your targets. Don't expose them outside your private network.
