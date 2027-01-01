@@ -64,7 +64,7 @@ export function NoMatch({
   rows,
   onShowAll,
 }: {
-  text: string
+  text: ReactNode
   showAll: string
   rows: Rows
   onShowAll: () => void

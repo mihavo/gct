@@ -9,6 +9,7 @@ import {
 import type { Level } from "@/tailer/parts"
 import { targetLines, type Round } from "@/tailer/rounds"
 import type { Line } from "@/tailer/stream"
+import { searchFor } from "@/textSearch"
 
 export const levelChoices = ["INFO", "WARN", "ERROR", "none"] as const
 
@@ -74,11 +75,12 @@ export function hidesSomething(
 
 export function createFilter(filters: Filters, sources: string[]) {
   const { text, hiddenSources, hiddenLevels } = filters
-  const searched = fold(text.trim())
+  const isSearching = text.trim() !== ""
+  const matches = searchFor(text)
   const hidden = new Set(sources.filter((name) => hiddenSources.has(name)))
   const results = new WeakMap<Row, { shown?: ShownRow }>()
 
-  const hasText = (line: Line) => fold(line.text).includes(searched)
+  const hasText = (line: Line) => matches(line.text)
 
   function searchRound(round: Round): ShownRound | undefined {
     if (hasText(round.lines[0])) {
@@ -99,7 +101,7 @@ export function createFilter(filters: Filters, sources: string[]) {
     if (hidden.has(row.source) || hiddenLevels.has(level)) {
       return undefined
     }
-    if (searched === "") {
+    if (!isSearching) {
       return row
     }
     if (isRound(row)) {
@@ -148,8 +150,4 @@ export function countWaiting(rows: ShownRow[], waiting: Waiting[]) {
     }
   }
   return count
-}
-
-function fold(text: string) {
-  return text.toLowerCase().toUpperCase()
 }

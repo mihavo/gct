@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
+import { SearchField } from "@/components/SearchField"
 import { Badge } from "@/components/ui/badge"
 import type { PageProps } from "@/pages"
 import { Age } from "@/tailer/Age"
@@ -119,16 +120,12 @@ function FilteredLines({
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 border-b px-3 py-[9px]">
-          <input
+          <SearchField
             ref={input}
-            type="search"
-            aria-label="Filter lines"
-            placeholder="Filter lines"
-            autoComplete="off"
-            spellCheck={false}
-            value={filters.text}
-            onChange={(event) => onChange({ text: event.target.value })}
-            className="h-[30px] w-[260px] rounded-lg bg-secondary px-2.5 placeholder:text-muted-foreground"
+            label="Filter lines"
+            text={filters.text}
+            onChange={(text) => onChange({ text })}
+            className="w-[260px]"
           />
         </div>
         {lastReadAt === undefined ? (

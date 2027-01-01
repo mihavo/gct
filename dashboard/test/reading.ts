@@ -99,12 +99,24 @@ export function filterButtons() {
   return group ? within(group).getAllByRole<HTMLButtonElement>("button") : []
 }
 
+export function searchField() {
+  return screen.queryByRole<HTMLInputElement>("searchbox", {
+    name: "Search targets",
+  })
+}
+
 export function squareButtons() {
   return Array.from(
     screen
       .getByRole("main")
       .querySelectorAll<HTMLButtonElement>("[aria-hidden='true'] > button")
   )
+}
+
+export function fullSquares() {
+  return squareButtons()
+    .filter(({ className }) => !/\bopacity-/.test(className))
+    .map((button) => readSquare(button).name)
 }
 
 function readSquare({ title }: HTMLButtonElement) {
@@ -144,6 +156,7 @@ function readToolbar(summary: string, rows: PageRow[]) {
   const squares = squareButtons().map(readSquare)
   if (!screen.queryByRole("region", { name: "Targets" })) {
     expect([squares, rows, filterButtons()]).toEqual([[], [], []])
+    expect(searchField()).toBeNull()
     return undefined
   }
   const past = squares.filter(({ health }) => health.startsWith("was "))
@@ -162,11 +175,19 @@ function readToolbar(summary: string, rows: PageRow[]) {
 
   const say = ({ health, name }: { health: string; name: string }) =>
     `${health} ${name}`
-  expect(rows.map(say).toSorted()).toEqual(
-    (filter === "All" ? squares : having(filter)).map(say).toSorted()
+  const searched = searchField()!.value.trim()
+  const shown = (filter === "All" ? squares : having(filter)).filter(
+    ({ name }) => hasText(name, searched)
   )
+  expect(rows.map(say).toSorted()).toEqual(shown.map(say).toSorted())
+  expect(fullSquares()).toEqual(shown.map(({ name }) => name))
   expectHeaderToFit(summary, counts)
-  return { filter, counts, squares }
+  return { filter, searched, counts, squares }
+}
+
+function hasText(name: string, searched: string) {
+  const fold = (text: string) => text.toLowerCase().toUpperCase()
+  return fold(name).includes(fold(searched))
 }
 
 type Toolbar = NonNullable<ReturnType<typeof readToolbar>>
@@ -193,6 +214,18 @@ function expectHeaderToFit(
   }
 }
 
+function describeNoMatch(filter: string, searched: string, old: boolean) {
+  if (!searched) {
+    return old ? `No targets were ${filter}` : `No ${filter} targets`
+  }
+  if (filter === "All") {
+    return `No targets match "${searched}"`
+  }
+  return old
+    ? `No targets matching "${searched}" were ${filter}`
+    : `No ${filter} targets match "${searched}"`
+}
+
 function readNoMatch(rows: PageRow[], toolbar?: Toolbar) {
   const button = screen.queryByRole("button", { name: "Show all targets" })
   const list = screen.queryByRole("region", { name: "Targets" })
@@ -204,20 +237,25 @@ function readNoMatch(rows: PageRow[], toolbar?: Toolbar) {
     expect([button, texts]).toEqual([null, []])
     return undefined
   }
-  const { filter, squares } = toolbar
+  const { filter, searched, squares } = toolbar
   const old = squares[0].health.startsWith("was ")
   expect(list!.contains(button)).toBe(true)
-  expect(texts).toEqual([
-    old ? `No targets were ${filter}` : `No ${filter} targets`,
-  ])
+  expect(texts).toEqual([describeNoMatch(filter, searched, old)])
   return button
 }
 
-function readHiddenSelection({ filter, squares }: Toolbar) {
+function showsAll({ filter, searched }: { filter?: string; searched?: string }) {
+  return filter === "All" && searched === ""
+}
+
+function readHiddenSelection({ filter, searched, squares }: Toolbar) {
   const { name, details } = readPanel()!
   const [health] = details.Status
   expect(squares).toContainEqual({ name, health })
-  expect(health.split(" ").at(-1)).not.toBe(filter)
+  expect(
+    [health.split(" ").at(-1), "All"].includes(filter) &&
+      hasText(name, searched)
+  ).toBe(false)
   expect(Object.keys(details)).toContain(
     health.startsWith("was ") ? "Probed at" : "Age"
   )
@@ -243,7 +281,7 @@ function readSelection(rows: PageRow[], toolbar?: Toolbar) {
   const tabStops = [list, ...list.querySelectorAll<HTMLElement>("*")].filter(
     ({ tabIndex }) => tabIndex >= 0
   )
-  if (toolbar.filter !== "All" && selected === -1) {
+  if (!showsAll(toolbar) && selected === -1) {
     expect(tabStops).toHaveLength(1)
     expect(noMatch ? [noMatch] : buttons).toContain(tabStops[0])
     return readHiddenSelection(toolbar)
@@ -316,7 +354,7 @@ type Page = ReturnType<typeof readPage>
 export function expectCurrent() {
   const page = readPage()
   const times = page.rows.map(({ time }) => time).filter((time) => time !== "-")
-  if (page.filter === "All") {
+  if (showsAll(page)) {
     expect(page.rows.length).toBeGreaterThan(0)
     expect(times.length).toBeGreaterThan(0)
     expect(times.some((time) => page.latest.endsWith(` ${time}`))).toBe(true)
@@ -338,7 +376,7 @@ export function expectCurrent() {
 export function expectOld() {
   const page = readPage()
   const times = page.rows.map(({ time }) => time).filter((time) => time !== "-")
-  if (page.filter === "All") {
+  if (showsAll(page)) {
     expect(page.rows.length).toBeGreaterThan(0)
     expectHeaderAndRowsToAgree(page)
   }
@@ -355,7 +393,7 @@ export function expectOld() {
   expect(page.groups).not.toContain("Healthy")
   expect(screen.getByRole("main").textContent).not.toMatch(/\bago\b/)
   expect(page.latest).toMatch(/ \d\d:\d\d:\d\d$|^No results received$/)
-  if (page.filter === "All" && times.length > 0) {
+  if (showsAll(page) && times.length > 0) {
     const newest = times.toSorted().at(-1)!
     expect(page.latest).toMatch(new RegExp(`${newest}$`))
   }

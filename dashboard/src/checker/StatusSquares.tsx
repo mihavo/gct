@@ -2,12 +2,12 @@ import { notProbedYet } from "@/checker/groups"
 import { HealthMark } from "@/components/icons"
 import { Squares } from "@/components/Squares"
 import { byName } from "@/names"
-import type { Health, Target } from "@/targets"
+import type { Target } from "@/targets"
 
 type StatusSquaresProps = {
   targets: Target[]
   selected?: Target
-  filter?: Health
+  isShown: (target: Target) => boolean
   old: boolean
   onPick: (name: string) => void
 }
@@ -15,7 +15,7 @@ type StatusSquaresProps = {
 export function StatusSquares({
   targets,
   selected,
-  filter,
+  isShown,
   old,
   onPick,
 }: StatusSquaresProps) {
@@ -30,7 +30,7 @@ export function StatusSquares({
       mark={(target) =>
         !notProbedYet(target) && <HealthMark health={target.health} />
       }
-      isFaded={({ health }) => filter !== undefined && health !== filter}
+      isFaded={(target) => !isShown(target)}
       onPick={onPick}
     />
   )

@@ -1,9 +1,19 @@
-import { useId, useState } from "react"
+import {
+  useCallback,
+  useId,
+  type Dispatch,
+  type SetStateAction,
+} from "react"
 import { groupTargets } from "@/checker/groups"
 import { HealthFilters } from "@/checker/HealthFilters"
 import type { StateWithRows } from "@/checker/pageState"
 import { ResultBadge } from "@/checker/ResultBadge"
 import { StatusSquares } from "@/checker/StatusSquares"
+import {
+  createFilter,
+  noFilter,
+  type TargetFilter,
+} from "@/checker/targetFilter"
 import { NoMatch, Toolbar } from "@/components/Filters"
 import { HealthShape } from "@/components/icons"
 import {
@@ -13,6 +23,7 @@ import {
   useRows,
   type Rows,
 } from "@/components/RowList"
+import { SearchField } from "@/components/SearchField"
 import type { Health, Target } from "@/targets"
 import { formatDuration } from "@/times"
 
@@ -25,18 +36,20 @@ type RowProps = {
 export function TargetList({
   targets,
   stateName,
+  filter,
+  onFilter,
   onSelect,
   ...props
 }: {
   targets: Target[]
   stateName: StateWithRows["name"]
+  filter: TargetFilter
+  onFilter: Dispatch<SetStateAction<TargetFilter>>
   onSelect: (name: string) => void
 } & RowProps) {
   const { selected, old } = props
-  const [filter, setFilter] = useState<Health>()
-  const groups = groupTargets(
-    targets.filter(({ health }) => !filter || health === filter)
-  )
+  const isShown = createFilter(filter)
+  const groups = groupTargets(targets.filter(isShown))
   const rows = useRows({
     groups: groups.map(({ title, targets }) => ({
       title,
@@ -46,11 +59,24 @@ export function TargetList({
     layout: `${targets.length} ${stateName}`,
     onSelect,
   })
+  const { list } = rows
 
-  function changeFilter(health?: Health) {
-    if (health !== filter) {
-      rows.list.current!.scrollTop = 0
-      setFilter(health)
+  const changeFilter = useCallback(
+    (changes: Partial<TargetFilter>) => {
+      list.current!.scrollTop = 0
+      onFilter((filter) => ({ ...filter, ...changes }))
+    },
+    [list, onFilter]
+  )
+
+  const search = useCallback(
+    (text: string) => changeFilter({ text }),
+    [changeFilter]
+  )
+
+  function changeHealth(health?: Health) {
+    if (health !== filter.health) {
+      changeFilter({ health })
     }
   }
 
@@ -60,15 +86,21 @@ export function TargetList({
         <StatusSquares
           targets={targets}
           selected={selected}
-          filter={filter}
+          isShown={isShown}
           old={old}
           onPick={rows.pick}
         />
         <HealthFilters
           targets={targets}
-          filter={filter}
+          filter={filter.health}
           old={old}
-          onFilter={changeFilter}
+          onFilter={changeHealth}
+        />
+        <SearchField
+          label="Search targets"
+          text={filter.text}
+          onChange={search}
+          className="ml-auto max-w-[200px] min-w-[140px] flex-1"
         />
       </Toolbar>
       <RowList label="Targets" rows={rows}>
@@ -84,16 +116,41 @@ export function TargetList({
             ))}
           </RowGroup>
         ))}
-        {filter && targets.length > 0 && groups.length === 0 && (
+        {targets.length > 0 && groups.length === 0 && (
           <NoMatch
-            text={old ? `No targets were ${filter}` : `No ${filter} targets`}
+            text={<WhyNoMatch {...filter} old={old} />}
             showAll="Show all targets"
             rows={rows}
-            onShowAll={() => changeFilter(undefined)}
+            onShowAll={() => changeFilter(noFilter)}
           />
         )}
       </RowList>
     </div>
+  )
+}
+
+function WhyNoMatch({ text, health, old }: TargetFilter & { old: boolean }) {
+  const searched = text.trim()
+  if (!searched) {
+    return old ? `No targets were ${health}` : `No ${health} targets`
+  }
+  const quoted = (
+    <>
+      "<bdi>{searched}</bdi>"
+    </>
+  )
+  return (
+    <span className="wrap-anywhere">
+      {health && old ? (
+        <>
+          No targets matching {quoted} were {health}
+        </>
+      ) : (
+        <>
+          No {health && `${health} `}targets match {quoted}
+        </>
+      )}
+    </span>
   )
 }
 
