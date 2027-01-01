@@ -20,4 +20,4 @@ Keeping every stored target probe for its 24 hours. Changes of health would then
 
 ## Notes
 
-It deletes up to 500 target probes for each write. The time they covered is no longer in `kept`, so the page shows it as not kept.
+It deletes up to about 500 target probes at a time, until the change of health fits or none are left. Each deletion is saved on its own, so the space adds up. The time they covered is no longer in `kept`, so the page shows it as not kept.
