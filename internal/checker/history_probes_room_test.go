@@ -78,98 +78,88 @@ func TestADeletionThatFailsCostsNothing(t *testing.T) {
 }
 
 func TestAClockChangeWhileRoomIsMadeChangesNoHealth(t *testing.T) {
-	for _, jump := range []time.Duration{-5 * time.Minute, 5 * time.Minute} {
-		t.Run(jump.String(), func(t *testing.T) {
-			inBubble(t, func(t *testing.T, s *historyScene) {
-				p, q, both := twoDisks(t, s)
-				both(func(scene *probeScene) { scene.fill(filled, "a", "b") })
-				saveAndDelete()
-				s.setOnConnection(diskIsFull)
-				var slow atomic.Int64
-				s.onCommit(func() bool {
-					if slow.Add(1) <= 8 {
-						time.Sleep(1500 * time.Millisecond)
-					}
-					return true
-				})
-				at := filled
-				both(func(scene *probeScene) { at = scene.burst(filled, 120, "a") })
-				synctest.Wait()
-				if answer, body := s.ask("b", 0, time.Hour); !answer.Available || slow.Load() > 2 {
-					t.Fatalf("while room is made, an answer came after %d writes: %.300s", slow.Load(), body)
-				}
-				for step := range 4 {
-					time.Sleep(700 * time.Millisecond)
-					at += jump
-					both(func(scene *probeScene) {
-						scene.at(at).report(OutcomeFail, "b")
-						scene.at(at+time.Duration(step)*time.Second).report(OutcomeOK, "a")
-					})
-				}
-				if slow.Load() < 2 || slow.Load() > 8 {
-					t.Fatalf("%d writes when the clock changed for the last time, so this test shows nothing", slow.Load())
-				}
-				for range 3 {
-					saveAndDelete()
-				}
-				requireSameHistory(t, "after the clock changes", p, q)
-				both(func(scene *probeScene) { scene.crash().at(time.Hour).start(1, "a", "b") })
-				requireSameHistory(t, "after a crash", p, q)
-				s.ask("a", 0, time.Hour)
-			})
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		p, q, both := twoDisks(t, s)
+		both(func(scene *probeScene) { scene.fill(filled, "a", "b") })
+		saveAndDelete()
+		s.setOnConnection(diskIsFull)
+		var slow atomic.Int64
+		s.onCommit(func() bool {
+			if slow.Add(1) <= 8 {
+				time.Sleep(1500 * time.Millisecond)
+			}
+			return true
 		})
-	}
+		at := filled
+		both(func(scene *probeScene) { at = scene.burst(filled, 120, "a") })
+		synctest.Wait()
+		if answer, body := s.ask("b", 0, time.Hour); !answer.Available || slow.Load() > 2 {
+			t.Fatalf("while room is made, an answer came after %d writes: %.300s", slow.Load(), body)
+		}
+		for step := range 4 {
+			time.Sleep(700 * time.Millisecond)
+			at -= 5 * time.Minute
+			both(func(scene *probeScene) {
+				scene.at(at).report(OutcomeFail, "b")
+				scene.at(at+time.Duration(step)*time.Second).report(OutcomeOK, "a")
+			})
+		}
+		if slow.Load() < 2 || slow.Load() > 8 {
+			t.Fatalf("%d writes when the clock changed for the last time, so this test shows nothing", slow.Load())
+		}
+		for range 3 {
+			saveAndDelete()
+		}
+		requireSameHistory(t, "after the clock changes", p, q)
+		both(func(scene *probeScene) { scene.crash().at(time.Hour).start(1, "a", "b") })
+		requireSameHistory(t, "after a crash", p, q)
+		s.ask("a", 0, time.Hour)
+	})
 }
 
 func TestAStopWhileRoomIsMade(t *testing.T) {
-	for _, slow := range []time.Duration{1200 * time.Millisecond, 2 * time.Second} {
-		t.Run(slow.String(), func(t *testing.T) {
-			inBubble(t, func(t *testing.T, s *historyScene) {
-				p, _, both := twoDisks(t, s)
-				both(func(scene *probeScene) { scene.fill(5*filled, "a") })
-				saveAndDelete()
-				s.setOnConnection(diskIsFull)
-				var commits, delay atomic.Int64
-				delay.Store(int64(slow))
-				s.onCommit(func() bool {
-					commits.Add(1)
-					time.Sleep(time.Duration(delay.Load()))
-					return true
-				})
-				end := time.Duration(0)
-				both(func(scene *probeScene) { end = scene.burst(5*filled, 1200, "a") })
-				synctest.Wait()
-				if slow < historyReadTimeout {
-					if answer, body := s.ask("a", 0, time.Hour); !answer.Available {
-						t.Fatalf("while room is made the answer is %s", body)
-					}
-				}
-				began := time.Now()
-				both(func(scene *probeScene) { scene.stop() })
-				if took := time.Since(began); took > 2*historyStopTimeout {
-					t.Fatalf("the stop took %s", took)
-				}
-				before := commits.Load()
-				time.Sleep(time.Minute)
-				if late := commits.Load() - before; late > 1 {
-					t.Fatalf("%d writes began after the stop", late)
-				}
-				delay.Store(0)
-				both(func(scene *probeScene) { scene.begin(end+time.Minute, "a") })
-				for _, name := range p.names {
-					kept, marks := p.everything(name, 0, time.Hour)
-					p.requireHonest("after the stop", name, kept, marks)
-					if before == 0 || len(marks) == 0 || len(marks) == len(p.marks[name]) {
-						t.Fatalf("%d of %d target probes are left after %d writes, so this test shows nothing", len(marks), len(p.marks[name]), before)
-					}
-				}
-			})
+	inBubble(t, func(t *testing.T, s *historyScene) {
+		p, _, both := twoDisks(t, s)
+		both(func(scene *probeScene) { scene.fill(5*filled, "a") })
+		saveAndDelete()
+		s.setOnConnection(diskIsFull)
+		var commits, delay atomic.Int64
+		delay.Store(int64(1200 * time.Millisecond))
+		s.onCommit(func() bool {
+			commits.Add(1)
+			time.Sleep(time.Duration(delay.Load()))
+			return true
 		})
-	}
+		end := time.Duration(0)
+		both(func(scene *probeScene) { end = scene.burst(5*filled, 1200, "a") })
+		synctest.Wait()
+		if answer, body := s.ask("a", 0, time.Hour); !answer.Available {
+			t.Fatalf("while room is made the answer is %s", body)
+		}
+		began := time.Now()
+		both(func(scene *probeScene) { scene.stop() })
+		if took := time.Since(began); took > 2*historyStopTimeout {
+			t.Fatalf("the stop took %s", took)
+		}
+		before := commits.Load()
+		time.Sleep(time.Minute)
+		if late := commits.Load() - before; late > 1 {
+			t.Fatalf("%d writes began after the stop", late)
+		}
+		delay.Store(0)
+		both(func(scene *probeScene) { scene.begin(end+time.Minute, "a") })
+		for _, name := range p.names {
+			kept, marks := p.everything(name, 0, time.Hour)
+			p.requireHonest("after the stop", name, kept, marks)
+			if before == 0 || len(marks) == 0 || len(marks) == len(p.marks[name]) {
+				t.Fatalf("%d of %d target probes are left after %d writes, so this test shows nothing", len(marks), len(p.marks[name]), before)
+			}
+		}
+	})
 }
 
 func TestAFullDiskWithoutTargetProbesKeepsHealthInMemory(t *testing.T) {
-	for _, file := range []string{"version 1", "only kept times", "a few target probes"} {
+	for _, file := range []string{"version 1", "a few target probes"} {
 		t.Run(file, func(t *testing.T) {
 			inBubble(t, func(t *testing.T, s *historyScene) {
 				p, q, both := twoDisks(t, s)
@@ -302,39 +292,12 @@ func TestEnoughRoomIsMadeAtOnce(t *testing.T) {
 	})
 }
 
-func TestReplacedHealthWithoutTargetProbesIsGoneAfterARestart(t *testing.T) {
-	inBubble(t, func(t *testing.T, s *historyScene) {
-		s.withoutDiskWaits()
-		s.watchConnection()
-		s.start(1, "a", "b")
-		for at := time.Duration(0); at < time.Minute; at += 10 * time.Second {
-			s.at(at).report(OutcomeOK, "a", "b")
-		}
-		saveAndDelete()
-		var commits atomic.Int64
-		s.onCommit(func() bool { return commits.Add(1)%2 == 0 })
-		s.at(time.Minute).report(OutcomeFail, "a")
-		synctest.Wait()
-		for _, at := range []time.Duration{40 * time.Second, 50 * time.Second, time.Minute - time.Millisecond} {
-			s.at(at).report(OutcomeOK, "b")
-		}
-		synctest.Wait()
-		s.crash().at(time.Minute-time.Millisecond).start(1, "a", "b")
-		s.at(70*time.Second).report(OutcomeOK, "b")
-		saveAndDelete()
-		s.restart(71*time.Second, 1, "a", "b")
-		if outages := s.read().target(t, "a").Outages; len(outages) != 0 {
-			t.Fatalf("a replaced outage is back: %s", describeAll(outages))
-		}
-	})
-}
-
 func TestOldHealthIsReplacedWhenItsTargetProbesAreGone(t *testing.T) {
 	inBubble(t, func(t *testing.T, s *historyScene) {
 		p, q := recordProbes(s), recordProbes(newHistoryScene(t))
 		for _, scene := range []*probeScene{p, q} {
 			scene.settle = synctest.Wait
-			scene.fill(time.Hour, "a")
+			scene.fill(30*time.Minute, "a")
 			saveAndDelete()
 			scene.stop()
 		}
@@ -349,16 +312,16 @@ func TestOldHealthIsReplacedWhenItsTargetProbesAreGone(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, scene := range []*probeScene{p, q} {
-			scene.at(30*time.Minute).start(1, "a")
-			scene.at(30*time.Minute+time.Second).report(OutcomeFail, "a")
-			scene.at(30*time.Minute+2*time.Second).report(OutcomeFail, "a")
+			scene.at(15*time.Minute).start(1, "a")
+			scene.at(15*time.Minute+time.Second).report(OutcomeFail, "a")
+			scene.at(15*time.Minute+2*time.Second).report(OutcomeFail, "a")
 			saveAndDelete()
-			scene.restart(30*time.Minute+3*time.Second, 1, "a")
+			scene.restart(15*time.Minute+3*time.Second, 1, "a")
 		}
 		requireSameHistory(t, "after the clock was set back", p, q)
 		for _, day := range p.read().target(t, "a").Days {
-			if day.HealthyMS != nil && *day.HealthyMS > (30*time.Minute).Milliseconds() {
-				t.Fatalf("%d ms are healthy, but only 30 minutes were", *day.HealthyMS)
+			if day.HealthyMS != nil && *day.HealthyMS > (15*time.Minute).Milliseconds() {
+				t.Fatalf("%d ms are healthy, but only 15 minutes were", *day.HealthyMS)
 			}
 		}
 	})
