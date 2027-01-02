@@ -29,7 +29,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0085 | [A route without a timeout gets 10 s](0085-a-route-without-a-timeout-gets-10-s.md) | Accepted | 2026-12-06 |
 | 0086 | [An upstream timeout answers 504](0086-an-upstream-timeout-answers-504.md) | Accepted | 2026-12-06 |
 | 0087 | [Retry GET and HEAD on refused connections only](0087-retry-get-and-head-on-refused-connections-only.md) | Accepted | 2026-12-06 |
-| 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted | 2026-12-06 |
+| 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted (amended) | 2026-12-06 |
 | 0089 | [The breaker trips on consecutive failures](0089-the-breaker-trips-on-consecutive-failures.md) | Accepted | 2026-12-15 |
 | 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
 | 0095 | [The breaker counts transport errors and 503 as failures](0095-the-breaker-counts-transport-errors-and-503-as-failures.md) | Accepted | 2026-12-19 |
@@ -54,7 +54,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0123 | [A request for an unhealthy upstream gets 503 without calling it](0123-an-unhealthy-upstream-gets-503-without-being-called.md) | Accepted | 2026-12-22 |
 | 0124 | [The gate forwards when it has no fresh health answer](0124-the-gate-forwards-when-it-has-no-fresh-health-answer.md) | Accepted | 2026-12-22 |
 | 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
-| 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted | 2026-12-22 |
+| 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted (amended) | 2026-12-22 |
 | 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
 | 0131 | [The gate refuses to start on a checker_url that is not an absolute http URL](0131-the-gate-refuses-to-start-on-a-checker-url-that-is-not-absolute.md) | Accepted | 2026-12-24 |
 | 0132 | [A health answer without targets is a failed poll](0132-a-health-answer-without-targets-is-a-failed-poll.md) | Accepted | 2026-12-24 |
@@ -90,6 +90,10 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
 | 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
 | 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
+| 0303 | [A route has one location or a list of named instances](0303-a-route-has-one-location-or-a-list-of-named-instances.md) | Accepted | 2027-01-02 |
+| 0304 | [Each upstream instance has its own breaker](0304-each-upstream-instance-has-its-own-breaker.md) | Accepted | 2027-01-02 |
+| 0305 | [A retry goes to another instance at once](0305-a-retry-goes-to-another-instance-at-once.md) | Accepted | 2027-01-02 |
+| 0306 | [A route without a usable instance answers 503 at once](0306-a-route-without-a-usable-instance-answers-503-at-once.md) | Accepted | 2027-01-02 |
 
 ## limiter
 
@@ -312,7 +316,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 | 0203 | [The Gate page has squares and filters, but no search and no divider](0203-the-gate-page-has-squares-and-filters-but-no-search-and-no-divider.md) | Accepted | 2026-12-29 |
-| 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted | 2026-12-29 |
+| 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted (amended) | 2026-12-29 |
 | 0205 | [The Gate page draws the request path in five steps](0205-the-gate-page-draws-the-request-path-in-five-steps.md) | Accepted | 2026-12-29 |
 | 0206 | [The Gate page's header is about turned away requests only](0206-the-gate-pages-header-is-about-turned-away-requests-only.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
@@ -365,11 +369,13 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted (amended) | 2026-12-30 |
 | 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
 | 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted (amended) | 2026-12-30 |
-| 0287 | [The History view reads the history on a change of health and every minute](0287-the-history-view-reads-the-history-on-a-change-of-health-and-every-minute.md) | Accepted | 2026-12-30 |
+| 0287 | [The History view reads the history on a change of health and every minute](0287-the-history-view-reads-the-history-on-a-change-of-health-and-every-minute.md) | Accepted (amended) | 2026-12-30 |
 | 0288 | [The address says when the History view is open](0288-the-address-says-when-the-history-view-is-open.md) | Accepted | 2026-12-30 |
 | 0289 | [The Checker page has a search for targets](0289-the-checker-page-has-a-search-for-targets.md) | Accepted | 2026-12-30 |
 | 0290 | [All times in the History view are in UTC](0290-all-times-in-the-history-view-are-in-utc.md) | Accepted | 2026-12-30 |
 | 0302 | [Switching between List and History is no step for the back button](0302-switching-between-list-and-history-is-no-step-for-the-back-button.md) | Accepted | 2027-01-02 |
+| 0307 | [A route with an instance out needs attention](0307-a-route-with-an-instance-out-needs-attention.md) | Accepted | 2027-01-02 |
+| 0308 | [The History view asks again when the targets arrive again](0308-the-history-view-asks-again-when-the-targets-arrive-again.md) | Accepted | 2027-01-02 |
 | 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted (amended) | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |

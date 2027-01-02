@@ -1,6 +1,6 @@
 # ADR-0204: Routes move only between two groups
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0307](0307-a-route-with-an-instance-out-needs-attention.md) (a forwarded route with an instance out needs attention too)
 - Date: 2026-12-29
 - Component: dashboard
 - Related: [ADR-0171](0171-the-selected-target-stays-selected-until-the-user-picks-another.md), [ADR-0179](0179-the-list-sorts-names-the-same-way-in-every-browser.md), [ADR-0203](0203-the-gate-page-has-squares-and-filters-but-no-search-and-no-divider.md)

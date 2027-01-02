@@ -1,6 +1,6 @@
 # ADR-0287: The History view reads the history on a change of health and every minute
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0308](0308-the-history-view-asks-again-when-the-targets-arrive-again.md) (also when the targets arrive again)
 - Date: 2026-12-30
 - Component: dashboard
 - Related: [ADR-0150](0150-the-dashboard-shows-each-targets-health-and-latest-probe-result.md), [ADR-0172](0172-the-dashboard-asks-at-once-when-its-tab-is-shown-again.md), [ADR-0174](0174-the-dashboard-waits-five-seconds-for-an-answer.md), [ADR-0285](0285-the-page-works-out-uptime-bars-and-incidents.md)
