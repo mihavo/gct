@@ -1,6 +1,6 @@
 # ADR-0304: Each upstream instance has its own breaker
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR-0310](0310-one-request-counts-at-most-once-for-an-instances-breaker.md) (a request counts at most once, not every attempt)
 - Date: 2027-01-02
 - Component: gateway
 - Related: [ADR-0089](0089-the-breaker-trips-on-consecutive-failures.md), [ADR-0095](0095-the-breaker-counts-transport-errors-and-503-as-failures.md), [ADR-0097](0097-the-breaker-is-set-per-route-with-a-default.md), [ADR-0303](0303-a-route-has-one-location-or-a-list-of-named-instances.md)
