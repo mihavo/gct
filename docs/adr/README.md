@@ -369,6 +369,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0288 | [The address says when the History view is open](0288-the-address-says-when-the-history-view-is-open.md) | Accepted | 2026-12-30 |
 | 0289 | [The Checker page has a search for targets](0289-the-checker-page-has-a-search-for-targets.md) | Accepted | 2026-12-30 |
 | 0290 | [All times in the History view are in UTC](0290-all-times-in-the-history-view-are-in-utc.md) | Accepted | 2026-12-30 |
+| 0302 | [Switching between List and History is no step for the back button](0302-switching-between-list-and-history-is-no-step-for-the-back-button.md) | Accepted | 2027-01-02 |
 | 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted (amended) | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
