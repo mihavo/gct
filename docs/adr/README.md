@@ -91,6 +91,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
 | 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
 | 0303 | [A route has one location or a list of named instances](0303-a-route-has-one-location-or-a-list-of-named-instances.md) | Accepted | 2027-01-02 |
+| 0304 | [Each upstream instance has its own breaker](0304-each-upstream-instance-has-its-own-breaker.md) | Accepted | 2027-01-02 |
 
 ## limiter
 
