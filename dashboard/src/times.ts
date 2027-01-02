@@ -47,3 +47,28 @@ export function formatDateAndTime(time: number) {
   })
   return `${date}, ${formatTime(time)}`
 }
+
+export function formatUtcDate(time: number) {
+  return new Date(time).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  })
+}
+
+export function formatUtcWeekday(time: number) {
+  return new Date(time).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  })
+}
+
+export function formatUtcTime(time: number) {
+  return `${new Date(time).toISOString().slice(11, 19)} UTC`
+}
+
+export function formatUtcDateAndTime(time: number) {
+  return `${formatUtcDate(time)}, ${formatUtcTime(time)}`
+}

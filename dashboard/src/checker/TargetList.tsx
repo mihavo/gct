@@ -14,6 +14,7 @@ import {
   noFilter,
   type TargetFilter,
 } from "@/checker/targetFilter"
+import { WhyNoMatch } from "@/checker/WhyNoMatch"
 import { NoMatch, Toolbar } from "@/components/Filters"
 import { HealthShape } from "@/components/icons"
 import {
@@ -126,31 +127,6 @@ export function TargetList({
         )}
       </RowList>
     </div>
-  )
-}
-
-function WhyNoMatch({ text, health, old }: TargetFilter & { old: boolean }) {
-  const searched = text.trim()
-  if (!searched) {
-    return old ? `No targets were ${health}` : `No ${health} targets`
-  }
-  const quoted = (
-    <>
-      "<bdi>{searched}</bdi>"
-    </>
-  )
-  return (
-    <span className="wrap-anywhere">
-      {health && old ? (
-        <>
-          No targets matching {quoted} were {health}
-        </>
-      ) : (
-        <>
-          No {health && `${health} `}targets match {quoted}
-        </>
-      )}
-    </span>
   )
 }
 

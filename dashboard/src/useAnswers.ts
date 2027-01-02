@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export type Received<Answer> = { answer: Answer; at: number }
 
@@ -7,22 +7,43 @@ export type Known<Answer> = {
   received?: Received<Answer>
 }
 
-const intervalMs = 2000
 const answerLimitMs = 5000
 
 type Update<Answer> = (known: Known<Answer>) => Known<Answer>
 
 type Fetch<Answer> = (signal: AbortSignal) => Promise<Answer>
 
+type Asking = { intervalMs?: number; open?: boolean; askOnChangeOf?: string }
+
 export function useAnswers<Answer>(
   fetchAnswer: Fetch<Answer>,
-  afterHiding: Update<Answer>
+  afterHiding: Update<Answer>,
+  { intervalMs = 2000, open = true, askOnChangeOf }: Asking = {}
 ) {
   const [known, setKnown] = useState<Known<Answer>>({ contact: "waiting" })
-  useEffect(
-    () => watchAnswers(fetchAnswer, afterHiding, setKnown),
-    [fetchAnswer, afterHiding]
-  )
+  const watch = useRef<ReturnType<typeof watchAnswers>>(undefined)
+  const seen = useRef(askOnChangeOf)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const started = watchAnswers(fetchAnswer, afterHiding, intervalMs, setKnown)
+    watch.current = started
+    return () => {
+      watch.current = undefined
+      started.end()
+    }
+  }, [fetchAnswer, afterHiding, intervalMs, open])
+
+  useEffect(() => {
+    const before = seen.current
+    seen.current = askOnChangeOf
+    if (before !== undefined && before !== askOnChangeOf) {
+      watch.current?.askAgain()
+    }
+  }, [askOnChangeOf])
+
   return known
 }
 
@@ -33,6 +54,7 @@ function afterFailure<Answer>({ received }: Known<Answer>): Known<Answer> {
 function watchAnswers<Answer>(
   fetchAnswer: Fetch<Answer>,
   afterHiding: Update<Answer>,
+  intervalMs: number,
   learn: (update: Update<Answer>) => void
 ) {
   const requests = new Set<AbortController>()
@@ -88,12 +110,21 @@ function watchAnswers<Answer>(
     }
   }
 
-  document.addEventListener("visibilitychange", followTab)
-  followTab()
+  function askAgain() {
+    if (interval !== undefined) {
+      clearInterval(interval)
+      start()
+    }
+  }
 
-  return () => {
+  function end() {
     document.removeEventListener("visibilitychange", followTab)
     stop()
     learn(afterHiding)
   }
+
+  document.addEventListener("visibilitychange", followTab)
+  followTab()
+
+  return { askAgain, end }
 }

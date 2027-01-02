@@ -1,14 +1,17 @@
-import { Hono } from "hono"
+import { Hono, type Context } from "hono"
 import { readAnswer } from "./answer.ts"
 
 export function checkerReads(checkerUrl: URL) {
-  return new Hono().get("/api/targets", async (c) => {
+  const read = (path: string) => async (c: Context) => {
     c.header("Cache-Control", "no-store")
     try {
-      const answer = await readAnswer(new URL("/targets", checkerUrl))
+      const answer = await readAnswer(new URL(path, checkerUrl))
       return c.body(answer, 200, { "Content-Type": "application/json" })
     } catch {
       return c.json({ error: "can't reach the checker" }, 502)
     }
-  })
+  }
+  return new Hono()
+    .get("/api/targets", read("/targets"))
+    .get("/api/history", read("/history"))
 }
