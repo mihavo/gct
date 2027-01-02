@@ -17,7 +17,12 @@ type DayCardProps = {
 export function DayCard({ words, strip, index, count, old }: DayCardProps) {
   const card = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => place(card.current!, strip, (index + 0.5) / count))
+  useLayoutEffect(() => {
+    const placeCard = () => place(card.current!, strip, (index + 0.5) / count)
+    placeCard()
+    window.addEventListener("resize", placeCard)
+    return () => window.removeEventListener("resize", placeCard)
+  })
 
   return (
     <div
@@ -73,11 +78,9 @@ function place(card: HTMLElement, strip: HTMLElement, share: number) {
   const below = bars.bottom + gap
   const above = bars.top - gap - height
   const lowest = view.bottom - height - margin
-  const top = clamp(
-    below <= lowest || above < view.top ? below : above,
-    view.top + margin,
-    lowest
-  )
+  const beside = below <= lowest || above < view.top ? below : above
+  const isInView = bars.bottom > view.top && bars.top < view.bottom
+  const top = isInView ? clamp(beside, view.top + margin, lowest) : beside
   card.style.left = `${left - origin.left}px`
   card.style.top = `${top - origin.top}px`
 }

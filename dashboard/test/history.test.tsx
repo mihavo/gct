@@ -1,5 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import {
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest"
 import {
   advance,
   goBack,
@@ -301,6 +308,53 @@ describe("the card for a day", () => {
     press("orders", "Home")
     fireEvent.blur(strip("orders"))
     expect(card()).toBeNull()
+  })
+
+  test("closes with Escape wherever the focus is", async () => {
+    await open()
+    const field = screen.getByRole("searchbox")
+    field.focus()
+    point("billing", 40)
+    fireEvent.keyDown(field, { key: "Escape", shiftKey: true })
+    expect(card()).not.toBeNull()
+    expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(true)
+    expect(card()).toBeNull()
+    point("billing", 40)
+    expect(card()).toBeNull()
+    point("billing", 41)
+    expect(card()).not.toBeNull()
+
+    field.blur()
+    press("orders", "End")
+    point("billing", 40)
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    expect(card()).toBeNull()
+    expect(valueText("orders")).toMatch(/^Last 90 days/)
+  })
+
+  test("moves with its bar when the window changes its size", async () => {
+    const parent = vi
+      .spyOn(HTMLElement.prototype, "offsetParent", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.parentElement
+      })
+    onTestFinished(() => parent.mockRestore())
+    await open()
+    point("billing", 40)
+    const shown = card() as HTMLElement
+    shown.parentElement!.getBoundingClientRect = () =>
+      new DOMRect(0, 0, 1800, 900)
+    const resize = (left: number) => {
+      strip("billing").getBoundingClientRect = () =>
+        new DOMRect(left, 0, 900, 28)
+      fireEvent(window, new Event("resize"))
+      return shown.style.left
+    }
+    expect(resize(0)).toBe("405px")
+    expect(resize(900)).toBe("1305px")
+
+    press("billing", "Escape")
+    expect(resize(0)).toBe("1305px")
   })
 
   test("follows the keys or the mouse, whichever moved last", async () => {

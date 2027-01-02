@@ -14,6 +14,7 @@ import { clamp } from "@/checker/history/clamp"
 import { DayCard } from "@/checker/history/DayCard"
 import { Legend } from "@/checker/history/DayBars"
 import { ranges, type Range } from "@/checker/history/days"
+import { hasModifier } from "@/checker/history/hasModifier"
 import type { HistoryState } from "@/checker/history/historyState"
 import { inOrder, rowsOf } from "@/checker/history/rows"
 import {
@@ -218,6 +219,20 @@ function Overview({
     isHeld: pointed !== undefined,
   })
   const card = pointed && shown.includes(pointed.target) ? pointed : undefined
+  const isOpen = card !== undefined
+
+  useEffect(() => {
+    if (!isOpen) {
+      return
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !hasModifier(event)) {
+        moveCursor(undefined)
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape, true)
+    return () => window.removeEventListener("keydown", closeOnEscape, true)
+  }, [isOpen, moveCursor])
 
   useLayoutEffect(() => {
     if (hovered && !hovered.strip.isConnected) {

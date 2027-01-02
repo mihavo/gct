@@ -1,5 +1,6 @@
 import { memo, type KeyboardEvent, type PointerEvent } from "react"
 import { clamp } from "@/checker/history/clamp"
+import { hasModifier } from "@/checker/history/hasModifier"
 import type { TargetRow } from "@/checker/history/rows"
 import { formatUptime } from "@/checker/history/words"
 import { DayBars } from "@/checker/history/DayBars"
@@ -26,7 +27,7 @@ type TargetBarsProps = {
   cursor?: number
   lostFocus: LostFocus
   onHover: (pointing?: Pointing, position?: Position) => void
-  onCursor: (pointing?: Pointing) => void
+  onCursor: (pointing: Pointing) => void
   onLeave: () => void
 }
 
@@ -97,11 +98,7 @@ function Strip({
   }
 
   function followKeys(event: KeyboardEvent<HTMLElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-      return
-    }
-    if (event.key === "Escape") {
-      onCursor(undefined)
+    if (hasModifier(event)) {
       return
     }
     const from = pointed ?? cursor
