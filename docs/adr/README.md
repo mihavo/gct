@@ -316,7 +316,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0201 | [The Gate page has no warning for a lost Redis or issuer](0201-the-gate-page-has-no-warning-for-a-lost-redis-or-issuer.md) | Accepted | 2026-12-29 |
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 | 0203 | [The Gate page has squares and filters, but no search and no divider](0203-the-gate-page-has-squares-and-filters-but-no-search-and-no-divider.md) | Accepted | 2026-12-29 |
-| 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted | 2026-12-29 |
+| 0204 | [Routes move only between two groups](0204-routes-move-only-between-two-groups.md) | Accepted (amended) | 2026-12-29 |
 | 0205 | [The Gate page draws the request path in five steps](0205-the-gate-page-draws-the-request-path-in-five-steps.md) | Accepted | 2026-12-29 |
 | 0206 | [The Gate page's header is about turned away requests only](0206-the-gate-pages-header-is-about-turned-away-requests-only.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
@@ -369,11 +369,13 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0284 | [The history tells a checker that wasn't running from missing data](0284-the-history-tells-a-checker-that-wasnt-running-from-missing-data.md) | Accepted (amended) | 2026-12-30 |
 | 0285 | [The page works out uptime, bars and incidents](0285-the-page-works-out-uptime-bars-and-incidents.md) | Accepted | 2026-12-30 |
 | 0286 | [The history answer has daily totals and at most 1,000 outages per target](0286-the-history-answer-has-daily-totals-and-at-most-1-000-outages-per-target.md) | Accepted (amended) | 2026-12-30 |
-| 0287 | [The History view reads the history on a change of health and every minute](0287-the-history-view-reads-the-history-on-a-change-of-health-and-every-minute.md) | Accepted | 2026-12-30 |
+| 0287 | [The History view reads the history on a change of health and every minute](0287-the-history-view-reads-the-history-on-a-change-of-health-and-every-minute.md) | Accepted (amended) | 2026-12-30 |
 | 0288 | [The address says when the History view is open](0288-the-address-says-when-the-history-view-is-open.md) | Accepted | 2026-12-30 |
 | 0289 | [The Checker page has a search for targets](0289-the-checker-page-has-a-search-for-targets.md) | Accepted | 2026-12-30 |
 | 0290 | [All times in the History view are in UTC](0290-all-times-in-the-history-view-are-in-utc.md) | Accepted | 2026-12-30 |
 | 0302 | [Switching between List and History is no step for the back button](0302-switching-between-list-and-history-is-no-step-for-the-back-button.md) | Accepted | 2027-01-02 |
+| 0307 | [A route with an instance out needs attention](0307-a-route-with-an-instance-out-needs-attention.md) | Accepted | 2027-01-02 |
+| 0308 | [The History view asks again when the targets arrive again](0308-the-history-view-asks-again-when-the-targets-arrive-again.md) | Accepted | 2027-01-02 |
 | 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted (amended) | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
