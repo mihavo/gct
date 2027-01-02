@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/mihavo/gct/internal/config"
@@ -71,6 +73,47 @@ func TestLookup(t *testing.T) {
 			}
 			if route.Name != tt.wantRoute {
 				t.Errorf("Lookup(%q) route = %q, want %q", tt.path, route.Name, tt.wantRoute)
+			}
+		})
+	}
+}
+
+func TestNotFoundAnswerShowsThePathAsItIs(t *testing.T) {
+	table, err := buildRoutingTable([]config.RoutesConfig{
+		{Name: "auth", Prefix: "/auth", Location: "http://localhost:8081"},
+	})
+	if err != nil {
+		t.Fatalf("building routing table: %v", err)
+	}
+	h := NewHandler(&table, nil)
+
+	for _, tt := range []struct{ name, path, shown string }{
+		{"string verb", "/a%sb", `/a%sb`},
+		{"percent sign at the end", "/100%", `/100%`},
+		{"several verbs", "/%d%v%%", `/%d%v%%`},
+		{"indexed verb", "/%[2]s", `/%[2]s`},
+		{"text of a formatting error", "/%!s(MISSING)", `/%!s(MISSING)`},
+		{"quotes", `/say "hi"`, `/say \"hi\"`},
+		{"backslash", `/a\b`, `/a\\b`},
+		{"markup", "/<b>&", `/\u003cb\u003e\u0026`},
+		{"line break", "/a\nb", `/a\nb`},
+		{"invalid UTF-8", "/a\xffb", "/a\ufffdb"},
+		{"other letters", "/καφές", `/καφές`},
+		{"empty", "", ``},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.URL.Path = tt.path
+			rec := breakerDo(h, req)
+
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+			}
+			if got := rec.Result().Header.Get("Content-Type"); got != "application/json" {
+				t.Errorf("Content-Type = %q, want application/json", got)
+			}
+			if want := `{"error":"Requested path ` + tt.shown + ` not found"}` + "\n"; rec.Body.String() != want {
+				t.Errorf("body = %q, want %q", rec.Body, want)
 			}
 		})
 	}
