@@ -45,7 +45,8 @@ const utcTimes = { time: formatUtcTime, dateAndTime: formatUtcDateAndTime }
 export function CheckerPage({ opened, setUp }: PageProps) {
   const view: View = opened.get("view") === "history" ? "history" : "list"
   const times = view === "history" ? utcTimes : localTimes
-  const state = pageState(useAnswers(fetchTargets, afterHiding))
+  const known = useAnswers(fetchTargets, afterHiding)
+  const state = pageState(known)
   const [filter, setFilter] = useState(noFilter)
   const [range, setRange] = useState<Range>(90)
   const now = useNow(state.name === "current")
@@ -55,6 +56,7 @@ export function CheckerPage({ opened, setUp }: PageProps) {
     intervalMs: 60_000,
     open: view === "history",
     askOnChangeOf: history.healthsOf(rows?.received.answer.targets),
+    askOnReturn: known.returns,
   })
   const historyState = useMemo(
     () => history.historyState(knownHistory),

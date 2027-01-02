@@ -54,7 +54,7 @@ The [health filters and the search](/dashboard#squares-and-filters) work as in t
 
 ## When it is updated
 
-The view asks for the history when you open it, whenever a target's health changes, and otherwise once a minute. So a new outage shows up after about two seconds. In a hidden tab, in the list and on another page, nothing asks for it.
+The view asks for the history when you open it, whenever a target's health changes, and otherwise once a minute. So a new outage shows up after about two seconds. It also asks when the targets' health arrives again after it couldn't be read, so the bars don't stay old after a short loss of the connection. In a hidden tab, in the list and on another page, nothing asks for it.
 
 ## Messages
 
@@ -62,7 +62,7 @@ The view asks for the history when you open it, whenever a target's health chang
 | --- | --- |
 | Loading the history | The first answer hasn't arrived yet |
 | The history isn't available | The checker answers, but can't use its [history file](/reference/checker#history-file), or is still reading it after a start. Its log says if opening the file failed. The list still works. |
-| Can't read the history | The health of the targets arrives, but the history doesn't: the request failed or took longer than five seconds. The page tries again every minute. If there was an earlier answer, its bars stay, and the strip says from when they are. |
+| Can't read the history | The health of the targets arrives, but the history doesn't: the request failed or took longer than five seconds. The page tries again every minute, and at once when a target's health changes. If there was an earlier answer, its bars stay, and the strip says from when they are. |
 | Can't reach the checker | Neither arrives. The last bars stay on the page. |
 | No results to show | The same, but the page has nothing from before |
 | No history to show | The checker can't be reached, and the page has the targets but no history from before |

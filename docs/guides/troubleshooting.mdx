@@ -180,6 +180,10 @@ The page goes back to normal by itself, so you don't have to reload it. When one
 | `No new results since` with a time, or `No results are arriving` | The checker runs, but no target probe has finished lately. Restart the checker and read its log. |
 | `Can't reach the checker` | Start the checker, and check that [`CHECKER_URL`](/dashboard#checker_url) has its address and [port](/reference/checker#server-port). If both are right, check that the dashboard's own server still runs. |
 | `No results yet` | Wait for the first target probes. If they never come, the page says so. |
+| `The history isn't available` | Right after a start, wait a minute, because the checker may still be reading its [history file](/reference/checker#history-file). If the message stays, look in the checker's log for `opening the history failed`. Fix what its `error` says and restart the checker. |
+| `Can't read the history` | The checker sends the targets' health, but not the history. Check that the checker is a version that answers [`GET /history`](/reference/checker#get-%2Fhistory), and that the answer takes less than five seconds. |
+
+[History view](/dashboard/history#messages) explains every other text about the history.
 
 ### Gate page
 

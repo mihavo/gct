@@ -380,6 +380,53 @@ describe("the history is asked for", () => {
     expect(asked.history).toBe(2)
   })
 
+  test("once when the targets arrive again after a failure", async () => {
+    const { answers, asked } = await open()
+    const failure = () => new Response(null, { status: 500 })
+    const targets = answers.targets
+    const history = answers.history
+    await advance(50_000)
+    answers.targets = failure
+    answers.history = failure
+    await advance(12_000)
+    expect(asked.history).toBe(2)
+    expect(mainText()).toContain("Until")
+
+    answers.targets = targets
+    answers.history = history
+    await advance(2000)
+    expect(asked.history).toBe(3)
+    expect(mainText()).not.toContain("Until")
+    await advance(10_000)
+    expect(asked.history).toBe(3)
+
+    answers.targets = failure
+    await advance(2000)
+    await hideTab()
+    answers.targets = targets
+    await showTab()
+    await advance(10_000)
+    expect(asked.history).toBe(4)
+  })
+
+  test("when the first targets arrive after a failure", async () => {
+    const { answers, asked } = await open(historyWith(), "/gate")
+    const { targets, history } = answers
+    answers.targets = () => new Response(null, { status: 500 })
+    answers.history = answers.targets
+    await openPage("Checker")
+    click("History")
+    await advance(4000)
+    expect(mainText()).toContain("No results to show")
+    expect(asked.history).toBe(1)
+
+    answers.targets = targets
+    answers.history = history
+    await advance(2000)
+    expect(asked.history).toBe(2)
+    expect(rowNames()).toHaveLength(3)
+  })
+
   test("and an older answer never replaces a newer one", async () => {
     const { answers } = await open()
     answers.history = async () => {

@@ -1,6 +1,10 @@
 import type { TargetFilter } from "@/checker/targetFilter"
 
-export function WhyNoMatch({ text, health, old }: TargetFilter & { old: boolean }) {
+export function WhyNoMatch({
+  text,
+  health,
+  old,
+}: TargetFilter & { old: boolean }) {
   const searched = text.trim()
   if (!searched) {
     return old ? `No targets were ${health}` : `No ${health} targets`
