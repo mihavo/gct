@@ -74,7 +74,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0199 | [The Gate page says when the checker has no target for a route](0199-the-gate-page-says-when-the-checker-has-no-target-for-a-route.md) | Accepted | 2026-12-29 |
 | 0202 | [The Gate page shows the settings a route really uses](0202-the-gate-page-shows-the-settings-a-route-really-uses.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
-| 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
+| 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted (amended) | 2026-12-29 |
 | 0216 | [The gate and the checker write no passwords to their logs](0216-the-gate-and-the-checker-write-no-passwords-to-their-logs.md) | Accepted (amended) | 2026-12-29 |
 | 0229 | [A server block without a port stops the start of the gate and the tailer](0229-a-server-block-without-a-port-stops-the-start-of-the-gate-and-the-tailer.md) | Accepted | 2026-12-29 |
 | 0230 | [No password from any URL in the config reaches the logs](0230-no-password-from-any-url-in-the-config-reaches-the-logs.md) | Accepted (amended) | 2026-12-29 |
@@ -94,6 +94,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0304 | [Each upstream instance has its own breaker](0304-each-upstream-instance-has-its-own-breaker.md) | Accepted | 2027-01-02 |
 | 0305 | [A retry goes to another instance at once](0305-a-retry-goes-to-another-instance-at-once.md) | Accepted | 2027-01-02 |
 | 0306 | [A route without a usable instance answers 503 at once](0306-a-route-without-a-usable-instance-answers-503-at-once.md) | Accepted | 2027-01-02 |
+| 0309 | [The gate's status lists the instances of every route](0309-the-gates-status-lists-the-instances-of-every-route.md) | Accepted | 2027-01-02 |
 
 ## limiter
 
@@ -320,7 +321,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0205 | [The Gate page draws the request path in five steps](0205-the-gate-page-draws-the-request-path-in-five-steps.md) | Accepted | 2026-12-29 |
 | 0206 | [The Gate page's header is about turned away requests only](0206-the-gate-pages-header-is-about-turned-away-requests-only.md) | Accepted | 2026-12-29 |
 | 0207 | [The gate works out each route's Request Handling](0207-the-gate-works-out-each-routes-request-handling.md) | Accepted | 2026-12-29 |
-| 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted | 2026-12-29 |
+| 0208 | [The gate answers its status at GET /routes](0208-the-gate-answers-its-status-at-get-routes.md) | Accepted (amended) | 2026-12-29 |
 | 0209 | [The Gate page treats old data like the Checker page and drops the countdown](0209-the-gate-page-treats-old-data-like-the-checker-page-and-drops-the-countdown.md) | Accepted | 2026-12-29 |
 | 0210 | [The tailer streams its lines to the page as server-sent events](0210-the-tailer-streams-its-lines-to-the-page-as-server-sent-events.md) | Accepted | 2026-12-29 |
 | 0211 | [The tailer keeps its latest 2,000 lines and sends them first](0211-the-tailer-keeps-its-latest-2-000-lines-and-sends-them-first.md) | Accepted (amended) | 2026-12-29 |
@@ -376,6 +377,7 @@ The web app that shows what the checker, the gate and the tailer know.
 | 0302 | [Switching between List and History is no step for the back button](0302-switching-between-list-and-history-is-no-step-for-the-back-button.md) | Accepted | 2027-01-02 |
 | 0307 | [A route with an instance out needs attention](0307-a-route-with-an-instance-out-needs-attention.md) | Accepted | 2027-01-02 |
 | 0308 | [The History view asks again when the targets arrive again](0308-the-history-view-asks-again-when-the-targets-arrive-again.md) | Accepted | 2027-01-02 |
+| 0309 | [The gate's status lists the instances of every route](0309-the-gates-status-lists-the-instances-of-every-route.md) | Accepted | 2027-01-02 |
 | 0291 | [The history has two JSON answers, one for all targets and one for single probes](0291-the-history-has-two-json-answers.md) | Accepted (amended) | 2026-12-30 |
 | 0295 | [The history answer says from when on history is kept](0295-the-history-answer-says-from-when-on-history-is-kept.md) | Accepted | 2026-12-30 |
 | 0296 | [The history answer has at most 1,000 times without data per target](0296-the-history-answer-has-at-most-1-000-times-without-data-per-target.md) | Accepted | 2026-12-30 |
