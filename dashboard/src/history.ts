@@ -1,5 +1,7 @@
 import { fetchAnswer, isObject, isTime } from "@/answer"
 
+export const dayLength = 24 * 60 * 60_000
+
 const utcDay = /^\d{4}-\d{2}-\d{2}$/
 
 export type Period = { from: string; to: string }
@@ -60,11 +62,19 @@ function isTargetHistory(value: unknown) {
 function isDayTotal(value: unknown) {
   return (
     isObject(value) &&
-    typeof value.day === "string" &&
-    utcDay.test(value.day) &&
-    !Number.isNaN(Date.parse(value.day)) &&
+    isDay(value.day) &&
     isLength(value.healthy_ms) &&
     isLength(value.unhealthy_ms)
+  )
+}
+
+function isDay(value: unknown) {
+  if (typeof value !== "string" || !utcDay.test(value)) {
+    return false
+  }
+  const start = Date.parse(value)
+  return (
+    !Number.isNaN(start) && new Date(start).toISOString().startsWith(value)
   )
 }
 
@@ -82,5 +92,5 @@ function isPeriod(value: unknown) {
 }
 
 function isLength(value: unknown) {
-  return typeof value === "number" && value >= 0
+  return typeof value === "number" && value >= 0 && value <= dayLength
 }

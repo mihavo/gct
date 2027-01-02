@@ -46,7 +46,7 @@ type Answer = () => Response | Promise<Response>
 async function open(history: unknown = historyWith(), at = address) {
   const answers: Record<"targets" | "history" | "routes", Answer> = {
     targets: () => reply(),
-    history: () => Response.json(history),
+    history: giving(history),
     routes: () => gateReply(),
   }
   const asked = { targets: 0, history: 0, routes: 0 }
@@ -67,7 +67,10 @@ async function pass(milliseconds: number) {
 }
 
 function giving(history: unknown): Answer {
-  return () => Response.json(history)
+  return () =>
+    typeof history === "string"
+      ? new Response(history)
+      : Response.json(history)
 }
 
 function after(milliseconds: number, answer: Answer): Answer {
@@ -418,6 +421,29 @@ describe("the outages of a day", () => {
     goToDay("orders", 2)
     expect(valueText("orders")).toMatch(/\. 996 more outages$/)
   })
+
+  test("aren't shown on a day before the kept ones", async () => {
+    await open(
+      ordersWith(
+        {
+          complete_from: `${dayAgo(29)}T00:00:00Z`,
+          days: goodDays(29),
+          outages: [
+            {
+              from: `${dayAgo(32)}T23:50:00Z`,
+              to: `${dayAgo(29)}T00:10:00Z`,
+              result: "FAIL",
+            },
+          ],
+        },
+        { kept_from: `${dayAgo(29)}T00:00:00Z` }
+      )
+    )
+    goToDay("orders", 30)
+    expect(card()!.querySelectorAll("li")).toHaveLength(0)
+    expect(valueText("orders")).toBe("Sat, Nov 28, No data")
+    expect(outagesOnDay(29)).toEqual(["Nov 26, 23:50 to 00:10 FAIL 2d"])
+  })
 })
 
 describe("an answer that doesn't fit", () => {
@@ -447,6 +473,15 @@ describe("an answer that doesn't fit", () => {
     "days as null": ordersWith({ days: null }),
     "a day in month 13": ordersWith({
       days: [{ ...total, day: "2026-13-01" }],
+    }),
+    "a day that doesn't exist": ordersWith({
+      days: [{ ...total, day: "2026-11-31" }],
+    }),
+    "more healthy time than a day has": ordersWith({
+      days: [{ ...total, healthy_ms: wholeDay + 1 }],
+    }),
+    "more unhealthy time than a day has": ordersWith({
+      days: [{ ...total, unhealthy_ms: wholeDay + 1 }],
     }),
     "a day with a time": ordersWith({ days: [{ ...total, day: period.from }] }),
     "a negative time": ordersWith({ days: [{ ...total, unhealthy_ms: -1 }] }),
@@ -485,6 +520,37 @@ describe("an answer that doesn't fit", () => {
       expect(uptime("orders")).toBe("98.88%")
     }
   )
+
+  test.each([
+    ["1e999", "0"],
+    ["1e305", "5"],
+    ["1e17", "1"],
+  ])(
+    "with %s healthy and %s unhealthy milliseconds has no wrong uptime",
+    async (healthy, unhealthy) => {
+      const days = [{ day: dayAgo(1), healthy_ms: 11111, unhealthy_ms: 22222 }]
+      await open(
+        JSON.stringify(ordersWith({ days }))
+          .replace("11111", healthy)
+          .replace("22222", unhealthy)
+      )
+      expect(mainText()).not.toMatch(/NaN|Infinity/)
+      if (unhealthy !== "0" && screen.queryAllByRole("slider").length > 0) {
+        expect(uptime("orders")).not.toBe("100%")
+      }
+    }
+  )
+
+  test("because a day doesn't exist isn't shown as another one", async () => {
+    const days = [
+      ...unhealthyOn({ 27: wholeDay }),
+      { day: "2026-11-31", healthy_ms: wholeDay, unhealthy_ms: 0 },
+    ]
+    await open(ordersWith({ days }))
+    if (screen.queryAllByRole("slider").length > 0) {
+      expect(uptime("orders")).toBe("98.88%")
+    }
+  })
 })
 
 describe("the states", () => {

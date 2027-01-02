@@ -44,6 +44,7 @@ Point at a bar to see its date, the uptime of that day, and its newest four [out
 | since 13:47 | The outage is still going on |
 | Dec 26, 23:50 to 00:10 | The outage began on another day. Its length is that of the whole outage, not only of this day's part. |
 | 3 more outages | The day had more than four |
+| At least 3 more outages | The same, but the checker didn't send all outages of this day, so there can be more |
 | Outages before Dec 14, 11:00:00 may be missing | The checker sends only the [newest outages](/reference/checker#get-%2Fhistory) of each target, and this day is older. The uptime and the bar are still exact, because they count every outage. |
 
 With the keyboard, press Tab until a target's bars have the focus. The left and right arrow keys move by a day, Home goes to the first day and End to today. Escape closes the card. A screen reader reads the same in words, and a summary of the whole period before you choose a day.
@@ -62,12 +63,13 @@ The view asks for the history when you open it, whenever a target's health chang
 | --- | --- |
 | Loading the history | The first answer hasn't arrived yet |
 | The history isn't available | The checker answers, but can't use its [history file](/reference/checker#history-file), or is still reading it after a start. Its log says if opening the file failed. The list still works. |
-| Can't read the history | The health of the targets arrives, but the history doesn't: the request failed or took longer than five seconds. The page tries again every minute, and at once when a target's health changes. If there was an earlier answer, its bars stay, and the strip says from when they are. |
+| Can't read the history | The health of the targets arrives, but the history doesn't: the request failed or took longer than five seconds. The page tries again every minute, and at once when a target's health changes. If there was an earlier answer, its bars stay, and the strip says from when they are. If the results are stale or not arriving as well, you see only the strip about that, and "Until" above the bars says from when they are. |
 | Can't reach the checker | Neither arrives. The last bars stay on the page. |
 | No results to show | The same, but the page has nothing from before |
 | No history to show | The checker can't be reached, and the page has the targets but no history from before |
 | History not loaded yet | The target is new, and the last history answer doesn't have it |
 | No new results since Dec 28, 14:02:07 UTC | The checker answers, but its results are [stale](/reference/checker#get-%2Ftargets) |
+| No results are arriving | The checker answers, but still no target has been probed, for longer than its [stale limit](/reference/checker#get-%2Fhealth) |
 | No targets match "orders" | The search or the filter hides every target. "Show all targets" clears both. |
 
 ### Old history

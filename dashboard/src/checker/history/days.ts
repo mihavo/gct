@@ -1,7 +1,11 @@
-import type { History, Outage, TargetHistory } from "@/history"
+import {
+  dayLength,
+  type History,
+  type Outage,
+  type TargetHistory,
+} from "@/history"
 
 const minute = 60_000
-const dayLength = 24 * 60 * minute
 
 export type DayState =
   | "healthy"
@@ -14,6 +18,7 @@ export type DayState =
 export type Day = {
   start: number
   end: number
+  isKept: boolean
   healthy: number
   unhealthy: number
   state: DayState
@@ -37,16 +42,17 @@ export function daysOf(
   return Array.from({ length: range }, (_, index): Day => {
     const start = today - (range - 1 - index) * dayLength
     const end = start + dayLength
-    const total = start < keptFrom ? undefined : totals.get(start)
+    const isKept = start >= keptFrom
+    const total = isKept ? totals.get(start) : undefined
     const healthy = total?.healthy_ms ?? 0
     const unhealthy = total?.unhealthy_ms ?? 0
     const state =
       healthy + unhealthy > 0
         ? stateOf(unhealthy)
-        : start < keptFrom || start === today || daysRun.has(start)
+        : !isKept || start === today || daysRun.has(start)
           ? "no data"
           : "not running"
-    return { start, end, healthy, unhealthy, state }
+    return { start, end, isKept, healthy, unhealthy, state }
   })
 }
 
@@ -70,6 +76,9 @@ export function uptimeOf(days: Day[]) {
 }
 
 export function outagesOn(day: Day, { outages }: TargetHistory, now: number) {
+  if (!day.isKept) {
+    return []
+  }
   return outages
     .filter(
       ({ from, to }) =>
