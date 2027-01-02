@@ -703,7 +703,7 @@ func TestLogFileHasEverythingUntilTheEnd(t *testing.T) {
 	}{
 		{"a normal stop", checkerSettings(0, "1h", "users", target.URL), true, 0, "Shutting down scheduler...", 1},
 		{"a normal stop with a server", checkerSettings(freePort(t), "1h", "users", target.URL), true, 0, "Shutting down scheduler...", 1},
-		{"a failed start", "workers: 1\n", false, 1, "creating checker: No targets defined", 0},
+		{"a failed start", "workers: 1\n", false, 1, "creating checker: no targets defined", 0},
 		{"a config that can't be read", "targets: 5\n", false, 1, "", 0},
 		{"a server error", checkerSettings(taken, "1h", "users", target.URL), false, 1, "address already in use", 1},
 	}

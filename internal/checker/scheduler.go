@@ -86,22 +86,11 @@ func (c *Checker) schedule(ctx context.Context, gathered chan<- struct{}) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for i := 0; i < len(c.Config.Targets); i++ {
-				if _, ok := busy[c.Config.Targets[i].Name]; ok {
+			for _, target := range c.Config.Targets {
+				if _, ok := busy[target.Name]; ok {
 					continue
 				}
-				select {
-				case c.targets <- c.Config.Targets[i]:
-					busy[c.Config.Targets[i].Name] = struct{}{}
-				case target, ok := <-c.busy:
-					if !ok {
-						return
-					}
-					//got notified by gatherer that a target is unblockd, worker no longer busy
-					delete(busy, target)
-					i--
-					continue
-				case <-ctx.Done():
+				if !c.handOut(ctx, target, busy) {
 					return
 				}
 			}
@@ -110,6 +99,23 @@ func (c *Checker) schedule(ctx context.Context, gathered chan<- struct{}) {
 				return
 			}
 			delete(busy, target)
+		}
+	}
+}
+
+func (c *Checker) handOut(ctx context.Context, target Target, busy map[string]struct{}) bool {
+	for {
+		select {
+		case c.targets <- target:
+			busy[target.Name] = struct{}{}
+			return true
+		case finished, ok := <-c.busy:
+			if !ok {
+				return false
+			}
+			delete(busy, finished)
+		case <-ctx.Done():
+			return false
 		}
 	}
 }
