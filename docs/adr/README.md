@@ -54,7 +54,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0123 | [A request for an unhealthy upstream gets 503 without calling it](0123-an-unhealthy-upstream-gets-503-without-being-called.md) | Accepted | 2026-12-22 |
 | 0124 | [The gate forwards when it has no fresh health answer](0124-the-gate-forwards-when-it-has-no-fresh-health-answer.md) | Accepted | 2026-12-22 |
 | 0125 | [The max age of a health answer is three poll intervals](0125-the-max-age-of-a-health-answer-is-three-poll-intervals.md) | Accepted | 2026-12-22 |
-| 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted | 2026-12-22 |
+| 0127 | [A route finds its health target by name](0127-a-route-finds-its-health-target-by-name.md) | Accepted (amended) | 2026-12-22 |
 | 0129 | [The 503 for an unhealthy upstream sets Retry-After to the poll interval](0129-an-unhealthy-503-sets-retry-after-to-the-poll-interval.md) | Accepted | 2026-12-22 |
 | 0131 | [The gate refuses to start on a checker_url that is not an absolute http URL](0131-the-gate-refuses-to-start-on-a-checker-url-that-is-not-absolute.md) | Accepted | 2026-12-24 |
 | 0132 | [A health answer without targets is a failed poll](0132-a-health-answer-without-targets-is-a-failed-poll.md) | Accepted | 2026-12-24 |
@@ -90,6 +90,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0292 | [A request for exactly the prefix reaches the location as written](0292-a-request-for-exactly-the-prefix-reaches-the-location-as-written.md) | Accepted | 2026-12-30 |
 | 0293 | [Every answer of the gate carries its request ID](0293-every-answer-of-the-gate-carries-its-request-id.md) | Accepted | 2026-12-30 |
 | 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
+| 0303 | [A route has one location or a list of named instances](0303-a-route-has-one-location-or-a-list-of-named-instances.md) | Accepted | 2027-01-02 |
 
 ## limiter
 
