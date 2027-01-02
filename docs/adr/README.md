@@ -29,7 +29,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0085 | [A route without a timeout gets 10 s](0085-a-route-without-a-timeout-gets-10-s.md) | Accepted | 2026-12-06 |
 | 0086 | [An upstream timeout answers 504](0086-an-upstream-timeout-answers-504.md) | Accepted | 2026-12-06 |
 | 0087 | [Retry GET and HEAD on refused connections only](0087-retry-get-and-head-on-refused-connections-only.md) | Accepted | 2026-12-06 |
-| 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted | 2026-12-06 |
+| 0088 | [Retries are set per route with two settings](0088-retries-are-set-per-route-with-two-settings.md) | Accepted (amended) | 2026-12-06 |
 | 0089 | [The breaker trips on consecutive failures](0089-the-breaker-trips-on-consecutive-failures.md) | Accepted | 2026-12-15 |
 | 0090 | [The breaker ignores results from before its last state change](0090-the-breaker-ignores-results-from-before-its-last-state-change.md) | Accepted | 2026-12-19 |
 | 0095 | [The breaker counts transport errors and 503 as failures](0095-the-breaker-counts-transport-errors-and-503-as-failures.md) | Accepted | 2026-12-19 |
@@ -92,6 +92,7 @@ Routing, proxying, middleware and request handling in the gateway.
 | 0297 | [The request ID is made with `uuid.NewV7()`](0297-the-request-id-is-made-with-uuid-newv7.md) | Accepted | 2026-12-30 |
 | 0303 | [A route has one location or a list of named instances](0303-a-route-has-one-location-or-a-list-of-named-instances.md) | Accepted | 2027-01-02 |
 | 0304 | [Each upstream instance has its own breaker](0304-each-upstream-instance-has-its-own-breaker.md) | Accepted | 2027-01-02 |
+| 0305 | [A retry goes to another instance at once](0305-a-retry-goes-to-another-instance-at-once.md) | Accepted | 2027-01-02 |
 
 ## limiter
 
