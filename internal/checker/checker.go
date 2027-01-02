@@ -54,46 +54,46 @@ const (
 	OutcomePending
 )
 
-func NewChecker(config config.CheckerConfig) (*Checker, error) {
+func NewChecker(cfg config.CheckerConfig) (*Checker, error) {
 
-	if len(config.Targets) == 0 {
-		return nil, errors.New("No targets defined")
+	if len(cfg.Targets) == 0 {
+		return nil, errors.New("no targets defined")
 	}
 
-	if config.Workers <= 0 {
-		return nil, errors.New("No workers amount defined")
+	if cfg.Workers <= 0 {
+		return nil, errors.New("no workers amount defined")
 	}
 
-	if config.Interval <= 0 {
+	if cfg.Interval <= 0 {
 		return nil, errors.New("interval must be positive")
 	}
 
-	if config.Timeout <= 0 {
+	if cfg.Timeout <= 0 {
 		return nil, errors.New("timeout must be positive")
 	}
 
-	if config.FailureThreshold < 0 {
+	if cfg.FailureThreshold < 0 {
 		return nil, errors.New("failure_threshold must not be negative")
 	}
 
-	if config.FailureThreshold == 0 {
-		config.FailureThreshold = defaultFailureThreshold
+	if cfg.FailureThreshold == 0 {
+		cfg.FailureThreshold = defaultFailureThreshold
 	}
 
-	if config.History.RetentionDays < 0 {
+	if cfg.History.RetentionDays < 0 {
 		return nil, errors.New("history.retention_days must not be negative")
 	}
 
-	if config.History.RetentionDays == 0 {
-		config.History.RetentionDays = defaultRetentionDays
+	if cfg.History.RetentionDays == 0 {
+		cfg.History.RetentionDays = defaultRetentionDays
 	}
 
-	if config.History.Path == "" {
-		config.History.Path = defaultHistoryPath
+	if cfg.History.Path == "" {
+		cfg.History.Path = defaultHistoryPath
 	}
 
-	names := make(map[string]struct{}, len(config.Targets))
-	for i, target := range config.Targets {
+	names := make(map[string]struct{}, len(cfg.Targets))
+	for i, target := range cfg.Targets {
 		if target.Name == "" {
 			return nil, fmt.Errorf("target %d: name must not be empty", i+1)
 		}
@@ -117,7 +117,7 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 	}
 
 	c := &Checker{
-		Config:  config,
+		Config:  cfg,
 		Out:     os.Stdout,
 		client:  &http.Client{Transport: transport},
 		targets: make(chan Target),
@@ -126,9 +126,9 @@ func NewChecker(config config.CheckerConfig) (*Checker, error) {
 		now:     time.Now,
 		history: newHistory(),
 	}
-	c.health.Store(newHealthSnapshot(config, nil, nil, nil, c.now()))
+	c.health.Store(newHealthSnapshot(cfg, nil, nil, nil, c.now()))
 
-	if config.Server.Port != 0 {
+	if cfg.Server.Port != 0 {
 		c.Server = c.newServer()
 	}
 
