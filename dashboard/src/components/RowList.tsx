@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from "react"
 
-type LostFocus = RefObject<{ row?: string } | undefined>
+export type LostFocus = RefObject<{ row?: string } | undefined>
 
 type RowsProps = {
   groups: { title: string; names: string[] }[]
@@ -171,8 +171,11 @@ export function RowButton({
   )
 }
 
-export function useLostFocus({ lostFocus }: Rows, row?: string) {
-  const button = useRef<HTMLButtonElement>(null)
+export function useLostFocus<Focused extends HTMLElement = HTMLButtonElement>(
+  { lostFocus }: { lostFocus: LostFocus },
+  row?: string
+) {
+  const button = useRef<Focused>(null)
 
   useLayoutEffect(() => {
     const element = button.current

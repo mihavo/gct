@@ -1,5 +1,8 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { groupTargets } from "@/checker/groups"
+import type { Range } from "@/checker/history/days"
+import * as history from "@/checker/history/historyState"
+import { HistoryView } from "@/checker/history/HistoryView"
 import {
   afterHiding,
   pageState,
@@ -12,19 +15,53 @@ import { noFilter } from "@/checker/targetFilter"
 import { TargetList } from "@/checker/TargetList"
 import { BannerStrip } from "@/components/BannerStrip"
 import { NothingToShow, PagePanel } from "@/components/PagePanel"
+import { Segment, Segments } from "@/components/Segments"
 import { Badge } from "@/components/ui/badge"
+import { fetchHistory } from "@/history"
 import type { PageProps } from "@/pages"
 import { fetchTargets } from "@/targets"
-import { formatAge, formatDateAndTime, formatTime, useNow } from "@/times"
+import {
+  formatAge,
+  formatDateAndTime,
+  formatTime,
+  formatUtcDateAndTime,
+  formatUtcTime,
+  useNow,
+} from "@/times"
 import { useAnswers } from "@/useAnswers"
+import { goTo } from "@/usePlace"
 import { useSelection } from "@/useSelection"
 
+const views = {
+  list: { name: "List", address: "/checker" },
+  history: { name: "History", address: "/checker?view=history" },
+}
+
+type View = keyof typeof views
+
+const localTimes = { time: formatTime, dateAndTime: formatDateAndTime }
+const utcTimes = { time: formatUtcTime, dateAndTime: formatUtcDateAndTime }
+
 export function CheckerPage({ opened, setUp }: PageProps) {
-  const state = pageState(useAnswers(fetchTargets, afterHiding))
+  const view: View = opened.get("view") === "history" ? "history" : "list"
+  const times = view === "history" ? utcTimes : localTimes
+  const known = useAnswers(fetchTargets, afterHiding)
+  const state = pageState(known)
   const [filter, setFilter] = useState(noFilter)
+  const [range, setRange] = useState<Range>(90)
   const now = useNow(state.name === "current")
   const rows = "received" in state ? state : undefined
   const targets = rows?.received.answer.targets ?? []
+  const knownHistory = useAnswers(fetchHistory, history.afterHiding, {
+    intervalMs: 60_000,
+    open: view === "history",
+    askOnChangeOf: history.healthsOf(rows?.received.answer.targets),
+    askOnReturn: known.returns,
+  })
+  const historyState = useMemo(
+    () => history.historyState(knownHistory),
+    [knownHistory]
+  )
   const [selected, select] = useSelection({
     opened,
     parameter: "target",
@@ -35,7 +72,7 @@ export function CheckerPage({ opened, setUp }: PageProps) {
 
   function when(time: number) {
     if (!rows || rows.old) {
-      return formatTime(time)
+      return times.time(time)
     }
     const { answer, at } = rows.received
     return formatAge(Date.parse(answer.now) - time + Math.max(0, now - at))
@@ -60,14 +97,30 @@ export function CheckerPage({ opened, setUp }: PageProps) {
           {state.name !== "loading" && (
             <LatestResult old={rows?.old} latest={rows?.latest} when={when} />
           )}
+          <ViewSwitch
+            view={view}
+            className={state.name === "loading" ? "ml-auto" : ""}
+          />
         </>
       }
     >
-      <Banner state={state} />
+      <Banner state={state} dateAndTime={times.dateAndTime} />
       {state.name === "unreachable" && (
         <NothingToShow>No results to show</NothingToShow>
       )}
-      {rows && (
+      {rows && view === "history" && (
+        <HistoryView
+          targets={targets}
+          stateName={rows.name}
+          old={rows.old}
+          state={historyState}
+          filter={filter}
+          onFilter={setFilter}
+          range={range}
+          onRange={setRange}
+        />
+      )}
+      {rows && view === "list" && (
         <div className="flex min-h-0 flex-1">
           <TargetList
             targets={targets}
@@ -93,6 +146,22 @@ export function CheckerPage({ opened, setUp }: PageProps) {
         </div>
       )}
     </PagePanel>
+  )
+}
+
+function ViewSwitch({ view, className }: { view: View; className: string }) {
+  return (
+    <Segments label="View" className={className}>
+      {(Object.keys(views) as View[]).map((id) => (
+        <Segment
+          key={id}
+          active={id === view}
+          onClick={() => id !== view && goTo(views[id].address)}
+        >
+          {views[id].name}
+        </Segment>
+      ))}
+    </Segments>
   )
 }
 
@@ -136,13 +205,19 @@ function LatestResult({
   )
 }
 
-function Banner({ state }: { state: PageState }) {
+function Banner({
+  state,
+  dateAndTime,
+}: {
+  state: PageState
+  dateAndTime: (time: number) => string
+}) {
   switch (state.name) {
     case "stale":
       return (
         <BannerStrip>
           <strong className="font-semibold">
-            No new results since {formatDateAndTime(state.latest)}
+            No new results since {dateAndTime(state.latest)}
           </strong>
         </BannerStrip>
       )
@@ -151,7 +226,7 @@ function Banner({ state }: { state: PageState }) {
         <BannerStrip>
           <strong className="font-semibold">Can't reach the checker</strong>
           {state.latest !== undefined && (
-            <span> Last results from {formatDateAndTime(state.latest)}</span>
+            <span> Last results from {dateAndTime(state.latest)}</span>
           )}
         </BannerStrip>
       )

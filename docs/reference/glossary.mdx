@@ -39,6 +39,16 @@ description: "What the words in these docs mean."
 
 **Stale:** said of the checker's probe results as a whole when no new one has arrived for any target for too long, so they no longer count as current.
 
+**History:** the record of when each target was healthy or unhealthy, and when that isn't known because of no data or because the checker was not running. See [History](/learn/checking#history).
+
+**Uptime:** the share of a period in which a target was healthy, not counting the time with no data or with the checker not running. The [History view](/dashboard/history#uptime) shows it.
+
+**Outage:** a stretch of time in which a target was unhealthy without a break.
+
+**No data:** said of time in the history in which the checker was running, but a target's health wasn't known, or that is no longer kept.
+
+**Not running:** said of time in the history in which the checker itself was stopped or asleep.
+
 **Dashboard:** the read-only web app that shows a person the health and latest probe result of every target, the request handling of every route, and the latest lines of every source. See [Dashboard](/dashboard).
 
 ## Logs

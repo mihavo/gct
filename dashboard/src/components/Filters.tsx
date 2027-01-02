@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
-import { useLostFocus, type Rows } from "@/components/RowList"
+import { useLostFocus, type LostFocus } from "@/components/RowList"
+import { Segment, Segments } from "@/components/Segments"
 
 export type FilterOption<Value extends string> = {
   value: Value
@@ -26,11 +27,7 @@ export function Filters<Value extends string>({
   onFilter,
 }: FiltersProps<Value>) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex gap-0.5 rounded-lg bg-secondary p-0.5"
-    >
+    <Segments label={label}>
       <Filter
         count={total}
         total={total}
@@ -54,7 +51,7 @@ export function Filters<Value extends string>({
           {word}
         </Filter>
       ))}
-    </div>
+    </Segments>
   )
 }
 
@@ -66,7 +63,7 @@ export function NoMatch({
 }: {
   text: ReactNode
   showAll: string
-  rows: Rows
+  rows: { lostFocus: LostFocus }
   onShowAll: () => void
 }) {
   return (
@@ -108,12 +105,7 @@ function Filter({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`flex h-6 items-center gap-[5px] rounded-md px-[9px] text-xs whitespace-nowrap ${active ? "bg-active font-medium shadow-xs ring ring-border dark:shadow-none dark:ring-0" : "text-muted-foreground hover:text-foreground"}`}
-    >
+    <Segment active={active} onClick={onClick}>
       {icon}
       <span
         className="text-right font-medium text-foreground"
@@ -122,6 +114,6 @@ function Filter({
         {count}
       </span>{" "}
       <span>{children}</span>
-    </button>
+    </Segment>
   )
 }
