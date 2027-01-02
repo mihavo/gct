@@ -23,7 +23,12 @@ export const ranges = [30, 90] as const
 
 export type Range = (typeof ranges)[number]
 
-export function daysOf(history: History, target: TargetHistory, range: Range) {
+export function daysOf(
+  history: History,
+  target: TargetHistory,
+  range: Range,
+  daysRun: Set<number>
+) {
   const today = startOfDay(Date.parse(history.now))
   const keptFrom = Date.parse(history.kept_from)
   const totals = new Map(
@@ -38,11 +43,24 @@ export function daysOf(history: History, target: TargetHistory, range: Range) {
     const state =
       healthy + unhealthy > 0
         ? stateOf(unhealthy)
-        : start < keptFrom || start === today || ranIn(history, start, end)
+        : start < keptFrom || start === today || daysRun.has(start)
           ? "no data"
           : "not running"
     return { start, end, healthy, unhealthy, state }
   })
+}
+
+export function daysRunIn({ running, now }: History) {
+  const first = startOfDay(Date.parse(now)) - Math.max(...ranges) * dayLength
+  const days = new Set<number>()
+  for (const { from, to } of running) {
+    const end = Date.parse(to)
+    const start = Math.max(first, startOfDay(Date.parse(from)))
+    for (let day = start; day < end; day += dayLength) {
+      days.add(day)
+    }
+  }
+  return days
 }
 
 export function uptimeOf(days: Day[]) {
@@ -80,12 +98,6 @@ function stateOf(unhealthy: number): DayState {
     return "under 30m"
   }
   return unhealthy < 120 * minute ? "under 2h" : "2h or more"
-}
-
-function ranIn({ running }: History, start: number, end: number) {
-  return running.some(
-    ({ from, to }) => Date.parse(from) < end && Date.parse(to) > start
-  )
 }
 
 function sum(numbers: number[]) {

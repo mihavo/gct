@@ -303,6 +303,31 @@ describe("the card for a day", () => {
     expect(card()).toBeNull()
   })
 
+  test("follows the keys or the mouse, whichever moved last", async () => {
+    await open()
+    point("billing", 40)
+    press("orders", "End")
+    expect(valueText("orders")).toMatch(/^Today/)
+    expect(valueText("billing")).toMatch(/^Last 90 days/)
+    press("orders", "ArrowLeft")
+    expect(card()!.textContent).toContain("Sun, Dec 27")
+
+    point("billing", 40)
+    expect(valueText("orders")).toMatch(/^Sun, Dec 27/)
+    point("billing", 41)
+    expect(valueText("billing")).toMatch(/^Tue, Nov 10/)
+    press("orders", "ArrowLeft")
+    expect(valueText("orders")).toMatch(/^Sat, Dec 26/)
+
+    point("orders", 50)
+    press("orders", "ArrowLeft")
+    press("orders", "ArrowLeft")
+    expect(valueText("orders")).toMatch(/^Tue, Nov 17/)
+    point("orders", 60)
+    press("orders", "Escape")
+    expect(card()).toBeNull()
+  })
+
   test("keeps the order until it closes", async () => {
     const { answers } = await open()
     point("billing", 10)

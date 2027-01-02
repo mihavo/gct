@@ -13,6 +13,8 @@ export type Pointing = {
   strip: HTMLElement
 }
 
+export type Position = { x: number; y: number }
+
 type TargetBarsProps = {
   name: string
   health: Health
@@ -21,9 +23,11 @@ type TargetBarsProps = {
   row?: TargetRow
   pointed?: number
   pointedWords?: string
+  cursor?: number
   lostFocus: LostFocus
-  onHover: (pointing?: Pointing) => void
+  onHover: (pointing?: Pointing, position?: Position) => void
   onCursor: (pointing?: Pointing) => void
+  onLeave: () => void
 }
 
 export const TargetBars = memo(function TargetBars({
@@ -70,9 +74,11 @@ function Strip({
   row: { days, summary },
   pointed,
   pointedWords,
+  cursor,
   lostFocus,
   onHover,
   onCursor,
+  onLeave,
 }: Omit<TargetBarsProps, "row" | "health" | "old"> & { row: TargetRow }) {
   const last = days.length - 1
 
@@ -84,7 +90,10 @@ function Strip({
     }
     const index = Math.floor(((event.clientX - left) / width) * days.length)
     const { start } = days[clamp(index, 0, last)]
-    onHover({ name, day: start, strip })
+    onHover(
+      { name, day: start, strip },
+      { x: event.clientX, y: event.clientY }
+    )
   }
 
   function followKeys(event: KeyboardEvent<HTMLElement>) {
@@ -95,9 +104,10 @@ function Strip({
       onCursor(undefined)
       return
     }
+    const from = pointed ?? cursor
     const to = {
-      ArrowLeft: pointed === undefined ? last : Math.max(pointed - 1, 0),
-      ArrowRight: pointed === undefined ? last : Math.min(pointed + 1, last),
+      ArrowLeft: from === undefined ? last : Math.max(from - 1, 0),
+      ArrowRight: from === undefined ? last : Math.min(from + 1, last),
       Home: 0,
       End: last,
     }[event.key]
@@ -124,7 +134,7 @@ function Strip({
       }
       onPointerMove={followPointer}
       onPointerLeave={() => onHover(undefined)}
-      onBlur={() => onCursor(undefined)}
+      onBlur={onLeave}
       onKeyDown={followKeys}
       className="relative mt-[5px] h-7 scroll-mt-16 scroll-mb-4 rounded-[3px] focus-visible:outline-offset-2"
     >

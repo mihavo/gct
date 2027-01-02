@@ -1,5 +1,6 @@
 import {
   daysOf,
+  daysRunIn,
   uptimeOf,
   type Day,
   type Range,
@@ -19,9 +20,10 @@ export type TargetRow = {
 export type TargetRows = Map<string, TargetRow>
 
 export function rowsOf(history: History, range: Range): TargetRows {
+  const daysRun = daysRunIn(history)
   return new Map(
     history.targets.map((target) => {
-      const days = daysOf(history, target, range)
+      const days = daysOf(history, target, range, daysRun)
       return [
         target.name,
         {

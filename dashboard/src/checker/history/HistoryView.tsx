@@ -16,7 +16,11 @@ import { Legend } from "@/checker/history/DayBars"
 import { ranges, type Range } from "@/checker/history/days"
 import type { HistoryState } from "@/checker/history/historyState"
 import { inOrder, rowsOf } from "@/checker/history/rows"
-import { TargetBars, type Pointing } from "@/checker/history/TargetBars"
+import {
+  TargetBars,
+  type Pointing,
+  type Position,
+} from "@/checker/history/TargetBars"
 import { describeDay, sayDay } from "@/checker/history/words"
 import { HealthFilters } from "@/checker/HealthFilters"
 import type { StateWithRows } from "@/checker/pageState"
@@ -172,9 +176,29 @@ function Overview({
   const lostFocus: LostFocus = useRef(undefined)
   const shownBefore = useRef<string[]>([])
 
-  const hover = useCallback((next?: Pointing) => {
+  const mouse = useRef<Position>(undefined)
+  const mouseAtKey = useRef<Position>(undefined)
+
+  const hover = useCallback((next?: Pointing, position?: Position) => {
+    if (position) {
+      const { x, y } = position
+      const still = mouseAtKey.current
+      mouse.current = position
+      if (still && still.x === x && still.y === y) {
+        return
+      }
+      mouseAtKey.current = undefined
+    }
     setHovered((before) => (isSame(before, next) ? before : next))
   }, [])
+
+  const moveCursor = useCallback((next?: Pointing) => {
+    mouseAtKey.current = mouse.current
+    setHovered(undefined)
+    setCursor(next)
+  }, [])
+
+  const leaveCursor = useCallback(() => setCursor(undefined), [])
 
   useEffect(
     () => () => {
@@ -184,7 +208,8 @@ function Overview({
     []
   )
 
-  const pointed = [hovered, cursor].map(find).find(Boolean)
+  const atCursor = find(cursor)
+  const pointed = find(hovered) ?? atCursor
   const shown = useSteadyOrder({
     wanted: inOrder(targets.filter(createFilter(filter)), rows),
     targets,
@@ -263,9 +288,13 @@ function Overview({
                   row={rows.get(name)}
                   pointed={isPointed ? card.index : undefined}
                   pointedWords={isPointed ? card.said : undefined}
+                  cursor={
+                    atCursor?.name === name ? atCursor.index : undefined
+                  }
                   lostFocus={lostFocus}
                   onHover={hover}
-                  onCursor={setCursor}
+                  onCursor={moveCursor}
+                  onLeave={leaveCursor}
                 />
               )
             })}
