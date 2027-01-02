@@ -125,7 +125,7 @@ func effectiveSettings(rc config.RoutesConfig) routeSettings {
 	}
 }
 
-func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSettings, routeBreaker *breaker) (*httputil.ReverseProxy, error) {
+func buildProxy(rc config.RoutesConfig, upstream *url.URL, settings routeSettings, routeBreaker *breaker) (*httputil.ReverseProxy, error) {
 	retryAfter := retryAfterSeconds(settings.breakerOpenDuration)
 	upstreamURL := upstream.String()
 	shownUpstream := redact.URL(upstreamURL)
@@ -137,22 +137,22 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 	transport.ResponseHeaderTimeout = settings.upstreamTimeout
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, config.Prefix)
-			pr.Out.URL.RawPath = strings.TrimPrefix(pr.In.URL.RawPath, config.Prefix)
+			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, rc.Prefix)
+			pr.Out.URL.RawPath = strings.TrimPrefix(pr.In.URL.RawPath, rc.Prefix)
 			nothingLeft := pr.Out.URL.Path == ""
 			pr.SetURL(upstream)
 			if nothingLeft && upstream.Path != "" {
 				pr.Out.URL.Path = upstream.Path
 				pr.Out.URL.RawPath = upstream.RawPath
 			}
-			pr.Out.Header.Set("X-Forwarded-Prefix", config.Prefix)
+			pr.Out.Header.Set("X-Forwarded-Prefix", rc.Prefix)
 
 			if requestUUID, ok := pr.In.Context().Value(RequestID{}).(uuid.UUID); ok {
 				pr.Out.Header.Set(requestIDHeader, requestUUID.String())
 			}
-			clientId, ok := pr.In.Context().Value(ClientId{}).(string)
+			clientID, ok := pr.In.Context().Value(ClientID{}).(string)
 			if ok {
-				pr.Out.Header.Set("X-Client-Id", clientId)
+				pr.Out.Header.Set("X-Client-Id", clientID)
 			} else {
 				pr.Out.Header.Del("X-Client-Id")
 			}
@@ -179,16 +179,16 @@ func buildProxy(config config.RoutesConfig, upstream *url.URL, settings routeSet
 			}
 			var netError net.Error
 			if !errors.As(err, &netError) {
-				log.Error("upstream request failed", "route", config.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
+				log.Error("upstream request failed", "route", rc.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
 				appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 				return
 			}
 			if netError.Timeout() {
-				log.Warn("upstream timed out", "route", config.Name, "upstream", shownUpstream, "timeout", settings.upstreamTimeout, "err", redact.Error(upstreamURL, err))
+				log.Warn("upstream timed out", "route", rc.Name, "upstream", shownUpstream, "timeout", settings.upstreamTimeout, "err", redact.Error(upstreamURL, err))
 				appjson.WriteError(w, "upstream timed out", http.StatusGatewayTimeout)
 				return
 			}
-			log.Error("upstream unreachable", "route", config.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
+			log.Error("upstream unreachable", "route", rc.Name, "upstream", shownUpstream, "err", redact.Error(upstreamURL, err))
 			appjson.WriteError(w, "service unavailable", http.StatusBadGateway)
 		},
 		Transport: &breakerTransport{

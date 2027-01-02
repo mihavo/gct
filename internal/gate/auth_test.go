@@ -94,7 +94,7 @@ func authHandler(t *testing.T, mw *AuthMiddleware) (http.Handler, *string, *int)
 	calls := 0
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		identity, _ = r.Context().Value(ClientId{}).(string)
+		identity, _ = r.Context().Value(ClientID{}).(string)
 		w.WriteHeader(http.StatusOK)
 	})
 	return mw.Process(next), &identity, &calls

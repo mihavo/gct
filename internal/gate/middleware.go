@@ -16,6 +16,8 @@ import (
 	appjson "github.com/mihavo/gct/internal/core/json"
 )
 
+const limiterTimeout = 100 * time.Millisecond
+
 type Middleware interface {
 	Process(next http.Handler) http.Handler
 }
@@ -50,7 +52,7 @@ func (l *LimiterMiddleware) Process(next http.Handler) http.Handler {
 			return
 		}
 		callerIP := addr.Unmap().String()
-		ctx, cancel := context.WithTimeout(r.Context(), time.Millisecond*100)
+		ctx, cancel := context.WithTimeout(r.Context(), limiterTimeout)
 		defer cancel()
 		err = l.limiter.limit(ctx, callerIP)
 		if err != nil {
@@ -68,17 +70,17 @@ func (l *LimiterMiddleware) Process(next http.Handler) http.Handler {
 func (l *LoggingMiddleware) Process(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-		requestId := uuid.NewV7()
+		requestID := uuid.NewV7()
 		rwWrapper := ResponseWriterWithCode{
 			code:           200,
-			requestID:      requestId.String(),
+			requestID:      requestID.String(),
 			ResponseWriter: w,
 		}
 		w.Header().Set(requestIDHeader, rwWrapper.requestID)
 		start := time.Now()
-		r = r.WithContext(context.WithValue(r.Context(), RequestID{}, requestId))
+		r = r.WithContext(context.WithValue(r.Context(), RequestID{}, requestID))
 		defer func() {
-			slog.Info("Request Details: ", "RequestID", requestId, "method", r.Method, "path", r.URL.Path, "status", rwWrapper.code, "duration:", time.Since(start))
+			slog.Info("Request Details: ", "RequestID", requestID, "method", r.Method, "path", r.URL.Path, "status", rwWrapper.code, "duration:", time.Since(start))
 		}()
 		next.ServeHTTP(&rwWrapper, r)
 		w.Header().Del(http.TrailerPrefix + requestIDHeader)
@@ -110,12 +112,12 @@ func (a *AuthMiddleware) Process(next http.Handler) http.Handler {
 			return
 		}
 		slog.Debug("client authenticated", "client", client)
-		ctx := context.WithValue(r.Context(), ClientId{}, client)
+		ctx := context.WithValue(r.Context(), ClientID{}, client)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-func (r *RecoveryMiddleware) Process(next http.Handler) http.Handler {
+func (rm *RecoveryMiddleware) Process(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			err := recover()
