@@ -1,0 +1,77 @@
+---
+title: "History view"
+description: "The Checker page's second view: the uptime of every target, and one bar per day."
+---
+
+The History view shows how your targets were in the last 30 or 90 days. Each [target](/learn/checking) has its [uptime](#uptime) and [one bar per day](#the-bars), from the [history](/learn/checking#history) that the checker keeps.
+
+Open it with **History** at the top right of the [Checker page](/dashboard), or at `/checker?view=history`. **List** goes back to the list. The address changes with the view, so reload and bookmarks work. Switching is no step for the back button, which goes to the page you were on before. An address without `view=history` always opens the list, such as `/checker?target=orders` or the link in the navigation.
+
+All days and times in this view are in UTC, also in its messages about old data. The list uses your browser's time zone, so the same moment can have two different times there and here. A day begins at midnight UTC, and "Today" comes from the checker's clock, not from your computer's.
+
+## Uptime
+
+The percentage next to a target's name is its uptime over the days you chose: the time it was healthy, divided by the time it was healthy or unhealthy. Time without data, and time in which the checker wasn't running, doesn't count for or against it.
+
+It is cut after two decimals and never rounded up, so 99.996% shows as 99.99%. Only a target that was never unhealthy shows 100%. A target without any known time says "No data".
+
+The target with the lowest uptime comes first, and those without data come last. Targets with the same uptime are sorted by name. While you point at a bar, the order stays as it is, and it is updated when you move away.
+
+The shape in front of the name is the target's health now, as in the [list](/dashboard#read-the-page).
+
+## The bars
+
+Each bar is one day, and the last one is today. **30d** and **90d** choose how many days there are. The page shows 90 when you open it, and remembers your choice until you reload.
+
+| Bar | That day |
+| --- | --- |
+| Green | The target was healthy for all the time that is known |
+| A little red at the bottom, green above | Unhealthy for less than 30 minutes |
+| Mostly red, a little green above | Unhealthy for 30 minutes or more, but less than 2 hours |
+| All red, and taller than a green one | Unhealthy for 2 hours or more |
+| Short and grey | The checker wasn't running on that day at all |
+| A thin, light grey line | No data: the checker ran, but didn't know the target's health, or the day is older than [`history.retention_days`](/reference/checker#history-retention_days) |
+
+The length is that of all outages of the day together. A bar tells nothing about the part of a day that isn't known: a day is green even if the checker ran for only an hour of it. Shortly after midnight UTC, today's bar stands for only a few minutes.
+
+### One day
+
+Point at a bar to see its date, the uptime of that day, and its newest four [outages](/learn/checking#history).
+
+| You see | Meaning |
+| --- | --- |
+| 09:14 to 09:41, TIMEOUT, 27m | The outage's start and end, the [result](/reference/checker#results) that made the target unhealthy, and how long the outage was |
+| since 13:47 | The outage is still going on |
+| Dec 26, 23:50 to 00:10 | The outage began on another day. Its length is that of the whole outage, not only of this day's part. |
+| 3 more outages | The day had more than four |
+| Outages before Dec 14, 11:00:00 may be missing | The checker sends only the [newest outages](/reference/checker#get-%2Fhistory) of each target, and this day is older. The uptime and the bar are still exact, because they count every outage. |
+
+With the keyboard, press Tab until a target's bars have the focus. The left and right arrow keys move by a day, Home goes to the first day and End to today. Escape closes the card. A screen reader reads the same in words, and a summary of the whole period before you choose a day.
+
+## Filter and search
+
+The [health filters and the search](/dashboard#squares-and-filters) work as in the list, and both views share them. They go by a target's health now, not by its past. The view has no squares.
+
+## When it is updated
+
+The view asks for the history when you open it, whenever a target's health changes, and otherwise once a minute. So a new outage shows up after about two seconds. In a hidden tab, in the list and on another page, nothing asks for it.
+
+## Messages
+
+| You see | Meaning |
+| --- | --- |
+| Loading the history | The first answer hasn't arrived yet |
+| The history isn't available | The checker answers, but can't use its [history file](/reference/checker#history-file), or is still reading it after a start. Its log says if opening the file failed. The list still works. |
+| Can't read the history | The health of the targets arrives, but the history doesn't: the request failed or took longer than five seconds. The page tries again every minute. If there was an earlier answer, its bars stay, and the strip says from when they are. |
+| Can't reach the checker | Neither arrives. The last bars stay on the page. |
+| No results to show | The same, but the page has nothing from before |
+| No history to show | The checker can't be reached, and the page has the targets but no history from before |
+| History not loaded yet | The target is new, and the last history answer doesn't have it |
+| No new results since Dec 28, 14:02:07 UTC | The checker answers, but its results are [stale](/reference/checker#get-%2Ftargets) |
+| No targets match "orders" | The search or the filter hides every target. "Show all targets" clears both. |
+
+### Old history
+
+The page never shows old history as if it were current. Above the bars it then says "Until" with the time of the last answer instead of "Today", and the uptimes are grey. An outage that was still going on says "from" instead of "since", and "at least" before its length. Past bars keep their colors, because they are still true. If the targets' results are old too, their shapes turn grey, as in the [list](/dashboard#old-results).
+
+This is also so for a moment when you come back to a hidden tab, from another page or from the list, until a new answer arrives.

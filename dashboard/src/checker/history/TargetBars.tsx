@@ -17,7 +17,7 @@ type TargetBarsProps = {
   name: string
   health: Health
   old: boolean
-  historyOld: boolean
+  until?: string
   row?: TargetRow
   pointed?: number
   pointedWords?: string
@@ -30,7 +30,7 @@ export const TargetBars = memo(function TargetBars({
   name,
   health,
   old,
-  historyOld,
+  until,
   row,
   ...props
 }: TargetBarsProps) {
@@ -44,7 +44,7 @@ export const TargetBars = memo(function TargetBars({
         <span className="sr-only">{old ? `was ${health}` : health}</span>
         {row && (
           <span
-            className={`ml-auto font-medium whitespace-nowrap ${historyOld ? "text-muted-foreground" : ""}`}
+            className={`ml-auto font-medium whitespace-nowrap ${until ? "text-muted-foreground" : ""}`}
           >
             {row.uptime !== undefined && (
               <span className="sr-only">Uptime </span>
@@ -54,7 +54,7 @@ export const TargetBars = memo(function TargetBars({
         )}
       </div>
       {row ? (
-        <Strip name={name} row={row} {...props} />
+        <Strip name={name} until={until} row={row} {...props} />
       ) : (
         <p className="mt-[5px] h-7 text-xs/7 text-muted-foreground">
           History not loaded yet
@@ -66,13 +66,14 @@ export const TargetBars = memo(function TargetBars({
 
 function Strip({
   name,
+  until,
   row: { days, summary },
   pointed,
   pointedWords,
   lostFocus,
   onHover,
   onCursor,
-}: Omit<TargetBarsProps, "row" | "health" | "old" | "historyOld"> & { row: TargetRow }) {
+}: Omit<TargetBarsProps, "row" | "health" | "old"> & { row: TargetRow }) {
   const last = days.length - 1
 
   function followPointer(event: PointerEvent<HTMLElement>) {
@@ -118,7 +119,9 @@ function Strip({
       aria-valuemin={1}
       aria-valuemax={days.length}
       aria-valuenow={(pointed ?? last) + 1}
-      aria-valuetext={pointedWords ?? summary}
+      aria-valuetext={
+        pointedWords ?? (until ? `${summary}, until ${until}` : summary)
+      }
       onPointerMove={followPointer}
       onPointerLeave={() => onHover(undefined)}
       onBlur={() => onCursor(undefined)}

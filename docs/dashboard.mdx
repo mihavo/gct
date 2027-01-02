@@ -14,6 +14,7 @@ Each page has its own address, so reload, bookmarks and the back button work.
 | Address | Page |
 | --- | --- |
 | `/checker`, and `/` | The health of every target, described on this page |
+| `/checker?view=history` | The Checker page's [History view](/dashboard/history), with the uptime of every target |
 | `/gate` | [Gate page](/dashboard/gate) |
 | `/tailer` | [Tailer page](/dashboard/tailer) |
 
@@ -21,7 +22,7 @@ Any other address that isn't a file of the dashboard answers `404`.
 
 A page you can't open from the navigation says "Not set up" under its name, because the address of its program isn't set. See [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url). If you open the page's address directly, it says "Not set up" too and asks no program.
 
-Only the page you are looking at asks its program for data. When you come back to the Checker page from another one, your selection, filter and search are as you left them, and its rows are marked as [old](#old-results) until the first answer arrives. If you come back to an address with a name, such as `/checker?target=orders`, that name is selected again. A reload forgets all three.
+Only the page you are looking at asks its program for data. When you come back to the Checker page from another one, your selection, filter and search are as you left them, and its rows are marked as [old](#old-results) until the first answer arrives. If you come back to an address with a name, such as `/checker?target=orders`, that name is selected again. A reload forgets all three. Whether the list or the [History view](/dashboard/history) opens depends only on the address.
 
 `/checker?target=orders` opens the Checker page with the target `orders` selected, also when you had selected another one before. If there is no target with that name, the first one in the list is selected. An empty name counts as none. The name changes neither the filter nor the search, and its target is selected even when they hide it. Selecting another target doesn't change the address. "Show in Checker" on the [Gate page](/dashboard/gate#open-a-route-on-another-page) is such a link.
 
@@ -29,7 +30,7 @@ Only the page you are looking at asks its program for data. When you come back t
 
 The [demo](/quickstart) already runs the dashboard. Start the demo and open `http://127.0.0.1:3000`.
 
-To run it for your own checker, you need a running [checker](/checker) with a [port](/reference/checker#server-port) set that answers `GET /targets`. You also need the Node and pnpm versions in `dashboard/package.json`.
+To run it for your own checker, you need a running [checker](/checker) with a [port](/reference/checker#server-port) set that answers `GET /targets`, and `GET /history` for the [History view](/dashboard/history). You also need the Node and pnpm versions in `dashboard/package.json`.
 
 Build the page:
 
@@ -47,13 +48,13 @@ CHECKER_URL=http://localhost:9091 pnpm start
 
 For the Gate and Tailer pages, also set [`GATE_URL`](#gate_url) and [`TAILER_URL`](#tailer_url). With the configs in the repository they are `http://localhost:9092` and `http://localhost:9093`.
 
-Open `http://127.0.0.1:3000`. The Checker page asks for new data every two seconds, and not at all while its tab is hidden.
+Open `http://127.0.0.1:3000`. The Checker page asks for the targets' health every two seconds, and not at all while its tab is hidden.
 
 The dashboard has no login, so by default the server listens only on `127.0.0.1` and other machines can't open it. [`HOST`](#host) changes that.
 
 ## Read the page
 
-The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy. On the right it says how old the latest result of any target is.
+The header says how many targets are unhealthy, and is red only when there are some. It counts each target's health, not its latest probe result. When none is unhealthy, it says how many are unknown, that there are no results yet, or that all are healthy. On the right it says how old the latest result of any target is. Next to that, **List** and **History** switch between the list, described here, and the [History view](/dashboard/history).
 
 Below it are the [squares, filters and search](#squares-and-filters), and then the list. Each target has a row with a shape for its health, its name, its latest [result](/reference/checker#results) with the status code if the target answered, the duration of that target probe, and how long ago it ended. The most urgent targets come first:
 
@@ -179,5 +180,6 @@ When you come back to a hidden tab or from another page, the rows are marked as 
 
 ## Next
 
+- [The uptime of your targets in the last 90 days](/dashboard/history)
 - [What makes a target healthy or unhealthy](/learn/checking#health)
 - [Every setting and result of the checker](/reference/checker)

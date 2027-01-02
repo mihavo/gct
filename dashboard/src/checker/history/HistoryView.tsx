@@ -166,6 +166,7 @@ function Overview({
 }: OverviewProps) {
   const rows = useMemo(() => rowsOf(history, range), [history, range])
   const now = Date.parse(history.now)
+  const until = historyOld ? formatUtcDateAndTime(now) : undefined
   const [hovered, setHovered] = useState<Pointing>()
   const [cursor, setCursor] = useState<Pointing>()
   const lostFocus: LostFocus = useRef(undefined)
@@ -242,9 +243,7 @@ function Overview({
             <Axis
               count={shown.length}
               range={range}
-              end={
-                historyOld ? `Until ${formatUtcDateAndTime(now)}` : "Today"
-              }
+              end={until ? `Until ${until}` : "Today"}
             />
           )}
           <ul
@@ -260,7 +259,7 @@ function Overview({
                   name={name}
                   health={health}
                   old={old}
-                  historyOld={historyOld}
+                  until={until}
                   row={rows.get(name)}
                   pointed={isPointed ? card.index : undefined}
                   pointedWords={isPointed ? card.said : undefined}

@@ -6,7 +6,7 @@ import {
   type Range,
 } from "@/checker/history/days"
 import type { Outage, TargetHistory } from "@/history"
-import { formatUtcDate, formatUtcDateAndTime, formatUtcWeekday } from "@/times"
+import { formatUtcDate, formatUtcWeekday } from "@/times"
 
 const mostOutages = 4
 
@@ -68,7 +68,7 @@ export function describeDay(
       more > 0 &&
         `${isCut ? "At least " : ""}${more} more ${more === 1 ? "outage" : "outages"}`,
       isCut &&
-        `Outages before ${formatUtcDateAndTime(completeFrom)} may be missing`,
+        `Outages before ${formatUtcDate(completeFrom)}, ${new Date(completeFrom).toISOString().slice(11, 19)} may be missing`,
     ].filter((note) => note !== false),
   }
 }
