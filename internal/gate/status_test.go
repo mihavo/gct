@@ -43,7 +43,7 @@ func newStatusFixture(t *testing.T, checkerURL string, limiter config.LimiterCon
 	for _, route := range table.routes {
 		routeBreaker(t, &table, route.Name).now = f.clock.now
 	}
-	f.client = NewHanlder(&table, p)
+	f.client = NewHandler(&table, p)
 	f.status = newStatusHandler(&table, p, limiter)
 	return f
 }

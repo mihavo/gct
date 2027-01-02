@@ -46,7 +46,7 @@ type ResponseWriterWithCode struct {
 type RequestID struct {
 }
 
-type ClientId struct {
+type ClientID struct {
 }
 
 type RoutingTable struct {
@@ -95,7 +95,7 @@ func NewGate(ctx context.Context, redisClient *redis.Client, gateConfig config.G
 		return nil, err
 	}
 
-	var handler http.Handler = NewHanlder(&routes, poller)
+	var handler http.Handler = NewHandler(&routes, poller)
 
 	limiter, err := NewLimiter(ctx, redisClient, gateConfig.Limiter)
 
@@ -175,7 +175,7 @@ func logRefreshError(issuerURL string) func(jwksURL string) func(ctx context.Con
 	}
 }
 
-func NewHanlder(routes *RoutingTable, health *healthPoller) *Handler {
+func NewHandler(routes *RoutingTable, health *healthPoller) *Handler {
 	return &Handler{
 		Routes: routes,
 		health: health,
@@ -198,7 +198,7 @@ func (h *Handler) Lookup(path string) (Route, bool) {
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route, ok := h.Lookup(r.URL.Path)
 	if !ok {
-		appjson.WriteError(w, fmt.Sprintf(ErrPathNotFound.Error(), r.URL.Path), http.StatusNotFound)
+		appjson.WriteError(w, "Requested path "+r.URL.Path+" not found", http.StatusNotFound)
 		return
 	}
 	if h.health != nil && h.health.Unhealthy(route.Name) {

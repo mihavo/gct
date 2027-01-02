@@ -538,7 +538,7 @@ func newHealthHandler(t *testing.T, u *breakerUpstream) (*Handler, *healthPoller
 		checkUnhealthy(t, p, "orders", !healthy)
 	}
 	b := routeBreaker(t, &table, "orders")
-	return NewHanlder(&table, p), p, b, freezeBreakerClock(b), report
+	return NewHandler(&table, p), p, b, freezeBreakerClock(b), report
 }
 
 func TestHandlerHealthRejectionLeavesTheBreakerUntouched(t *testing.T) {

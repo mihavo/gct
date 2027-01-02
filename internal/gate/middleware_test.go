@@ -3,12 +3,17 @@ package gate
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	appjson "github.com/mihavo/gct/internal/core/json"
+	redis "github.com/redis/go-redis/v9"
 )
 
 func limiterHandler(t *testing.T, l *Limiter) (http.Handler, *int) {
@@ -185,5 +190,132 @@ func TestLimiterMiddlewareFailsOpenWhenRedisIsDown(t *testing.T) {
 	}
 	if *calls != 1 {
 		t.Fatalf("next handler ran %d times, want 1", *calls)
+	}
+}
+
+type deadlineRecorder struct {
+	atLeast, atMost time.Duration
+	started         time.Time
+	calls           int
+}
+
+func (d *deadlineRecorder) DialHook(next redis.DialHook) redis.DialHook { return next }
+
+func (d *deadlineRecorder) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		if deadline, ok := ctx.Deadline(); ok && d.calls == 0 {
+			d.atLeast, d.atMost = time.Until(deadline), deadline.Sub(d.started)
+		}
+		d.calls++
+		return next(ctx, cmd)
+	}
+}
+
+func (d *deadlineRecorder) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
+func TestLimiterMiddlewareStopsWaitingForARedisItCannotReach(t *testing.T) {
+	buf := captureDefaultLog(t)
+	release := make(chan struct{})
+	client := redis.NewClient(&redis.Options{
+		MaxRetries:  -1,
+		DialTimeout: time.Minute,
+		Dialer: func(context.Context, string, string) (net.Conn, error) {
+			<-release
+			return nil, errors.New("released")
+		},
+	})
+	t.Cleanup(func() {
+		close(release)
+		client.Close()
+	})
+	recorder := &deadlineRecorder{}
+	client.AddHook(recorder)
+	h, calls := limiterHandler(t, &Limiter{redis: client, config: limiterConfig(3, 1, time.Hour), ttl: time.Hour})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/auth/login", nil).WithContext(ctx)
+	req.RemoteAddr = "10.0.0.1:5000"
+	recorder.started = time.Now()
+	rec := breakerDo(h, req)
+
+	if ctx.Err() != nil {
+		t.Fatal("the limiter waited until the request itself was over")
+	}
+	if rec.Code != http.StatusOK || *calls != 1 {
+		t.Errorf("status = %d and next handler ran %d times, want 200 and once", rec.Code, *calls)
+	}
+	if recorder.calls == 0 {
+		t.Fatal("the limiter sent no command")
+	}
+	if recorder.atLeast > 100*time.Millisecond || recorder.atMost < 100*time.Millisecond {
+		t.Errorf("limiter timeout is between %v and %v, want 100ms", recorder.atLeast, recorder.atMost)
+	}
+	lines := logLinesWith(t, buf, "rate limiter failed")
+	if len(lines) != 1 {
+		t.Fatalf("%d log lines about the limiter, want 1: %v", len(lines), lines)
+	}
+	if lines[0]["level"] != "ERROR" || lines[0]["error"] != context.DeadlineExceeded.Error() || lines[0]["ip"] != "10.0.0.1" {
+		t.Errorf("log line = %v, want ERROR with the passed deadline and the caller's IP", lines[0])
+	}
+}
+
+func TestRecoveryMiddlewareLogsThePanic(t *testing.T) {
+	broken := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("broken") })
+
+	for _, tt := range []struct {
+		name        string
+		middlewares []Middleware
+		withID      bool
+	}{
+		{name: "with a request ID", middlewares: []Middleware{&LoggingMiddleware{}, &RecoveryMiddleware{}}, withID: true},
+		{name: "without a request ID", middlewares: []Middleware{&RecoveryMiddleware{}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := captureDefaultLog(t)
+			rec := breakerGet(Chain(broken, tt.middlewares...), "/x")
+
+			lines := logLinesWith(t, buf, "panic while serving request")
+			if len(lines) != 1 {
+				t.Fatalf("%d log lines about the panic, want 1: %v", len(lines), lines)
+			}
+			if lines[0]["level"] != "ERROR" || lines[0]["error"] != "broken" {
+				t.Errorf("log line = %v, want ERROR with the panic's value", lines[0])
+			}
+			message := "unexpected error"
+			id, logged := lines[0]["RequestID"]
+			if logged != tt.withID {
+				t.Errorf("RequestID in the log line = %v, want %v", logged, tt.withID)
+			}
+			if tt.withID {
+				header := rec.Result().Header.Get("X-Request-Id")
+				if header == "" || id != header {
+					t.Errorf("RequestID = %v, want %q as in the header", id, header)
+				}
+				message = "error in request: " + header
+			}
+			if got := errorBody(t, rec); rec.Code != http.StatusInternalServerError || got != message {
+				t.Errorf("answer = %d %q, want 500 %q", rec.Code, got, message)
+			}
+		})
+	}
+}
+
+func TestRequestLogLineKeepsItsKeys(t *testing.T) {
+	buf := captureDefaultLog(t)
+	breakerGet((&LoggingMiddleware{}).Process(http.NotFoundHandler()), "/x")
+
+	lines := logLinesWith(t, buf, "Request Details: ")
+	if len(lines) != 1 {
+		t.Fatalf("%d request log lines, want 1", len(lines))
+	}
+	want := []string{"RequestID", "duration:", "level", "method", "msg", "path", "status", "time"}
+	if got := slices.Sorted(maps.Keys(lines[0])); !slices.Equal(got, want) {
+		t.Errorf("keys = %q, want %q", got, want)
+	}
+	if lines[0]["level"] != "INFO" {
+		t.Errorf("level = %v, want INFO", lines[0]["level"])
 	}
 }
